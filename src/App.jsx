@@ -1,0 +1,437 @@
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ArrowRight, ArrowUpRight, ChevronDown, Sun } from "lucide-react";
+import { siteConfig } from "./config/siteConfig";
+import HeroSkate3D from "./components/HeroSkate3D";
+import ShowcaseVisual from "./components/ShowcaseVisual";
+import CraftCube3D from "./components/CraftCube3D";
+
+gsap.registerPlugin(ScrollTrigger);
+
+export default function App() {
+  const scrollProgressRef = useRef(0);
+  const craftProgressRef = useRef(0);
+  const showcaseRef = useRef(null);
+  const trackRef = useRef(null);
+  const craftRef = useRef(null);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showFloatingCta, setShowFloatingCta] = useState(false);
+  const [logoDrawing, setLogoDrawing] = useState(false);
+  const [craftStep, setCraftStep] = useState(0);
+  const [craftDone, setCraftDone] = useState(false);
+
+  // GSAP ScrollTrigger choreography (forward + reverse scroll)
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mm = gsap.matchMedia();
+
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: "#hero",
+        start: "top top",
+        end: () => `+=${window.innerHeight * 3.8}`,
+        pin: reduced ? false : ".hero-section",
+        anticipatePin: 1,
+        invalidateOnRefresh: true,
+        scrub: true,
+        onUpdate: (self) => {
+          const p = reduced ? 1 : self.progress;
+          scrollProgressRef.current = p;
+          setShowFloatingCta(p >= 1);
+          setLogoDrawing(!reduced && p > 0.05 && p < 0.68);
+        },
+      });
+
+      if (reduced) {
+        craftProgressRef.current = 1;
+        setCraftStep(3);
+        setCraftDone(true);
+        return;
+      }
+
+      const updateCraftProgress = (p) => {
+        craftProgressRef.current = p;
+        const idx = Math.min(3, Math.floor(p * 3.99));
+        setCraftStep(idx);
+        setCraftDone(p > 0.88);
+      };
+
+      mm.add("(min-width: 900px)", () => {
+        const track = trackRef.current;
+        const section = showcaseRef.current;
+        if (track && section) {
+          const getDistance = () =>
+            Math.max(0, track.scrollWidth - window.innerWidth + 80);
+
+          gsap.to(track, {
+            x: () => -getDistance(),
+            ease: "none",
+            scrollTrigger: {
+              trigger: section,
+              pin: true,
+              scrub: 0.8,
+              invalidateOnRefresh: true,
+              end: () => `+=${getDistance()}`,
+            },
+          });
+        }
+
+        if (craftRef.current) {
+          ScrollTrigger.create({
+            trigger: craftRef.current,
+            start: "top top",
+            end: () => `+=${window.innerHeight * 1.45}`,
+            pin: true,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            scrub: 0.35,
+            onUpdate: (self) => updateCraftProgress(self.progress),
+          });
+        }
+      });
+
+      mm.add("(max-width: 899px)", () => {
+        if (craftRef.current) {
+          ScrollTrigger.create({
+            trigger: craftRef.current,
+            start: "top 80%",
+            end: "bottom 35%",
+            scrub: true,
+            onUpdate: (self) => updateCraftProgress(self.progress),
+          });
+        }
+      });
+
+      gsap.from(".service-card", {
+        y: 28,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.12,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: `#${siteConfig.services.id}`,
+          start: "top 80%",
+          toggleActions: "play none none reverse",
+        },
+      });
+
+      gsap.from(".work-card", {
+        y: 30,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.12,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: "#work-together",
+          start: "top 80%",
+          toggleActions: "play none none reverse",
+        },
+      });
+    });
+
+    const onLoad = () => ScrollTrigger.refresh();
+    window.addEventListener("load", onLoad);
+
+    return () => {
+      window.removeEventListener("load", onLoad);
+      ctx.revert();
+      mm.revert();
+    };
+  }, []);
+
+  return (
+    <>
+      {/* Pill-Shaped Floating Navigation */}
+      <header className="pill-nav-wrap">
+        <nav className="pill-nav" aria-label={siteConfig.nav.ariaLabel}>
+          <a href="#hero" className="pill-brand">
+            <span>{siteConfig.brand.name}</span>
+          </a>
+
+          <ul className={`pill-links ${menuOpen ? "open" : ""}`}>
+            {siteConfig.nav.links.map((item) => (
+              <li key={item.id}>
+                <a href={item.href} onClick={() => setMenuOpen(false)}>
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            {menuOpen ? "Close" : "Menu"}
+          </button>
+        </nav>
+
+        <a
+          href={siteConfig.nav.floatingCta.href}
+          className={`floating-cta ${showFloatingCta ? "visible" : ""}`}
+        >
+          {siteConfig.nav.floatingCta.label}
+        </a>
+      </header>
+
+      <main>
+        {/* 1. Gridded Paper Hero */}
+        <div id="hero">
+        <section className="hero-section paper-grid">
+          <h1 className={`hero-headline-split ${logoDrawing ? "dimmed" : ""}`}>
+            <span className="hero-headline-left">{siteConfig.hero.headlineLine1}</span>
+            <span className="hero-headline-right">{siteConfig.hero.headlineLine2}</span>
+          </h1>
+
+          <div className="hero-stage">
+            <HeroSkate3D
+              scrollProgressRef={scrollProgressRef}
+              fallbackLabel={siteConfig.hero.fallbackLabel}
+            />
+          </div>
+
+          <div className="hero-bottom">
+            <a href={siteConfig.hero.cta.href} className="pill-cta">
+              <span className="pill-cta-icon" aria-hidden="true">
+                <ArrowRight size={15} />
+              </span>
+              <span>{siteConfig.hero.cta.label}</span>
+            </a>
+          </div>
+        </section>
+
+        </div>
+
+        {/* 2. Horizontal Skate Showcase (Vertical Stack on Mobile) */}
+        <section
+          id={siteConfig.showcase.id}
+          ref={showcaseRef}
+          className="showcase-section"
+          aria-labelledby="showcase-heading"
+        >
+          <div className="showcase-header">
+            <span id="showcase-heading" className="section-eyebrow">
+              {siteConfig.showcase.eyebrow}
+            </span>
+          </div>
+
+          <div ref={trackRef} className="showcase-track">
+            {siteConfig.showcase.items.map((item) => (
+              <article
+                key={item.id}
+                id={item.id}
+                className={`showcase-card ${item.frameTone === "mint" ? "tone-mint" : ""}`}
+              >
+                <ShowcaseVisual
+                  type={item.visualType}
+                  metric={item.metric}
+                  title={item.title}
+                  videoSrc={item.videoSrc}
+                  videoPosition={item.videoPosition}
+                  cropLetterbox={item.cropLetterbox}
+                />
+                <div className="showcase-card-footer">
+                  <h2 className="showcase-card-title">{item.title}</h2>
+                  <div className="tag-row">
+                    {item.tags.map((tag) => (
+                      <span key={tag} className="tag-pill">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <p style={{ margin: "0 4px", fontSize: "0.88rem", color: "var(--gray-text)" }}>
+                  {item.caption}
+                </p>
+              </article>
+            ))}
+          </div>
+
+          <p className="bridge-statement">{siteConfig.showcase.bridgeCopy}</p>
+        </section>
+
+        {/* 3. Composable Craft / Modular Cube Assembly */}
+        <section
+          id={siteConfig.craft.id}
+          ref={craftRef}
+          className="craft-section dark-grid"
+          aria-labelledby="craft-heading"
+        >
+          <div className="craft-inner">
+            <h2 id="craft-heading" className="sr-only">
+              {siteConfig.craft.headline}
+            </h2>
+
+            <div className="craft-stage">
+              <div className="craft-narrative">
+                <span className="craft-step-label">
+                  {siteConfig.craft.modules[craftStep].step} —{" "}
+                  {siteConfig.craft.modules[craftStep].title}
+                </span>
+
+                <p className="craft-statement">
+                  {siteConfig.craft.modules[craftStep].statement}
+                </p>
+              </div>
+
+              <CraftCube3D
+                progressRef={craftProgressRef}
+                fallbackLabel={siteConfig.craft.cubeFallbackLabel}
+                videos={siteConfig.craft.videos}
+              />
+            </div>
+
+            <div className={`craft-scroll-cue ${craftDone ? "hidden" : ""}`} aria-hidden="true">
+              <span className="craft-lime-dot" />
+              <ChevronDown size={14} />
+              <span>{siteConfig.craft.scrollCue}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Achievements & Winning Moments */}
+        <section id={siteConfig.services.id} className="services-section" aria-labelledby="services-heading">
+          <div className="container-wide">
+            <div className="section-header-row">
+              <h2 id="services-heading" className="section-title">
+                {siteConfig.services.heading}
+              </h2>
+              <span className="featured-note">{siteConfig.services.featuredNote}</span>
+            </div>
+
+            <div className="services-grid">
+              {siteConfig.services.cards.map((card) => (
+                <article key={card.id} id={card.id} className="service-card">
+                  <div className="achievement-photo-box">
+                    <img
+                      className="achievement-photo"
+                      src={card.imageSrc}
+                      alt={card.imageAlt}
+                      loading="lazy"
+                    />
+                    {card.badge && (
+                      <span className="achievement-badge">{card.badge}</span>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3 style={{ margin: "0 0 6px", fontSize: "1.12rem" }}>{card.title}</h3>
+                    <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--gray-text)" }}>
+                      {card.description}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Ways to Roll (Collaboration & Passes) */}
+        <section id={siteConfig.workTogether.id} className="work-section" aria-labelledby="work-heading">
+          <div className="container-wide">
+            <div className="section-header-row">
+              <h2 id="work-heading" className="section-title">
+                {siteConfig.workTogether.heading}
+              </h2>
+            </div>
+
+            <div className="work-grid">
+              {siteConfig.workTogether.cards.map((card) => {
+                if (card.theme === "grid") {
+                  return (
+                    <article key={card.id} id={card.id} className="work-card theme-grid paper-grid">
+                      <h3 className="grid-card-question">{card.question}</h3>
+                      <div className="grid-card-action">
+                        <a
+                          href={card.ctaHref}
+                          className="circle-arrow-btn"
+                          aria-label={card.ctaLabel}
+                        >
+                          <ArrowUpRight size={22} />
+                        </a>
+                        <span>{card.ctaLabel}</span>
+                      </div>
+                    </article>
+                  );
+                }
+
+                return (
+                  <article
+                    key={card.id}
+                    id={card.id}
+                    className={`work-card ${card.theme === "dark" ? "theme-dark" : "theme-ash"}`}
+                  >
+                    <div>
+                      <span className="work-eyebrow">{card.eyebrow}</span>
+                      <div className="work-price-row">
+                        <span className="work-price">{card.price}</span>
+                        <span className="work-unit">{card.unit}</span>
+                      </div>
+                      <p className="work-desc">{card.description}</p>
+
+                      <div className="best-for">
+                        <span>{card.bestForLabel}</span>
+                        <Sun size={16} aria-hidden="true" />
+                      </div>
+
+                      <ul className="work-bullets">
+                        {card.bullets.map((b) => (
+                          <li key={b}>
+                            <span className="arrow-accent" aria-hidden="true">
+                              ↗
+                            </span>
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <a href={card.ctaHref} className="work-cta-btn">
+                      <span className="work-cta-circle" aria-hidden="true">
+                        <ArrowRight size={15} />
+                      </span>
+                      <span>{card.ctaLabel}</span>
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* 6. Narrative Ending (No Fake Business Footer) */}
+        <section id={siteConfig.ending.id} className="ending-section paper-grid" aria-labelledby="ending-heading">
+          <span className="section-eyebrow">{siteConfig.ending.eyebrow}</span>
+          <h2 id="ending-heading" className="ending-headline">
+            {siteConfig.ending.headline}
+          </h2>
+          <p className="ending-subcopy">{siteConfig.ending.subcopy}</p>
+
+          <div className="ending-actions">
+            <a href={`mailto:${siteConfig.ending.primaryCta.email}`} className="pill-cta">
+              <span className="pill-cta-icon" aria-hidden="true">
+                <ArrowRight size={15} />
+              </span>
+              <span>{siteConfig.ending.primaryCta.label}</span>
+            </a>
+            <a
+              href="#hero"
+              style={{ fontWeight: 600, fontSize: "0.92rem", padding: "10px 14px" }}
+            >
+              {siteConfig.ending.backToTopLabel}
+            </a>
+          </div>
+
+          <div className="ending-meta">
+            <span>{siteConfig.brand.name}</span>
+            <span>{siteConfig.ending.note}</span>
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}
