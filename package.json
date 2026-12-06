@@ -1,13 +1,25 @@
 {
-  "name": "irsspl",
+  "name": "irsspl-monorepo",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:public": "npm --workspace=@irsspl/public run dev",
+    "dev:student": "npm --workspace=@irsspl/student run dev",
+    "dev:coach": "npm --workspace=@irsspl/coach run dev",
+    "dev:admin": "npm --workspace=@irsspl/admin run dev",
+    "dev:superadmin": "npm --workspace=@irsspl/superadmin run dev",
+    "dev:api": "powershell -NoProfile -Command \"cd services/api; .\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8000\"",
+    "build:all": "npm --workspaces --if-present run build",
+    "typecheck": "npm --workspaces --if-present run typecheck"
   },
   "dependencies": {
     "gsap": "^3.15.1",
@@ -21,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "typescript": "^5.9.3",
     "vite": "^8.4.0"
   }
 }

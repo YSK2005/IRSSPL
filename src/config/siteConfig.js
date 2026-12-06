@@ -11,16 +11,16 @@ export const siteConfig = {
   },
 
   colors: {
-    paper: "#FAF8F5",
-    paperAlt: "#F4F1EC",
-    gridLine: "rgba(207, 85, 65, 0.14)",
-    gridLineDark: "rgba(255, 255, 255, 0.08)",
-    ink: "#141414",
-    mutedAsh: "#EAE6E5",
-    terracotta: "#CF5541",
-    mint: "#C4DEC9",
-    accentLime: "#ABCB41",
-    grayText: "#5A5652",
+    paper: "#9EA9A0",
+    paperAlt: "#EFE6D8",
+    gridLine: "rgba(242, 233, 219, 0.34)",
+    gridLineDark: "rgba(232, 213, 188, 0.12)",
+    ink: "#4A1422",
+    mutedAsh: "#E8D5BC",
+    terracotta: "#5C1E2E",
+    mint: "#B4BFB5",
+    accentLime: "#E8D5BC",
+    grayText: "#6B2D3D",
   },
 
   nav: {
@@ -116,14 +116,9 @@ export const siteConfig = {
     subcopy:
       "Scroll to assemble the core layers of an IRSSPL setup — from stitched cuff to ceramic bearing.",
     cubeFallbackLabel:
-      "64 double-size modular cubes displaying skating videos repeatedly as they assemble layer by layer into one giant 4x4x4 cube",
+      "64 modular video tiles assembling layer by layer into one unified 4x4x4 Big Cube playing a single skating video",
     scrollCue: "SCROLL",
-    videos: [
-      { src: "/videos/build-01.mp4", repeatY: 0.56 },
-      { src: "/videos/build-02.mp4", repeatY: 0.56 },
-      { src: "/videos/build-03.mp4", repeatY: 0.56 },
-      { src: "/videos/build-04.mp4", repeatY: 0.34 },
-    ],
+    video: { src: "/videos/build-03.mp4", repeatY: 0.56 },
     modules: [
       {
         id: "craft-module-01",

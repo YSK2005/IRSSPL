@@ -12,22 +12,72 @@ function hasWebGLSupport() {
   }
 }
 
-const DEFAULT_VIDEOS = [
-  { src: "/videos/build-01.mp4", repeatY: 0.56 },
-  { src: "/videos/build-02.mp4", repeatY: 0.56 },
-  { src: "/videos/build-03.mp4", repeatY: 0.56 },
-  { src: "/videos/build-04.mp4", repeatY: 0.34 },
-];
+const DEFAULT_VIDEO = { src: "/videos/build-03.mp4", repeatY: 0.56 };
+
+/**
+ * Clones the base RoundedBoxGeometry and remaps its 6 face UVs so cube (ix, iy, iz)
+ * displays its exact 1/16th (4x4) tile of one continuous video across each side
+ * of the assembled Big Cube.
+ */
+function createTiledCubeGeometry(baseGeo, ix, iy, iz, gridN) {
+  const geo = baseGeo.clone();
+  const uvAttr = geo.attributes.uv;
+  const vertsPerFace = uvAttr.count / 6;
+  const maxIdx = gridN - 1;
+
+  for (let side = 0; side < 6; side += 1) {
+    let col = 0;
+    let row = 0;
+    switch (side) {
+      case 0: // +X right
+        col = maxIdx - iz;
+        row = iy;
+        break;
+      case 1: // -X left
+        col = iz;
+        row = iy;
+        break;
+      case 2: // +Y top
+        col = ix;
+        row = maxIdx - iz;
+        break;
+      case 3: // -Y bottom
+        col = ix;
+        row = iz;
+        break;
+      case 4: // +Z front
+        col = ix;
+        row = iy;
+        break;
+      case 5: // -Z back
+      default:
+        col = maxIdx - ix;
+        row = iy;
+        break;
+    }
+
+    const start = side * vertsPerFace;
+    const end = start + vertsPerFace;
+    for (let v = start; v < end; v += 1) {
+      const u = uvAttr.getX(v);
+      const vCoord = uvAttr.getY(v);
+      uvAttr.setXY(v, (col + u) / gridN, (row + vCoord) / gridN);
+    }
+  }
+
+  uvAttr.needsUpdate = true;
+  return geo;
+}
 
 /**
  * Double-scale 3D Modular Cube Assembly: 64 small rounded cubes (4x4x4)
- * textured repeatedly with the 4 skating videos, assembling on scroll into
- * one giant 4.08-unit Big Cube.
+ * that act as 1/16th video tiles and assemble on scroll into ONE seamless
+ * Big Cube playing a single unified skating video.
  */
 export default function CraftCube3D({
   progressRef,
   fallbackLabel,
-  videos = DEFAULT_VIDEOS,
+  video: videoConfig = DEFAULT_VIDEO,
 }) {
   const containerRef = useRef(null);
   const [webglFailed] = useState(() => !hasWebGLSupport());
@@ -65,16 +115,15 @@ export default function CraftCube3D({
     keyLight.position.set(-5, 8, 7);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xcf5541, 0.45);
+    const rimLight = new THREE.DirectionalLight(0x5c1e2e, 0.45);
     rimLight.position.set(6, -2, -5);
     scene.add(rimLight);
 
-    // Double-sized cube geometry: 4x4x4 = 64 small cubes (0.94 each, 4.08 total span)
     const gridN = 4;
     const spacing = 1.02;
     const cubeSize = 0.94;
 
-    const solidGeo = new RoundedBoxGeometry(cubeSize, cubeSize, cubeSize, 3, 0.1);
+    const baseSolidGeo = new RoundedBoxGeometry(cubeSize, cubeSize, cubeSize, 3, 0.1);
     const outlineGeo = new RoundedBoxGeometry(
       cubeSize * 1.06,
       cubeSize * 1.06,
@@ -88,53 +137,46 @@ export default function CraftCube3D({
     );
 
     const matOutline = new THREE.MeshBasicMaterial({
-      color: 0x141414,
+      color: 0x231b1d,
       side: THREE.BackSide,
     });
     const matCrease = new THREE.LineBasicMaterial({
-      color: 0xcf5541,
+      color: 0xe8d5bc,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.35,
     });
 
-    // Create 4 shared looping video textures repeated across all 64 cubes
-    const videoEntries = videos.map((item, i) => {
-      const video = document.createElement("video");
-      video.src = item.src;
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.preload = "auto";
-      video.crossOrigin = "anonymous";
+    // Single shared looping video texture tiled across all 64 small cubes
+    const videoEl = document.createElement("video");
+    videoEl.src = videoConfig.src;
+    videoEl.muted = true;
+    videoEl.loop = true;
+    videoEl.playsInline = true;
+    videoEl.preload = "auto";
+    videoEl.crossOrigin = "anonymous";
 
-      const texture = new THREE.VideoTexture(video);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.minFilter = THREE.LinearFilter;
-      texture.magFilter = THREE.LinearFilter;
-      texture.center.set(0.5, 0.5);
-      texture.repeat.set(1, item.repeatY ?? 0.56);
+    const videoTexture = new THREE.VideoTexture(videoEl);
+    videoTexture.colorSpace = THREE.SRGBColorSpace;
+    videoTexture.minFilter = THREE.LinearFilter;
+    videoTexture.magFilter = THREE.LinearFilter;
+    videoTexture.center.set(0.5, 0.5);
+    videoTexture.repeat.set(1, videoConfig.repeatY ?? 0.56);
 
-      // Start with editorial terracotta/ash base until first video frame arrives
-      const material = new THREE.MeshStandardMaterial({
-        color: i % 2 === 0 ? 0xcf5541 : 0xeae6e5,
-        roughness: 0.48,
-        metalness: 0.04,
-      });
-
-      const onReady = () => {
-        if (video.readyState >= 2 && !material.map) {
-          material.map = texture;
-          material.color.setHex(0xffffff);
-          material.needsUpdate = true;
-        }
-      };
-      video.addEventListener("loadeddata", onReady);
-      video.addEventListener("canplay", onReady);
-
-      return { video, texture, material, onReady };
+    const videoMat = new THREE.MeshStandardMaterial({
+      color: 0x5c1e2e,
+      roughness: 0.48,
+      metalness: 0.04,
     });
 
-    const videoMats = videoEntries.map((e) => e.material);
+    const onReady = () => {
+      if (videoEl.readyState >= 2 && !videoMat.map) {
+        videoMat.map = videoTexture;
+        videoMat.color.setHex(0xffffff);
+        videoMat.needsUpdate = true;
+      }
+    };
+    videoEl.addEventListener("loadeddata", onReady);
+    videoEl.addEventListener("canplay", onReady);
 
     const assemblyGroup = new THREE.Group();
     assemblyGroup.rotation.set(0.2, -0.62, 0);
@@ -147,6 +189,7 @@ export default function CraftCube3D({
     };
 
     const cubes = [];
+    const tileGeos = [];
     const offset = (gridN - 1) * 0.5;
     let idx = 0;
 
@@ -154,18 +197,10 @@ export default function CraftCube3D({
       for (let ix = 0; ix < gridN; ix += 1) {
         for (let iz = 0; iz < gridN; iz += 1) {
           const unit = new THREE.Group();
+          const tileGeo = createTiledCubeGeometry(baseSolidGeo, ix, iy, iz, gridN);
+          tileGeos.push(tileGeo);
 
-          // Every side of each cube shows a different video AND no adjacent cubes match on any side
-          const base = (ix + 2 * iy + 3 * iz) % videoMats.length;
-          const faceMats = [
-            videoMats[(base + 0) % videoMats.length], // +X right
-            videoMats[(base + 3) % videoMats.length], // -X left
-            videoMats[(base + 1) % videoMats.length], // +Y top
-            videoMats[(base + 1) % videoMats.length], // -Y bottom
-            videoMats[(base + 2) % videoMats.length], // +Z front
-            videoMats[(base + 2) % videoMats.length], // -Z back
-          ];
-          const solid = new THREE.Mesh(solidGeo, faceMats);
+          const solid = new THREE.Mesh(tileGeo, videoMat);
           const outline = new THREE.Mesh(outlineGeo, matOutline);
           const crease = new THREE.LineSegments(creaseGeo, matCrease);
           unit.add(solid, outline, crease);
@@ -177,7 +212,6 @@ export default function CraftCube3D({
             (iz - offset) * spacing
           );
 
-          // Wide floor scatter scaled up 2x to match double-sized cubes
           const spreadAngle = (idx / 64) * Math.PI * 6 + rand() * 0.5;
           const radius = 0.5 + rand() * 3.1;
           const pileY = -1.65 + (idx % 3) * 0.4 + rand() * 0.35;
@@ -236,20 +270,18 @@ export default function CraftCube3D({
     resizeObserver.observe(container);
 
     let isVisible = true;
-    const syncVideos = (visible) => {
-      for (const { video } of videoEntries) {
-        if (visible && !prefersReduced) {
-          video.play().catch(() => {});
-        } else {
-          video.pause();
-        }
+    const syncVideo = (visible) => {
+      if (visible && !prefersReduced) {
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
       }
     };
 
     const observer = new IntersectionObserver(
       (entries) => {
         isVisible = entries[0]?.isIntersecting ?? true;
-        syncVideos(isVisible);
+        syncVideo(isVisible);
       },
       { threshold: 0.05 }
     );
@@ -310,34 +342,33 @@ export default function CraftCube3D({
       resizeObserver.disconnect();
       container.removeEventListener("pointermove", onPointerMove);
       renderer.dispose();
-      solidGeo.dispose();
+      baseSolidGeo.dispose();
+      tileGeos.forEach((g) => g.dispose());
       outlineGeo.dispose();
       creaseGeo.dispose();
       matOutline.dispose();
       matCrease.dispose();
-      for (const entry of videoEntries) {
-        entry.video.removeEventListener("loadeddata", entry.onReady);
-        entry.video.removeEventListener("canplay", entry.onReady);
-        entry.video.pause();
-        entry.video.removeAttribute("src");
-        entry.video.load();
-        entry.texture.dispose();
-        entry.material.dispose();
-      }
+      videoEl.removeEventListener("loadeddata", onReady);
+      videoEl.removeEventListener("canplay", onReady);
+      videoEl.pause();
+      videoEl.removeAttribute("src");
+      videoEl.load();
+      videoTexture.dispose();
+      videoMat.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [progressRef, videos, webglFailed]);
+  }, [progressRef, videoConfig, webglFailed]);
 
   if (webglFailed) {
     return (
       <div className="craft-cube-wrap" role="img" aria-label={fallbackLabel}>
         <svg viewBox="0 0 260 240" width="100%" height="100%">
           <g transform="translate(130,120)">
-            <polygon points="0,-88 78,-45 0,-2 -78,-45" fill="#EAE6E5" stroke="#141414" strokeWidth="3" />
-            <polygon points="-78,-45 0,-2 0,88 -78,45" fill="#CF5541" stroke="#141414" strokeWidth="3" />
-            <polygon points="78,-45 0,-2 0,88 78,45" fill="#EAE6E5" stroke="#141414" strokeWidth="3" />
+            <polygon points="0,-88 78,-45 0,-2 -78,-45" fill="#E8D5BC" stroke="#231B1D" strokeWidth="3" />
+            <polygon points="-78,-45 0,-2 0,88 -78,45" fill="#5C1E2E" stroke="#231B1D" strokeWidth="3" />
+            <polygon points="78,-45 0,-2 0,88 78,45" fill="#E8D5BC" stroke="#231B1D" strokeWidth="3" />
           </g>
         </svg>
       </div>

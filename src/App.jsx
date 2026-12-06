@@ -6,6 +6,7 @@ import { siteConfig } from "./config/siteConfig";
 import HeroSkate3D from "./components/HeroSkate3D";
 import ShowcaseVisual from "./components/ShowcaseVisual";
 import CraftCube3D from "./components/CraftCube3D";
+import IrssplLogoSvg from "./components/IrssplLogoSvg";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -145,6 +146,14 @@ export default function App() {
     <>
       {/* Pill-Shaped Floating Navigation */}
       <header className="pill-nav-wrap">
+        <a
+          href="#hero"
+          className="top-logo-link"
+          aria-label="IRSSPL — Indian Rolling Speed Skating Premier League"
+        >
+          <IrssplLogoSvg />
+        </a>
+
         <nav className="pill-nav" aria-label={siteConfig.nav.ariaLabel}>
           <a href="#hero" className="pill-brand">
             <span>{siteConfig.brand.name}</span>
@@ -244,7 +253,7 @@ export default function App() {
                     ))}
                   </div>
                 </div>
-                <p style={{ margin: "0 4px", fontSize: "0.88rem", color: "var(--gray-text)" }}>
+                <p style={{ margin: "0 4px", fontSize: "0.88rem", color: "var(--ink)", opacity: 0.86 }}>
                   {item.caption}
                 </p>
               </article>
@@ -281,7 +290,7 @@ export default function App() {
               <CraftCube3D
                 progressRef={craftProgressRef}
                 fallbackLabel={siteConfig.craft.cubeFallbackLabel}
-                videos={siteConfig.craft.videos}
+                video={siteConfig.craft.video}
               />
             </div>
 
@@ -320,7 +329,7 @@ export default function App() {
 
                   <div>
                     <h3 style={{ margin: "0 0 6px", fontSize: "1.12rem" }}>{card.title}</h3>
-                    <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--gray-text)" }}>
+                    <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--paper-alt)", opacity: 0.88 }}>
                       {card.description}
                     </p>
                   </div>

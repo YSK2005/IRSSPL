@@ -1,0 +1,330 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import {
+  submitCoachRegistration,
+  type RegistrationSubmitResponse,
+} from "@irsspl/shared";
+import {
+  PublicRouteShell,
+  cardStyle,
+  inputStyle,
+  labelStyle,
+  primaryBtnStyle,
+} from "../../../components/PublicRouteShell";
+
+export default function CoachRegistrationPage() {
+  const [form, setForm] = useState({
+    google_email: "",
+    full_name: "",
+    dob: "",
+    gender: "Male",
+    blood_group: "B+",
+    mobile: "",
+    address: "",
+    pin_code: "",
+    academy_preference: "IRSSPL Central Banked Track",
+    coach_experience_years: 3,
+    coach_specialty: "Banked Track & Sprint Mechanics",
+    coach_education: "RSFI / World Skate Level 1",
+    coach_certifications: "",
+    coach_prior_academy: "",
+    coach_references: "",
+    coach_background_consent: false,
+  });
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<RegistrationSubmitResponse | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const response = await submitCoachRegistration({
+        ...form,
+        coach_certifications: form.coach_certifications.trim() || undefined,
+        coach_prior_academy: form.coach_prior_academy.trim() || undefined,
+        coach_references: form.coach_references.trim() || undefined,
+      });
+      setResult(response);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to submit coach registration.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <PublicRouteShell
+      eyebrow="FR-REG · Coach Onboarding & Safeguarding"
+      title="Coach Accreditation Registration"
+      subtitle="Apply for IRSSPL coaching credentials. Assigned batch access is enabled only after background and safeguarding verification."
+    >
+      {result ? (
+        <div style={cardStyle}>
+          <h2 style={{ marginTop: 0, color: "#4A1422" }}>Coach Application Submitted</h2>
+          <p style={{ color: "#6B2D3D", lineHeight: 1.6 }}>{result.message}</p>
+          <dl
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 14,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 12,
+            }}
+          >
+            <div>
+              <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Application ID</dt>
+              <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.application_id}</dd>
+            </div>
+            <div>
+              <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Status</dt>
+              <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.status}</dd>
+            </div>
+            <div>
+              <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Duplicate Review Flag</dt>
+              <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
+                {result.duplicate_flag ? "Flagged for Admin Review" : "Clear"}
+              </dd>
+            </div>
+          </dl>
+          <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
+            <Link href="/login" style={{ ...primaryBtnStyle, textDecoration: "none" }}>
+              Go to Coach Login
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} style={cardStyle}>
+          {error && (
+            <div
+              role="alert"
+              style={{
+                background: "#FDECEC",
+                color: "#7A1C24",
+                padding: "12px 14px",
+                borderRadius: 10,
+                marginBottom: 18,
+                fontSize: "0.9rem",
+                fontWeight: 600,
+              }}
+            >
+              {error}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+              gap: 16,
+            }}
+          >
+            <div>
+              <label style={labelStyle} htmlFor="coach-name">
+                Full Name *
+              </label>
+              <input
+                id="coach-name"
+                required
+                style={inputStyle}
+                value={form.full_name}
+                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-email">
+                Google Email *
+              </label>
+              <input
+                id="coach-email"
+                type="email"
+                required
+                style={inputStyle}
+                value={form.google_email}
+                onChange={(e) => setForm({ ...form, google_email: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-dob">
+                Date of Birth (18+ required) *
+              </label>
+              <input
+                id="coach-dob"
+                type="date"
+                required
+                style={inputStyle}
+                value={form.dob}
+                onChange={(e) => setForm({ ...form, dob: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-mobile">
+                Mobile Number *
+              </label>
+              <input
+                id="coach-mobile"
+                required
+                style={inputStyle}
+                value={form.mobile}
+                onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-exp">
+                Coaching Experience (Years) *
+              </label>
+              <input
+                id="coach-exp"
+                type="number"
+                min={0}
+                max={70}
+                required
+                style={inputStyle}
+                value={form.coach_experience_years}
+                onChange={(e) =>
+                  setForm({ ...form, coach_experience_years: Number(e.target.value) || 0 })
+                }
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-specialty">
+                Specialty *
+              </label>
+              <input
+                id="coach-specialty"
+                required
+                style={inputStyle}
+                value={form.coach_specialty}
+                onChange={(e) => setForm({ ...form, coach_specialty: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-edu">
+                Coaching Education / License *
+              </label>
+              <input
+                id="coach-edu"
+                required
+                style={inputStyle}
+                value={form.coach_education}
+                onChange={(e) => setForm({ ...form, coach_education: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-academy">
+                Preferred Academy *
+              </label>
+              <input
+                id="coach-academy"
+                required
+                style={inputStyle}
+                value={form.academy_preference}
+                onChange={(e) => setForm({ ...form, academy_preference: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-pin">
+                PIN Code *
+              </label>
+              <input
+                id="coach-pin"
+                required
+                style={inputStyle}
+                value={form.pin_code}
+                onChange={(e) => setForm({ ...form, pin_code: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-prior">
+                Prior Academy (Optional)
+              </label>
+              <input
+                id="coach-prior"
+                style={inputStyle}
+                value={form.coach_prior_academy}
+                onChange={(e) => setForm({ ...form, coach_prior_academy: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <label style={labelStyle} htmlFor="coach-address">
+              Residential Address *
+            </label>
+            <input
+              id="coach-address"
+              required
+              style={inputStyle}
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+            />
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <label style={labelStyle} htmlFor="coach-certs">
+              Certifications & Achievements (Optional)
+            </label>
+            <input
+              id="coach-certs"
+              style={inputStyle}
+              value={form.coach_certifications}
+              onChange={(e) => setForm({ ...form, coach_certifications: e.target.value })}
+            />
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <label style={labelStyle} htmlFor="coach-refs">
+              References (Optional)
+            </label>
+            <input
+              id="coach-refs"
+              style={inputStyle}
+              value={form.coach_references}
+              onChange={(e) => setForm({ ...form, coach_references: e.target.value })}
+            />
+          </div>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              marginTop: 18,
+              fontSize: "0.9rem",
+              fontWeight: 600,
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={form.coach_background_consent}
+              onChange={(e) =>
+                setForm({ ...form, coach_background_consent: e.target.checked })
+              }
+            />
+            I consent to background and safeguarding verification before assigned batch access. *
+          </label>
+
+          <div style={{ marginTop: 24 }}>
+            <button type="submit" disabled={submitting} style={primaryBtnStyle}>
+              {submitting ? "Submitting..." : "Submit Coach Application"}
+            </button>
+          </div>
+        </form>
+      )}
+    </PublicRouteShell>
+  );
+}

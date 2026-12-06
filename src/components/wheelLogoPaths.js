@@ -20,7 +20,7 @@ function createTireTrackTexture() {
 
   const rows = 4;
   const rowH = 256 / rows;
-  ctx.fillStyle = "#141414";
+  ctx.fillStyle = "#5C1E2E";
 
   for (let r = 0; r < rows; r += 1) {
     const y0 = r * rowH;
@@ -61,7 +61,7 @@ function createTireTrackTexture() {
     const x = isLeft ? 3 + rand() * 26 : 227 + rand() * 26;
     const y = rand() * 256;
     const r = 0.7 + rand() * 2.2;
-    ctx.fillStyle = rand() < 0.78 ? "rgba(20, 20, 20, 0.82)" : "rgba(207, 85, 65, 0.45)";
+    ctx.fillStyle = rand() < 0.78 ? "rgba(92, 30, 46, 0.85)" : "rgba(232, 213, 188, 0.55)";
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();

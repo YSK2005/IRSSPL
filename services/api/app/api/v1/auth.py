@@ -1,0 +1,455 @@
+from datetime import timedelta
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
+from pydantic import BaseModel, Field
+import pyotp
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.deps import AuthContext, get_current_auth, get_pending_mfa_auth
+from app.core.security import (
+    create_access_token,
+    generate_opaque_token,
+    generate_totp_secret,
+    hash_password,
+    hash_token,
+    utcnow,
+    verify_password,
+    verify_totp_code,
+)
+from app.db.session import get_db
+from app.models.iam import (
+    Account,
+    AccountSession,
+    AdminTask,
+    OnboardingToken,
+    Person,
+    Role,
+)
+from app.services.iam_service import (
+    ensure_roles_and_permissions,
+    generate_user_code,
+    record_audit,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+class GoogleOnboardRequest(BaseModel):
+    id_token: str | None = None
+    google_subject: str | None = None
+    email: str
+    full_name: str = Field(min_length=2, max_length=160)
+    mobile: str | None = Field(default=None, max_length=20)
+    role_code: str = Field(default="STUDENT")
+
+
+class GoogleOnboardResponse(BaseModel):
+    account_id: str
+    user_code: str
+    status: str
+    mobile_verified: bool
+    task_id: str
+
+
+class PasswordSetupRequest(BaseModel):
+    token: str = Field(min_length=16)
+    password: str = Field(min_length=10, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    user_code: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user_code: str
+    role: str
+    status: str
+    mfa_required: bool
+
+
+class MfaEnrollResponse(BaseModel):
+    secret: str
+    provisioning_uri: str
+
+
+class MfaVerifyRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=8)
+
+
+class RecoverRequest(BaseModel):
+    user_code: str
+    google_subject: str
+
+
+def _verify_google_identity(payload: GoogleOnboardRequest) -> tuple[str, str]:
+    settings = get_settings()
+    if settings.google_client_id:
+        if not payload.id_token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "MISSING_GOOGLE_TOKEN", "message": "Google ID token is required"},
+            )
+        try:
+            info = google_id_token.verify_oauth2_token(
+                payload.id_token,
+                google_requests.Request(),
+                settings.google_client_id,
+            )
+            return str(info["sub"]), str(info["email"])
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={"code": "INVALID_GOOGLE_TOKEN", "message": "Google verification failed"},
+            ) from exc
+
+    if settings.environment not in {"development", "test"} or not payload.google_subject:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "GOOGLE_AUTH_UNAVAILABLE",
+                "message": "Google OAuth client ID is not configured",
+            },
+        )
+    return payload.google_subject, payload.email
+
+
+@router.post("/google/onboard", response_model=GoogleOnboardResponse, status_code=201)
+def google_onboard(
+    payload: GoogleOnboardRequest,
+    db: Session = Depends(get_db),
+) -> GoogleOnboardResponse:
+    if payload.role_code not in {"STUDENT", "COACH"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ROLE_NOT_SELF_SERVICE",
+                "message": "Only STUDENT or COACH may self-register",
+            },
+        )
+
+    ensure_roles_and_permissions(db)
+    google_sub, verified_email = _verify_google_identity(payload)
+
+    existing_sub = db.scalar(select(Account).where(Account.google_subject == google_sub))
+    if existing_sub is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "DUPLICATE_GOOGLE_ACCOUNT", "message": "Google identity already registered"},
+        )
+
+    existing_email = db.scalar(select(Person).where(Person.email == verified_email))
+    if existing_email is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "DUPLICATE_IDENTITY", "message": "Email already registered; human review required"},
+        )
+
+    role = db.scalar(select(Role).where(Role.role_code == payload.role_code))
+    assert role is not None
+
+    person = Person(
+        full_name=payload.full_name,
+        email=verified_email,
+        mobile=payload.mobile,
+        mobile_verified=False,
+    )
+    db.add(person)
+    db.flush()
+
+    user_code = generate_user_code(db, payload.role_code)
+    account = Account(
+        person_id=person.person_id,
+        role_id=role.role_id,
+        user_code=user_code,
+        google_subject=google_sub,
+        status="PENDING_APPROVAL",
+    )
+    db.add(account)
+    db.flush()
+
+    task = AdminTask(
+        task_type="REGISTRATION_REVIEW",
+        object_id=str(account.account_id),
+        status="OPEN",
+    )
+    db.add(task)
+    db.flush()
+
+    record_audit(
+        db,
+        actor_account_id=None,
+        action="ONBOARD_SUBMITTED",
+        entity_type="ACCOUNT",
+        entity_id=str(account.account_id),
+        details={"role": payload.role_code, "user_code": user_code},
+    )
+    db.commit()
+
+    return GoogleOnboardResponse(
+        account_id=str(account.account_id),
+        user_code=user_code,
+        status=account.status,
+        mobile_verified=person.mobile_verified,
+        task_id=str(task.task_id),
+    )
+
+
+@router.post("/password/setup")
+def setup_password(
+    payload: PasswordSetupRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    token_row = db.scalar(
+        select(OnboardingToken).where(OnboardingToken.token_hash == hash_token(payload.token))
+    )
+    now = utcnow()
+    if token_row is None or token_row.used_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_SETUP_TOKEN", "message": "Token invalid or already used"},
+        )
+    exp = token_row.expires_at
+    if exp.tzinfo is None:
+        from datetime import timezone
+
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp <= now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "EXPIRED_SETUP_TOKEN", "message": "Setup token has expired"},
+        )
+
+    account = db.get(Account, token_row.account_id)
+    if account is None or account.status in {"SUSPENDED", "REVOKED", "PENDING_APPROVAL"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "ACCOUNT_NOT_APPROVED", "message": "Account is not eligible for password setup"},
+        )
+
+    account.password_hash = hash_password(payload.password)
+    account.failed_attempts = 0
+    if account.status == "APPROVED_PENDING_PASSWORD":
+        role_code = account.role.role_code
+        account.status = "ACTIVE" if role_code in {"ADMIN", "SUPER_ADMIN"} else "ACTIVE_LIMITED"
+    token_row.used_at = now
+
+    record_audit(
+        db,
+        actor_account_id=account.account_id,
+        action="PASSWORD_SET",
+        entity_type="ACCOUNT",
+        entity_id=str(account.account_id),
+        details={"purpose": token_row.purpose},
+    )
+    db.commit()
+    return {"status": account.status, "user_code": account.user_code}
+
+
+@router.post("/login", response_model=LoginResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
+    account = db.scalar(select(Account).where(Account.user_code == payload.user_code))
+    if account is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid user ID or password"},
+        )
+
+    if account.status not in {"ACTIVE", "ACTIVE_LIMITED"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "ACCOUNT_NOT_ACTIVE", "message": f"Account status is {account.status}"},
+        )
+
+    if account.failed_attempts >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "ACCOUNT_LOCKED", "message": "Too many failed login attempts"},
+        )
+
+    if not account.password_hash or not verify_password(payload.password, account.password_hash):
+        account.failed_attempts += 1
+        record_audit(
+            db,
+            actor_account_id=account.account_id,
+            action="LOGIN_FAILED",
+            entity_type="ACCOUNT",
+            entity_id=str(account.account_id),
+            details={"failed_attempts": account.failed_attempts},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid user ID or password"},
+        )
+
+    account.failed_attempts = 0
+    role_code = account.role.role_code
+    mfa_required = role_code in {"ADMIN", "SUPER_ADMIN"} or account.mfa_enabled
+
+    session = AccountSession(
+        account_id=account.account_id,
+        mfa_verified=not mfa_required,
+        expires_at=utcnow() + timedelta(hours=8),
+    )
+    db.add(session)
+    db.flush()
+
+    token = create_access_token(
+        subject_account_id=str(account.account_id),
+        user_code=account.user_code,
+        role_code=role_code,
+        session_id=str(session.session_id),
+        mfa_verified=session.mfa_verified,
+    )
+
+    record_audit(
+        db,
+        actor_account_id=account.account_id,
+        action="LOGIN_SUCCEEDED",
+        entity_type="ACCOUNT_SESSION",
+        entity_id=str(session.session_id),
+        details={"mfa_required": mfa_required},
+    )
+    db.commit()
+
+    return LoginResponse(
+        access_token=token,
+        user_code=account.user_code,
+        role=role_code,
+        status=account.status,
+        mfa_required=mfa_required,
+    )
+
+
+@router.post("/mfa/enroll", response_model=MfaEnrollResponse)
+def enroll_mfa(
+    auth: AuthContext = Depends(get_pending_mfa_auth),
+    db: Session = Depends(get_db),
+) -> MfaEnrollResponse:
+    secret = generate_totp_secret()
+    auth.account.mfa_secret = secret
+    uri = pyotp.TOTP(secret).provisioning_uri(
+        name=auth.account.user_code,
+        issuer_name="IRSSPL",
+    )
+    db.commit()
+    return MfaEnrollResponse(secret=secret, provisioning_uri=uri)
+
+
+@router.post("/mfa/verify", response_model=LoginResponse)
+def verify_mfa(
+    payload: MfaVerifyRequest,
+    auth: AuthContext = Depends(get_pending_mfa_auth),
+    db: Session = Depends(get_db),
+) -> LoginResponse:
+    if not auth.account.mfa_secret or not verify_totp_code(auth.account.mfa_secret, payload.code):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "INVALID_MFA_CODE", "message": "Invalid authenticator code"},
+        )
+
+    auth.account.mfa_enabled = True
+    auth.session.mfa_verified = True
+    db.flush()
+
+    token = create_access_token(
+        subject_account_id=str(auth.account.account_id),
+        user_code=auth.account.user_code,
+        role_code=auth.role_code,
+        session_id=str(auth.session.session_id),
+        mfa_verified=True,
+    )
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="MFA_VERIFIED",
+        entity_type="ACCOUNT_SESSION",
+        entity_id=str(auth.session.session_id),
+    )
+    db.commit()
+
+    return LoginResponse(
+        access_token=token,
+        user_code=auth.account.user_code,
+        role=auth.role_code,
+        status=auth.account.status,
+        mfa_required=False,
+    )
+
+
+@router.post("/recover")
+def recover_account(payload: RecoverRequest, db: Session = Depends(get_db)) -> dict[str, str]:
+    account = db.scalar(select(Account).where(Account.user_code == payload.user_code))
+    if account is None or account.google_subject != payload.google_subject:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "RECOVERY_DENIED", "message": "Verified Google identity mismatch"},
+        )
+
+    raw_token = generate_opaque_token()
+    db.add(
+        OnboardingToken(
+            account_id=account.account_id,
+            token_hash=hash_token(raw_token),
+            purpose="RECOVERY",
+            expires_at=utcnow() + timedelta(minutes=30),
+        )
+    )
+    record_audit(
+        db,
+        actor_account_id=account.account_id,
+        action="RECOVERY_ISSUED",
+        entity_type="ACCOUNT",
+        entity_id=str(account.account_id),
+    )
+    db.commit()
+    return {"recovery_token": raw_token}
+
+
+@router.post("/logout")
+def logout(
+    auth: AuthContext = Depends(get_pending_mfa_auth),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    auth.session.revoked_at = utcnow()
+    db.commit()
+    return {"status": "logged_out"}
+
+
+@router.post("/logout-all")
+def logout_all(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    db.execute(
+        update(AccountSession)
+        .where(
+            AccountSession.account_id == auth.account.account_id,
+            AccountSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    )
+    db.commit()
+    return {"status": "all_sessions_revoked"}
+
+
+@router.get("/me")
+def get_me(auth: AuthContext = Depends(get_current_auth)) -> dict[str, Any]:
+    return {
+        "account_id": str(auth.account.account_id),
+        "user_code": auth.account.user_code,
+        "full_name": auth.account.person.full_name,
+        "email": auth.account.person.email,
+        "role": auth.role_code,
+        "status": auth.account.status,
+        "mfa_verified": auth.session.mfa_verified,
+        "permissions": auth.permissions,
+    }
