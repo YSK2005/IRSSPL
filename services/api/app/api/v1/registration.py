@@ -1,22 +1,42 @@
 from __future__ import annotations
 
+import hashlib
+import re
+import secrets
 import uuid
-from datetime import date, datetime
-from typing import Literal
+from datetime import date, datetime, timedelta
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.api.v1.auth import verify_google_assertion
+from app.core.config import get_settings
+from app.core.security import (
+    create_access_token,
+    encrypt_sensitive_text,
+    hash_password,
+    utcnow,
+)
 from app.db.session import get_db
-from app.models.iam import Person
+from app.models.iam import Account, AccountSession, Person, Role
 from app.models.registration import (
     GuardianLink,
     RegistrationApplication,
     RegistrationStatusHistory,
 )
-from app.services.iam_service import record_audit
+from app.models.student_portal import Membership
+from app.services.iam_service import (
+    ensure_roles_and_permissions,
+    generate_user_code,
+    record_audit,
+)
+from app.services.org_mem_service import (
+    _issue_or_refresh_digital_card,
+    build_credential_payload,
+)
 
 router = APIRouter(prefix="/registrations", tags=["registrations"])
 
@@ -25,6 +45,118 @@ def _calculate_age(dob: date, today: date | None = None) -> int:
     ref = today or date.today()
     years = ref.year - dob.year - ((ref.month, ref.day) < (dob.month, dob.day))
     return years
+
+
+def _process_aadhaar(raw_aadhaar: str | None) -> tuple[str | None, str | None, str | None]:
+    if raw_aadhaar is None or not raw_aadhaar.strip():
+        return None, None, None
+    digits = re.sub(r"[\s-]+", "", raw_aadhaar.strip())
+    if not re.fullmatch(r"\d{12}", digits):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Aadhaar card number must be exactly 12 digits (e.g. 1234-5678-9012).",
+        )
+    settings = get_settings()
+    last4 = digits[-4:]
+    aadhaar_hash = hashlib.sha256(
+        f"{settings.secret_key}:aadhaar:{digits}".encode("utf-8")
+    ).hexdigest()
+    encrypted_ref = encrypt_sensitive_text(digits)
+    return last4, aadhaar_hash, encrypted_ref
+
+
+def _provision_registration_credentials_and_card(
+    db: Session,
+    *,
+    person: Person,
+    role_code: Literal["STUDENT", "COACH"],
+    app_record: RegistrationApplication,
+    google_sub: str | None,
+    requested_password: str | None,
+) -> tuple[str, str, str, dict[str, Any]]:
+    ensure_roles_and_permissions(db)
+    role = db.scalar(select(Role).where(Role.role_code == role_code))
+    assert role is not None
+
+    existing_acc = db.scalar(
+        select(Account).where(
+            Account.person_id == person.person_id,
+            Account.role_id == role.role_id,
+        )
+    )
+    if existing_acc is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "DUPLICATE_ACCOUNT",
+                "message": (
+                    f"An IRSSPL {role_code} account already exists ({existing_acc.user_code}). "
+                    "Please sign in on the Login page."
+                ),
+            },
+        )
+
+    safe_google_sub = google_sub
+    if safe_google_sub:
+        conflict_sub = db.scalar(select(Account).where(Account.google_subject == safe_google_sub))
+        if conflict_sub is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "DUPLICATE_GOOGLE_ACCOUNT",
+                    "message": "This Google account is already linked to another IRSSPL user ID.",
+                },
+            )
+
+    clear_password = (
+        requested_password.strip()
+        if requested_password and requested_password.strip()
+        else f"Irsspl@{secrets.token_hex(4).capitalize()}"
+    )
+    user_code = generate_user_code(db, role_code)
+    account = Account(
+        person_id=person.person_id,
+        role_id=role.role_id,
+        user_code=user_code,
+        google_subject=safe_google_sub,
+        password_hash=hash_password(clear_password),
+        mfa_enabled=False,
+        status="ACTIVE_LIMITED",
+    )
+    db.add(account)
+    db.flush()
+
+    session = AccountSession(
+        account_id=account.account_id,
+        mfa_verified=True,
+        expires_at=utcnow() + timedelta(hours=8),
+    )
+    db.add(session)
+    db.flush()
+
+    access_token = create_access_token(
+        subject_account_id=str(account.account_id),
+        user_code=account.user_code,
+        role_code=role_code,
+        session_id=str(session.session_id),
+        mfa_verified=True,
+    )
+
+    membership = Membership(
+        person_id=person.person_id,
+        user_code=user_code,
+        member_type=role_code,
+        academy_name=app_record.academy_preference,
+        skate_type=app_record.skate_type or "INLINE",
+        status="PENDING_PAYMENT",
+    )
+    db.add(membership)
+    db.flush()
+
+    _issue_or_refresh_digital_card(db, membership=membership)
+    db.flush()
+    card_payload = build_credential_payload(db, membership=membership, include_sensitive=True)
+    return user_code, clear_password, access_token, card_payload
 
 
 class StudentRegistrationRequest(BaseModel):
@@ -48,6 +180,11 @@ class StudentRegistrationRequest(BaseModel):
     guardian_email: str | None = Field(default=None, max_length=255)
     guardian_relationship: str | None = Field(default=None, max_length=64)
     guardian_consent_verified: bool = False
+    aadhaar_number: str | None = Field(default=None, max_length=24)
+    google_id_token: str | None = None
+    google_subject: str | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    issue_instant_credentials: bool = False
 
 
 class CoachRegistrationRequest(BaseModel):
@@ -67,6 +204,11 @@ class CoachRegistrationRequest(BaseModel):
     coach_prior_academy: str | None = Field(default=None, max_length=160)
     coach_references: str | None = Field(default=None, max_length=500)
     coach_background_consent: bool
+    aadhaar_number: str | None = Field(default=None, max_length=24)
+    google_id_token: str | None = None
+    google_subject: str | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    issue_instant_credentials: bool = False
 
 
 class RegistrationSubmitResponse(BaseModel):
@@ -76,6 +218,11 @@ class RegistrationSubmitResponse(BaseModel):
     is_minor: bool
     duplicate_flag: bool
     message: str
+    user_code: str | None = None
+    issued_password: str | None = None
+    aadhaar_masked: str | None = None
+    access_token: str | None = None
+    digital_card: dict[str, Any] | None = None
 
 
 class StatusHistoryItem(BaseModel):
@@ -130,20 +277,30 @@ def submit_student_registration(
 
     normalized_email = payload.google_email.strip().lower()
     normalized_mobile = payload.mobile.strip()
+    google_sub: str | None = None
+    if payload.google_id_token or payload.google_subject:
+        google_sub, verified_email = verify_google_assertion(
+            id_token=payload.google_id_token,
+            google_subject=payload.google_subject,
+            email=normalized_email,
+        )
+        if verified_email:
+            normalized_email = verified_email
+
+    aadhaar_last4, aadhaar_hash, aadhaar_encrypted_ref = _process_aadhaar(payload.aadhaar_number)
 
     existing_person = db.scalar(
         select(Person).where(
             or_(Person.email == normalized_email, Person.mobile == normalized_mobile)
         )
     )
-    existing_app = db.scalar(
-        select(RegistrationApplication).where(
-            or_(
-                RegistrationApplication.google_email == normalized_email,
-                RegistrationApplication.mobile == normalized_mobile,
-            )
-        )
-    )
+    app_dup_clauses = [
+        RegistrationApplication.google_email == normalized_email,
+        RegistrationApplication.mobile == normalized_mobile,
+    ]
+    if aadhaar_hash:
+        app_dup_clauses.append(RegistrationApplication.aadhaar_hash == aadhaar_hash)
+    existing_app = db.scalar(select(RegistrationApplication).where(or_(*app_dup_clauses)))
     duplicate_flag = existing_person is not None or existing_app is not None
 
     if existing_person is not None:
@@ -166,6 +323,9 @@ def submit_student_registration(
         dob=payload.dob,
         gender=payload.gender.strip(),
         blood_group=payload.blood_group.strip().upper(),
+        aadhaar_last4=aadhaar_last4,
+        aadhaar_hash=aadhaar_hash,
+        aadhaar_encrypted_ref=aadhaar_encrypted_ref,
         mobile=normalized_mobile,
         address=payload.address.strip(),
         pin_code=payload.pin_code.strip(),
@@ -213,13 +373,37 @@ def submit_student_registration(
             )
         )
 
+    issued_user_code: str | None = None
+    issued_password: str | None = None
+    access_token: str | None = None
+    digital_card: dict[str, Any] | None = None
+    if payload.issue_instant_credentials or payload.password is not None:
+        (
+            issued_user_code,
+            issued_password,
+            access_token,
+            digital_card,
+        ) = _provision_registration_credentials_and_card(
+            db,
+            person=person,
+            role_code="STUDENT",
+            app_record=app_record,
+            google_sub=google_sub,
+            requested_password=payload.password,
+        )
+
     record_audit(
         db,
         actor_account_id=None,
         action="REGISTRATION_STUDENT_SUBMITTED",
         entity_type="REGISTRATION_APPLICATION",
         entity_id=str(app_record.application_id),
-        details={"is_minor": is_minor, "duplicate_flag": duplicate_flag},
+        details={
+            "is_minor": is_minor,
+            "duplicate_flag": duplicate_flag,
+            "aadhaar_provided": bool(aadhaar_last4),
+            "instant_user_code": issued_user_code,
+        },
     )
     db.commit()
 
@@ -232,8 +416,15 @@ def submit_student_registration(
         message=(
             "Application submitted and flagged for duplicate review by an IRSSPL Admin."
             if duplicate_flag
+            else "Student registration completed with portal credentials and digital ID card."
+            if issued_user_code
             else "Student registration submitted for verification."
         ),
+        user_code=issued_user_code,
+        issued_password=issued_password,
+        aadhaar_masked=f"XXXX-XXXX-{aadhaar_last4}" if aadhaar_last4 else None,
+        access_token=access_token,
+        digital_card=digital_card,
     )
 
 
@@ -259,20 +450,30 @@ def submit_coach_registration(
 
     normalized_email = payload.google_email.strip().lower()
     normalized_mobile = payload.mobile.strip()
+    google_sub: str | None = None
+    if payload.google_id_token or payload.google_subject:
+        google_sub, verified_email = verify_google_assertion(
+            id_token=payload.google_id_token,
+            google_subject=payload.google_subject,
+            email=normalized_email,
+        )
+        if verified_email:
+            normalized_email = verified_email
+
+    aadhaar_last4, aadhaar_hash, aadhaar_encrypted_ref = _process_aadhaar(payload.aadhaar_number)
 
     existing_person = db.scalar(
         select(Person).where(
             or_(Person.email == normalized_email, Person.mobile == normalized_mobile)
         )
     )
-    existing_app = db.scalar(
-        select(RegistrationApplication).where(
-            or_(
-                RegistrationApplication.google_email == normalized_email,
-                RegistrationApplication.mobile == normalized_mobile,
-            )
-        )
-    )
+    app_dup_clauses = [
+        RegistrationApplication.google_email == normalized_email,
+        RegistrationApplication.mobile == normalized_mobile,
+    ]
+    if aadhaar_hash:
+        app_dup_clauses.append(RegistrationApplication.aadhaar_hash == aadhaar_hash)
+    existing_app = db.scalar(select(RegistrationApplication).where(or_(*app_dup_clauses)))
     duplicate_flag = existing_person is not None or existing_app is not None
 
     if existing_person is not None:
@@ -295,6 +496,9 @@ def submit_coach_registration(
         dob=payload.dob,
         gender=payload.gender.strip(),
         blood_group=payload.blood_group.strip().upper() if payload.blood_group else None,
+        aadhaar_last4=aadhaar_last4,
+        aadhaar_hash=aadhaar_hash,
+        aadhaar_encrypted_ref=aadhaar_encrypted_ref,
         mobile=normalized_mobile,
         address=payload.address.strip(),
         pin_code=payload.pin_code.strip(),
@@ -329,13 +533,36 @@ def submit_coach_registration(
         )
     )
 
+    issued_user_code: str | None = None
+    issued_password: str | None = None
+    access_token: str | None = None
+    digital_card: dict[str, Any] | None = None
+    if payload.issue_instant_credentials or payload.password is not None:
+        (
+            issued_user_code,
+            issued_password,
+            access_token,
+            digital_card,
+        ) = _provision_registration_credentials_and_card(
+            db,
+            person=person,
+            role_code="COACH",
+            app_record=app_record,
+            google_sub=google_sub,
+            requested_password=payload.password,
+        )
+
     record_audit(
         db,
         actor_account_id=None,
         action="REGISTRATION_COACH_SUBMITTED",
         entity_type="REGISTRATION_APPLICATION",
         entity_id=str(app_record.application_id),
-        details={"duplicate_flag": duplicate_flag},
+        details={
+            "duplicate_flag": duplicate_flag,
+            "aadhaar_provided": bool(aadhaar_last4),
+            "instant_user_code": issued_user_code,
+        },
     )
     db.commit()
 
@@ -348,8 +575,15 @@ def submit_coach_registration(
         message=(
             "Coach application submitted and flagged for duplicate review by an IRSSPL Admin."
             if duplicate_flag
+            else "Coach registration completed with portal credentials and digital ID card."
+            if issued_user_code
             else "Coach registration submitted for background and credential verification."
         ),
+        user_code=issued_user_code,
+        issued_password=issued_password,
+        aadhaar_masked=f"XXXX-XXXX-{aadhaar_last4}" if aadhaar_last4 else None,
+        access_token=access_token,
+        digital_card=digital_card,
     )
 
 

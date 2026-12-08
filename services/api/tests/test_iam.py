@@ -59,29 +59,24 @@ def test_client():
     Base.metadata.drop_all(bind=engine)
 
 
-def _login_with_mfa(client: TestClient, user_code: str, password: str, secret: str | None = None) -> tuple[str, str]:
-    res = client.post("/api/v1/auth/login", json={"user_code": user_code, "password": password})
+def _login_direct(
+    client: TestClient,
+    identifier: str,
+    password: str,
+    role_code: str | None = None,
+) -> str:
+    payload: dict[str, str] = {"password": password}
+    if "@" in identifier:
+        payload["email"] = identifier
+    else:
+        payload["user_code"] = identifier
+    if role_code:
+        payload["role_code"] = role_code
+    res = client.post("/api/v1/auth/login", json=payload)
     assert res.status_code == 200
     body = res.json()
-    assert body["mfa_required"] is True
-    pending_token = body["access_token"]
-
-    if secret is None:
-        enroll = client.post(
-            "/api/v1/auth/mfa/enroll",
-            headers={"Authorization": f"Bearer {pending_token}"},
-        )
-        assert enroll.status_code == 200
-        secret = enroll.json()["secret"]
-
-    code = pyotp.TOTP(secret).now()
-    verify = client.post(
-        "/api/v1/auth/mfa/verify",
-        json={"code": code},
-        headers={"Authorization": f"Bearer {pending_token}"},
-    )
-    assert verify.status_code == 200
-    return verify.json()["access_token"], secret
+    assert body["mfa_required"] is False
+    return body["access_token"]
 
 
 def test_ac_iam_full_onboarding_mfa_concurrency_and_revocation(test_client):
@@ -128,14 +123,15 @@ def test_ac_iam_full_onboarding_mfa_concurrency_and_revocation(test_client):
         == 403
     )
 
-    # 3. Super Admin login requires MFA before accessing protected endpoints
-    sa_pending = client.post(
+    # 3. Super Admin login requires only email + password (no TOTP MFA required)
+    sa_login_res = client.post(
         "/api/v1/auth/login",
-        json={"user_code": "IRSSPL-SA-000001", "password": "SuperSecurePass#2026"},
-    ).json()["access_token"]
-    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {sa_pending}"}).status_code == 403
-
-    sa_token, _ = _login_with_mfa(client, "IRSSPL-SA-000001", "SuperSecurePass#2026", sa_secret)
+        json={"email": "sa@irsspl.in", "role_code": "SUPER_ADMIN", "password": "SuperSecurePass#2026"},
+    )
+    assert sa_login_res.status_code == 200
+    assert sa_login_res.json()["mfa_required"] is False
+    sa_token = sa_login_res.json()["access_token"]
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {sa_token}"}).status_code == 200
 
     # Provision Admin A and Admin B
     admin_tokens = {}
@@ -158,7 +154,9 @@ def test_ac_iam_full_onboarding_mfa_concurrency_and_revocation(test_client):
             json={"token": adm_data["password_setup_token"], "password": f"AdminPass#{label}2026"},
         )
         assert setup.status_code == 200
-        tok, _ = _login_with_mfa(client, adm_data["user_code"], f"AdminPass#{label}2026")
+        tok = _login_direct(
+            client, f"admin{label.lower()}@irsspl.in", f"AdminPass#{label}2026", "ADMIN"
+        )
         admin_tokens[label] = tok
 
     # 4. Concurrent approval by Admin A and Admin B: exactly one commits, second gets 409

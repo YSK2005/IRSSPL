@@ -12,9 +12,14 @@ dist
 dist-ssr
 .next
 out
+*.tsbuildinfo
 *.local
 .env
 .env.*.local
+services/api/.env
+services/api/*.db
+services/api/_tmp_*
+services/api/_object_store/
 
 # Python
 __pycache__/

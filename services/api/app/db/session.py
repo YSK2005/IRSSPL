@@ -6,9 +6,14 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
+connect_args = (
+    {"connect_timeout": 2} if settings.database_url.startswith("postgresql") else {}
+)
+
 engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,
+    connect_args=connect_args,
     future=True,
 )
 

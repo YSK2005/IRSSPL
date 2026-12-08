@@ -10,6 +10,12 @@ from app.models import superadmin as _superadmin  # noqa: F401
 from app.models import admin_ops as _admin_ops  # noqa: F401
 from app.models import student_portal as _student_portal  # noqa: F401
 from app.models import coach_portal as _coach_portal  # noqa: F401
+from app.models import org_mem as _org_mem  # noqa: F401
+from app.models import safe_lea as _safe_lea  # noqa: F401
+from app.models import evt_res as _evt_res  # noqa: F401
+from app.models import bil_fin_spn as _bil_fin_spn  # noqa: F401
+from app.models import com_prv_off as _com_prv_off  # noqa: F401
+from app.models import ops_extra as _ops_extra  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

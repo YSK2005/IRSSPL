@@ -13,7 +13,9 @@ from app.core.deps import AuthContext, require_roles
 from app.db.session import get_db
 from app.models.admin_ops import Competition, CompetitionResult, Invoice
 from app.models.iam import Account, Person
+from app.models.org_mem import AthleteAcademyProfile
 from app.models.registration import GuardianLink, RegistrationApplication
+from app.models.safe_lea import ActivityRestriction
 from app.models.student_portal import (
     AttendanceRecord,
     ConsentPreference,
@@ -22,7 +24,10 @@ from app.models.student_portal import (
     Membership,
     TimingRecord,
 )
+from app.models.superadmin import Academy
+from app.services.card_export_service import STALE_REVOCATION_WARNING
 from app.services.iam_service import record_audit
+from app.services.org_mem_service import build_credential_payload
 
 router = APIRouter(prefix="/student", tags=["student"])
 
@@ -134,15 +139,24 @@ def get_student_profile(
         .where(RegistrationApplication.person_id == person.person_id)
         .order_by(RegistrationApplication.created_at.desc())
     )
+    athlete_prof = db.scalar(
+        select(AthleteAcademyProfile).where(AthleteAcademyProfile.user_code == acc.user_code)
+    )
+    primary_academy_name: str | None = None
+    if athlete_prof and athlete_prof.primary_academy_id:
+        acad = db.get(Academy, athlete_prof.primary_academy_id)
+        if acad:
+            primary_academy_name = acad.name
     return {
         "user_code": acc.user_code,
         "full_name": person.full_name,
         "email": person.email,
         "mobile": person.mobile,
         "account_status": acc.status,
-        "skate_type": reg.skate_type if reg else None,
-        "skill_level": reg.skill_level if reg else None,
-        "academy_preference": reg.academy_preference if reg else None,
+        "skate_type": (athlete_prof.skate_type if athlete_prof else None) or (reg.skate_type if reg else None),
+        "skill_level": (athlete_prof.skill_level if athlete_prof else None) or (reg.skill_level if reg else None),
+        "academy_preference": primary_academy_name or (reg.academy_preference if reg else None),
+        "primary_academy_id": str(athlete_prof.primary_academy_id) if athlete_prof and athlete_prof.primary_academy_id else None,
         "blood_group": reg.blood_group if reg else None,
         "dob": reg.dob.isoformat() if reg else None,
     }
@@ -158,27 +172,33 @@ def get_student_membership(
     mem = db.scalar(select(Membership).where(Membership.user_code == acc.user_code))
     if mem is None:
         return {
+            "membership_id": None,
+            "card_id": None,
             "user_code": acc.user_code,
             "full_name": person.full_name,
+            "member_type": "STUDENT",
             "status": "PENDING_PAYMENT",
             "card_number": None,
             "academy_name": None,
             "skate_type": None,
             "valid_from": None,
             "valid_until": None,
+            "invoice_id": None,
             "verify_url": None,
+            "signed_qr_payload": None,
+            "qr_signature": None,
+            "physical_card_requested": False,
+            "issued_at": None,
+            "expires_at": None,
+            "revoked_at": None,
+            "revocation_reason": None,
+            "last_synced_at": None,
+            "stale_warning": STALE_REVOCATION_WARNING,
+            "periods": [],
+            "dob": None,
+            "blood_group": None,
         }
-    return {
-        "user_code": acc.user_code,
-        "full_name": person.full_name,
-        "status": mem.status,
-        "card_number": mem.card_number,
-        "academy_name": mem.academy_name,
-        "skate_type": mem.skate_type,
-        "valid_from": mem.valid_from.isoformat() if mem.valid_from else None,
-        "valid_until": mem.valid_until.isoformat() if mem.valid_until else None,
-        "verify_url": f"/public/verify/{mem.verify_token}" if mem.verify_token else None,
-    }
+    return build_credential_payload(db, membership=mem, include_sensitive=True)
 
 
 @router.get("/training")
@@ -356,6 +376,20 @@ def enter_competition(
         raise HTTPException(status_code=404, detail="Competition not found.")
 
     acc, _ = _resolve_target_account(db, auth, target_user_code)
+    active_rest = db.scalar(
+        select(ActivityRestriction).where(
+            ActivityRestriction.athlete_user_code == acc.user_code,
+            ActivityRestriction.status == "ACTIVE",
+        )
+    )
+    if active_rest is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "SAFETY_RESTRICTION_ACTIVE",
+                "message": f"Competition entry blocked due to active safety restriction: {active_rest.reason}",
+            },
+        )
     coach_code = payload.coach_user_code.strip() if payload.coach_user_code else None
     byoc_status = "PENDING_COACH" if coach_code else "NONE"
 

@@ -1,6 +1,6 @@
 # IRSSPL Platform Development Checklist
 
-Last updated: Step 5.4 — Coach Portal (Step 5 Complete)
+Last updated: Step 6 Complete (FR-REG through FR-OFF) & Step 7 Automated Suite / Alembic Ready
 
 ---
 
@@ -52,31 +52,33 @@ Last updated: Step 5.4 — Coach Portal (Step 5 Complete)
 ---
 
 ## Step 6 — Core Business Modules (`FR-REG` through `FR-OFF`)
-- [ ] Registration, identity checks & guardian verification (`FR-REG`)
-- [ ] Academy, batch, personal coaching & transfer workflows (`FR-ORG`)
-- [ ] Annual membership, payment-gated entitlement & signed QR digital cards (`FR-MEM`)
-- [ ] Training plans, QR/manual attendance & leave approvals (`FR-TRN`)
-- [ ] Monotonic stopwatch, multi-athlete lap timing & performance charts (`FR-PER`)
-- [ ] Medical profiles, pre-session safety checklists & incident escalation (`FR-SAFE`)
-- [ ] League seasons, teams, trials, nominations & locked rosters (`FR-LEA`)
-- [ ] Competition setup, category templates, heats/seeding & conflict detection (`FR-EVT`)
-- [ ] External-only venue QR registration (`FR-EXT`) & Bring-Your-Own-Coach association (`FR-BYC`)
-- [ ] Bibs, check-in & manual official race timing (`FR-RACE`)
-- [ ] Rulebook scoring, manual qualification confirmation, protests, rankings & QR certificates (`FR-RES`)
-- [ ] Fee plans, invoices, UPI/gateway webhooks, offline proof & idempotent entitlements (`FR-BIL`)
-- [ ] Refunds, append-only central ledger, expenses & period close (`FR-FIN`)
-- [ ] Sponsorship CRM, packages, exclusivity, agreements & aggregate reports (`FR-SPN`)
-- [ ] Public CMS, multi-channel notifications & PDF/Excel exports (`FR-COM`)
-- [ ] Privacy/consent versioning, deletion requests & legal holds (`FR-PRV`)
-- [ ] PWA IndexedDB offline sync queue & conflict resolution (`FR-OFF`)
+- [x] Registration, identity checks & guardian verification (`FR-REG`)
+- [x] Academy, batch, personal coaching & transfer workflows (`FR-ORG`)
+- [x] Annual membership, payment-gated entitlement & signed QR digital cards (`FR-MEM`)
+- [x] Training plans, QR/manual attendance & leave approvals (`FR-TRN`)
+- [x] Monotonic stopwatch, multi-athlete lap timing & performance charts (`FR-PER`)
+- [x] Medical profiles, pre-session safety checklists & incident escalation (`FR-SAFE`)
+- [x] League seasons, teams, trials, nominations & locked rosters (`FR-LEA`)
+- [x] Competition setup, category templates, heats/seeding & conflict detection (`FR-EVT`)
+- [x] External-only venue QR registration (`FR-EXT`) & Bring-Your-Own-Coach association (`FR-BYC`)
+- [x] Bibs, check-in & manual official race timing (`FR-RACE`)
+- [x] Rulebook scoring, manual qualification confirmation, protests, rankings & QR certificates (`FR-RES`)
+- [x] Fee plans, invoices, UPI/gateway webhooks, offline proof & idempotent entitlements (`FR-BIL`)
+- [x] Refunds, append-only central ledger, expenses & period close (`FR-FIN`)
+- [x] Sponsorship CRM, packages, exclusivity, agreements & aggregate reports (`FR-SPN`)
+- [x] Public CMS, multi-channel notifications & PDF/Excel/CSV exports (`FR-COM`)
+- [x] Privacy/consent versioning, deletion requests & legal holds (`FR-PRV`)
+- [x] PWA IndexedDB/localStorage offline sync queue & conflict resolution (`FR-OFF`)
 
 ---
 
 ## Step 7 — Testing and Deployment (`M7–M8`)
-- [ ] Unit, API contract & cross-portal E2E tests (`T01–T14`)
-- [ ] Security, negative-auth, MFA, webhook replay & penetration testing
-- [ ] Responsive & accessibility testing (desktop, tablet, mobile, keyboard, reduced motion)
-- [ ] Database integrity, concurrency & RPO (15m) / RTO (30m) restore drills
-- [ ] Load & scalability testing (20–50 academies, 20k athletes, 2,000 concurrent users)
-- [ ] Controlled multi-academy pilot & stakeholder sign-off
-- [ ] Single complete public production release (`M8`)
+- [x] Unit, API contract, Alembic schema & cross-portal E2E tests (`18 passed` in `pytest`)
+- [x] Security headers, default-deny RBAC, sliding-window rate limits, concurrency/load burst (`T13`) & webhook HMAC replay tests
+- [x] RPO/RTO backup & restore verification drill (`scripts/backup_restore_drill.py` / `T14`)
+- [x] PWA manifests + service workers, IndexedDB offline persistence, light/dark + EN/HI/MR UI, public catalog routes (`/academies`, `/rulebook`, `/certificates`, `/policies`, `/support`), file uploads (`/files/upload-intent`) & support ticketing
+- [x] Transactional outbox worker (`services/worker/worker.py`) + SMTP/Razorpay integration adapters & production containerization (`docker-compose.prod.yml`)
+- [x] CI/CD workflow (`.github/workflows/ci.yml`), edge proxy (`infra/nginx.conf`), production env template (`infra/.env.prod.example`), Postgres verifier (`scripts/verify_postgres_redis.ps1`), HTTP load benchmark (`scripts/load_test.py`) & `M8` runbook (`docs/PILOT-AND-LAUNCH-RUNBOOK.md`)
+- [x] Live PostgreSQL 16 & Redis 7 deployment verified (`irsspl-postgres` + `irsspl-redis`, `alembic upgrade head`, `seed_dev.py`, `worker.py --once`, `pg_dump` TOC verified)
+- [ ] Interactive visual Chrome DevTools / accessibility / offline-reload QA, 20k/2k PostgreSQL load test & external penetration test
+- [ ] Section 9 business/legal approvals, controlled multi-academy pilot & single complete public production release (`M8`)

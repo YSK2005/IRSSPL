@@ -1,0 +1,130 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-irsspl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_prod}
+      POSTGRES_DB: ${POSTGRES_DB:-irsspl}
+    volumes:
+      - irsspl_pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-irsspl} -d ${POSTGRES_DB:-irsspl}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - irsspl_redis_prod:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-irsspl}:${POSTGRES_PASSWORD:-change_me_in_prod}@postgres:5432/${POSTGRES_DB:-irsspl}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003,http://127.0.0.1:3004}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    ports:
+      - "8000:8000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-irsspl}:${POSTGRES_PASSWORD:-change_me_in_prod}@postgres:5432/${POSTGRES_DB:-irsspl}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@irsspl.in}
+
+  web-public:
+    build:
+      context: .
+      dockerfile: apps/Dockerfile.web
+      args:
+        APP_NAME: public
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+
+  web-student:
+    build:
+      context: .
+      dockerfile: apps/Dockerfile.web
+      args:
+        APP_NAME: student
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3001:3001"
+
+  web-coach:
+    build:
+      context: .
+      dockerfile: apps/Dockerfile.web
+      args:
+        APP_NAME: coach
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3002:3002"
+
+  web-admin:
+    build:
+      context: .
+      dockerfile: apps/Dockerfile.web
+      args:
+        APP_NAME: admin
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3003:3003"
+
+  web-superadmin:
+    build:
+      context: .
+      dockerfile: apps/Dockerfile.web
+      args:
+        APP_NAME: superadmin
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3004:3004"
+
+volumes:
+  irsspl_pgdata_prod:
+  irsspl_redis_prod:

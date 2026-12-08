@@ -1,0 +1,9 @@
+{
+  "name": "IRSSPL Central Admin Portal",
+  "short_name": "IRSSPL Admin",
+  "description": "Central operations, verification, race timing & billing",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EFE6D8",
+  "theme_color": "#5C1E2E"
+}

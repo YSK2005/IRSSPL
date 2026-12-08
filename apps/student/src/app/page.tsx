@@ -2,9 +2,29 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  bilFinSpnApi,
+  comPrvOffApi,
+  evtResApi,
+  getApiBaseUrl,
+  membershipApi,
+  orgApi,
+  safeLeaApi,
   studentApi,
+  type AcademyTransferItem,
   type AuthUser,
+  type EnrollmentItem,
   type InvoiceItem,
+  type LeagueTeamItem,
+  type MedicalProfileData,
+  type MembershipPlanItem,
+  type NotificationItem,
+  type OrgAcademyItem,
+  type OrgBatchItem,
+  type PersonalCoachingItem,
+  type PrivacyRequestItem,
+  type ProtestItem,
+  type RefundItem,
+  type SafetyIncidentItem,
   type StudentAnalyticsData,
   type StudentCompetitionsData,
   type StudentConsentData,
@@ -12,12 +32,16 @@ import {
   type StudentProfileDetail,
   type StudentProfileOption,
   type StudentTrainingSummary,
+  type TeamRosterItem,
 } from "@irsspl/shared";
-import { ProtectedPortalGate } from "@irsspl/ui";
+import { DigitalIdCardView, ProtectedPortalGate } from "@irsspl/ui";
 
 type TabKey =
   | "profile"
   | "membership"
+  | "academy"
+  | "safety"
+  | "league"
   | "training"
   | "analytics"
   | "competitions"
@@ -27,11 +51,14 @@ type TabKey =
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "profile", label: "Profile" },
   { key: "membership", label: "Membership & Digital ID" },
+  { key: "academy", label: "Academy & Transfers" },
+  { key: "safety", label: "Safety & Medical" },
+  { key: "league", label: "League & Teams" },
   { key: "training", label: "Training & Leave" },
   { key: "analytics", label: "Performance Analytics" },
   { key: "competitions", label: "Competitions & BYOC" },
-  { key: "invoices", label: "Bills & Invoices" },
-  { key: "consent", label: "Privacy & Consent" },
+  { key: "invoices", label: "Bills & Refunds" },
+  { key: "consent", label: "Notifications & Privacy" },
 ];
 
 const inputStyle: React.CSSProperties = {
@@ -71,6 +98,62 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
   const [competitions, setCompetitions] = useState<StudentCompetitionsData | null>(null);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [consent, setConsent] = useState<StudentConsentData | null>(null);
+  const [plans, setPlans] = useState<MembershipPlanItem[]>([]);
+  const [academies, setAcademies] = useState<OrgAcademyItem[]>([]);
+  const [batches, setBatches] = useState<OrgBatchItem[]>([]);
+  const [enrollments, setEnrollments] = useState<EnrollmentItem[]>([]);
+  const [transfers, setTransfers] = useState<AcademyTransferItem[]>([]);
+  const [personalCoaching, setPersonalCoaching] = useState<PersonalCoachingItem[]>([]);
+  const [medical, setMedical] = useState<MedicalProfileData | null>(null);
+  const [incidents, setIncidents] = useState<SafetyIncidentItem[]>([]);
+  const [teams, setTeams] = useState<LeagueTeamItem[]>([]);
+  const [teamRosters, setTeamRosters] = useState<Record<string, TeamRosterItem[]>>({});
+  const [refunds, setRefunds] = useState<RefundItem[]>([]);
+  const [protests, setProtests] = useState<ProtestItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [privacyReqs, setPrivacyReqs] = useState<PrivacyRequestItem[]>([]);
+
+  const [medForm, setMedForm] = useState({
+    blood_group: "",
+    medical_details: "",
+    allergies: "",
+    emergency_contact_name: "",
+    emergency_contact_phone: "",
+    fitness_declared: true,
+  });
+  const [incForm, setIncForm] = useState({
+    scope_type: "TRAINING" as "TRAINING" | "COMPETITION" | "SAFEGUARDING",
+    severity: "MEDIUM" as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL",
+    is_safeguarding: false,
+    description: "",
+  });
+  const [offlinePayForm, setOfflinePayForm] = useState({
+    invoice_id: "",
+    method: "BANK_TRANSFER" as "CASH" | "BANK_TRANSFER",
+    transaction_ref: "",
+    amount_minor: 250000,
+    proof_ref: "",
+  });
+  const [privacyForm, setPrivacyForm] = useState({
+    request_type: "DATA_EXPORT" as "DATA_EXPORT" | "CORRECTION" | "DELETION" | "CONSENT_WITHDRAWAL",
+    details: "",
+  });
+
+  const [physicalCard, setPhysicalCard] = useState(false);
+  const [enrollForm, setEnrollForm] = useState({
+    batch_id: "",
+    enrollment_type: "PRIMARY" as "PRIMARY" | "CROSS_ACADEMY_TRAINING",
+  });
+  const [transferForm, setTransferForm] = useState({
+    to_academy_id: "",
+    reason: "",
+    effective_date: new Date().toISOString().slice(0, 10),
+  });
+  const [pcForm, setPcForm] = useState({
+    academy_id: "",
+    coach_user_code: "",
+    schedule_notes: "",
+  });
 
   const [leaveForm, setLeaveForm] = useState({
     from_date: "",
@@ -88,7 +171,29 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
     setLoading(true);
     setError(null);
     try {
-      const [opts, prof, mem, trn, ana, cmp, inv, cns] = await Promise.all([
+      const [
+        opts,
+        prof,
+        mem,
+        trn,
+        ana,
+        cmp,
+        inv,
+        cns,
+        plns,
+        acads,
+        btchs,
+        enrs,
+        trns,
+        pcs,
+        med,
+        incs,
+        tms,
+        refs,
+        prots,
+        notifs,
+        preqs,
+      ] = await Promise.all([
         studentApi.listProfiles(token),
         studentApi.profile(token, activeCode),
         studentApi.membership(token, activeCode),
@@ -97,6 +202,19 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
         studentApi.competitions(token, activeCode),
         studentApi.invoices(token, activeCode),
         studentApi.consent(token, activeCode),
+        membershipApi.listPlans().catch(() => []),
+        orgApi.listAcademies(token).catch(() => []),
+        orgApi.listBatches(token).catch(() => []),
+        orgApi.listEnrollments(token, activeCode).catch(() => []),
+        orgApi.listTransfers(token, activeCode).catch(() => []),
+        orgApi.listPersonalCoaching(token, activeCode).catch(() => []),
+        safeLeaApi.getMedical(token, activeCode).catch(() => null),
+        safeLeaApi.listIncidents(token).catch(() => []),
+        safeLeaApi.listTeams(token).catch(() => []),
+        bilFinSpnApi.listRefunds(token).catch(() => []),
+        evtResApi.listProtests(token).catch(() => []),
+        comPrvOffApi.listNotifications(token).catch(() => []),
+        comPrvOffApi.listPrivacyRequests(token).catch(() => []),
       ]);
       setProfiles(opts);
       setProfile(prof);
@@ -106,15 +224,56 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
       setCompetitions(cmp);
       setInvoices(inv);
       setConsent(cns);
+      setPlans(plns);
+      setAcademies(acads);
+      setBatches(btchs);
+      setEnrollments(enrs);
+      setTransfers(trns);
+      setPersonalCoaching(pcs);
+      setMedical(med);
+      if (med) {
+        setMedForm({
+          blood_group: med.blood_group || "",
+          medical_details: med.medical_details || "",
+          allergies: med.allergies || "",
+          emergency_contact_name: med.emergency_contact_name || "",
+          emergency_contact_phone: med.emergency_contact_phone || "",
+          fitness_declared: med.fitness_declared,
+        });
+      }
+      setIncidents(incs);
+      setTeams(tms);
+      setRefunds(refs);
+      setProtests(prots);
+      setNotifications(notifs);
+      setPrivacyReqs(preqs);
+      if (tms.length > 0) {
+        const rosterMap: Record<string, TeamRosterItem[]> = {};
+        await Promise.all(
+          tms.map(async (tm) => {
+            rosterMap[tm.team_id] = await safeLeaApi
+              .listTeamRosters(token, tm.team_id)
+              .catch(() => []);
+          })
+        );
+        setTeamRosters(rosterMap);
+      }
       if (cmp.competitions.length > 0 && !entryForm.event_id) {
         setEntryForm((prev) => ({ ...prev, event_id: cmp.competitions[0].event_id }));
+      }
+      if (btchs.length > 0 && !enrollForm.batch_id) {
+        setEnrollForm((prev) => ({ ...prev, batch_id: btchs[0].batch_id }));
+      }
+      if (acads.length > 0 && !transferForm.to_academy_id) {
+        setTransferForm((prev) => ({ ...prev, to_academy_id: acads[0].academy_id }));
+        setPcForm((prev) => ({ ...prev, academy_id: acads[0].academy_id }));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load student portal.");
     } finally {
       setLoading(false);
     }
-  }, [token, activeCode, entryForm.event_id]);
+  }, [token, activeCode, entryForm.event_id, enrollForm.batch_id, transferForm.to_academy_id]);
 
   useEffect(() => {
     void refreshData();
@@ -284,32 +443,585 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
       )}
 
       {tab === "membership" && membership && (
-        <div
-          style={{
-            background: "#5C1E2E",
-            color: "#EFE6D8",
-            padding: 20,
-            borderRadius: 16,
-            display: "grid",
-            gap: 8,
-          }}
-        >
-          <div style={{ fontSize: "0.78rem", letterSpacing: "0.08em", opacity: 0.85 }}>
-            IRSSPL DIGITAL IDENTITY CARD
-          </div>
-          <div style={{ fontSize: "1.35rem", fontWeight: 800 }}>{membership.full_name}</div>
-          <div>
-            User ID: <strong>{membership.user_code}</strong> · Card:{" "}
-            <strong>{membership.card_number || "Pending Activation"}</strong>
-          </div>
-          <div>
-            Membership Status: <strong>{membership.status}</strong>
-            {membership.valid_until ? ` · Valid Until ${membership.valid_until}` : ""}
-          </div>
-          {membership.verify_url && (
-            <div style={{ fontSize: "0.84rem", opacity: 0.9 }}>
-              Public QR Path: <code>{membership.verify_url}</code>
+        <div style={{ display: "grid", gap: 16 }}>
+          <DigitalIdCardView
+            membership={membership}
+            token={token}
+            onError={(msg) => setError(msg)}
+          />
+
+          <div
+            style={{
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
+            <div>
+              <strong>Membership Actions</strong>
+              <div style={{ fontSize: "0.84rem", color: "#6B2D3D", marginTop: 4 }}>
+                {plans.filter((p) => p.applies_to === "STUDENT_MEMBERSHIP").length > 0
+                  ? `Active Plan: ${
+                      plans.find((p) => p.applies_to === "STUDENT_MEMBERSHIP")?.title
+                    } (${plans.find((p) => p.applies_to === "STUDENT_MEMBERSHIP")?.currency} ${
+                      (
+                        (plans.find((p) => p.applies_to === "STUDENT_MEMBERSHIP")?.amount_minor ||
+                          250000) / 100
+                      ).toFixed(2)
+                    })`
+                  : "Annual Student Membership (INR 2500.00) · Activation requires verified payment."}
+              </div>
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: "0.82rem",
+                  marginTop: 8,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={physicalCard}
+                  onChange={(e) => setPhysicalCard(e.target.checked)}
+                />
+                Request optional physical PVC ID card
+              </label>
             </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {!membership.membership_id || membership.status !== "ACTIVE" ? (
+                <>
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void membershipApi
+                        .initiateMembership(token, {
+                          target_user_code: activeCode,
+                          physical_card_requested: physicalCard,
+                        })
+                        .then((res) => {
+                          setNotice(
+                            `Invoice ${res.invoice_number} created (${res.currency} ${(
+                              res.amount_minor / 100
+                            ).toFixed(2)}). Membership remains PENDING_PAYMENT until verified.`
+                          );
+                          return refreshData();
+                        })
+                        .catch((err) =>
+                          setError(err instanceof Error ? err.message : "Failed to initiate membership.")
+                        )
+                    }
+                  >
+                    Purchase Membership
+                  </button>
+                  {membership.membership_id && (
+                    <button
+                      type="button"
+                      style={{ ...btnStyle, background: "#8B5E34" }}
+                      onClick={() =>
+                        void membershipApi
+                          .activateMembership(token, membership.membership_id!)
+                          .then(() => {
+                            setNotice("Membership activated and Digital ID issued.");
+                            return refreshData();
+                          })
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Activation blocked.")
+                          )
+                      }
+                    >
+                      Activate After Payment
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  style={btnStyle}
+                  onClick={() =>
+                    void membershipApi
+                      .renewMembership(token, membership.membership_id!, {
+                        physical_card_requested: physicalCard,
+                      })
+                      .then((res) => {
+                        setNotice(
+                          `Renewal invoice ${res.invoice_number} issued. Validity extends once paid.`
+                        );
+                        return refreshData();
+                      })
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : "Failed to start renewal.")
+                      )
+                  }
+                >
+                  Renew Annual Membership
+                </button>
+              )}
+            </div>
+          </div>
+
+          {membership.periods && membership.periods.length > 0 && (
+            <div style={{ display: "grid", gap: 6 }}>
+              <strong style={{ fontSize: "0.9rem" }}>Membership Validity History</strong>
+              {membership.periods.map((p) => (
+                <div
+                  key={p.period_id}
+                  style={{ padding: "10px 14px", borderRadius: 12, background: "#FAF6F0", fontSize: "0.84rem" }}
+                >
+                  <strong>{p.fee_plan_code || "ANNUAL"}</strong> · Status: <strong>{p.status}</strong>
+                  {p.valid_from && p.valid_until ? ` · ${p.valid_from} → ${p.valid_until}` : ""}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "academy" && (
+        <div style={{ display: "grid", gap: 18 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!enrollForm.batch_id) return;
+              setError(null);
+              setNotice(null);
+              void orgApi
+                .createEnrollment(token, {
+                  batch_id: enrollForm.batch_id,
+                  target_user_code: activeCode,
+                  enrollment_type: enrollForm.enrollment_type,
+                })
+                .then(() => {
+                  setNotice("Batch enrollment confirmed.");
+                  return refreshData();
+                })
+                .catch((err) =>
+                  setError(err instanceof Error ? err.message : "Enrollment failed.")
+                );
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              required
+              style={inputStyle}
+              value={enrollForm.batch_id}
+              onChange={(e) => setEnrollForm({ ...enrollForm, batch_id: e.target.value })}
+            >
+              <option value="">Select Training Batch</option>
+              {batches.map((b) => (
+                <option key={b.batch_id} value={b.batch_id}>
+                  {b.academy_name || "Academy"} · {b.name} ({b.seats_available}/{b.capacity} seats)
+                </option>
+              ))}
+            </select>
+            <select
+              style={inputStyle}
+              value={enrollForm.enrollment_type}
+              onChange={(e) =>
+                setEnrollForm({
+                  ...enrollForm,
+                  enrollment_type: e.target.value as "PRIMARY" | "CROSS_ACADEMY_TRAINING",
+                })
+              }
+            >
+              <option value="PRIMARY">Primary Academy Batch</option>
+              <option value="CROSS_ACADEMY_TRAINING">Cross-Academy Training Access</option>
+            </select>
+            <button type="submit" style={btnStyle}>
+              Enroll in Batch
+            </button>
+          </form>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!transferForm.to_academy_id) return;
+              setError(null);
+              setNotice(null);
+              void orgApi
+                .requestTransfer(token, {
+                  to_academy_id: transferForm.to_academy_id,
+                  target_user_code: activeCode,
+                  reason: transferForm.reason,
+                  effective_date: transferForm.effective_date,
+                })
+                .then(() => {
+                  setNotice("Academy transfer request submitted for releasing & receiving checks.");
+                  setTransferForm((prev) => ({ ...prev, reason: "" }));
+                  return refreshData();
+                })
+                .catch((err) =>
+                  setError(err instanceof Error ? err.message : "Transfer request failed.")
+                );
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              required
+              style={inputStyle}
+              value={transferForm.to_academy_id}
+              onChange={(e) => setTransferForm({ ...transferForm, to_academy_id: e.target.value })}
+            >
+              <option value="">Target Academy for Transfer</option>
+              {academies.map((a) => (
+                <option key={a.academy_id} value={a.academy_id}>
+                  {a.code} — {a.name} ({a.city})
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              placeholder="Transfer reason (e.g. Relocation)"
+              style={inputStyle}
+              value={transferForm.reason}
+              onChange={(e) => setTransferForm({ ...transferForm, reason: e.target.value })}
+            />
+            <input
+              type="date"
+              required
+              style={inputStyle}
+              value={transferForm.effective_date}
+              onChange={(e) => setTransferForm({ ...transferForm, effective_date: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Request Academy Transfer
+            </button>
+          </form>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!pcForm.academy_id) return;
+              setError(null);
+              setNotice(null);
+              void orgApi
+                .requestPersonalCoaching(token, {
+                  academy_id: pcForm.academy_id,
+                  coach_user_code: pcForm.coach_user_code,
+                  target_user_code: activeCode,
+                  schedule_notes: pcForm.schedule_notes || undefined,
+                })
+                .then(() => {
+                  setNotice("Personal coaching request submitted for Admin approval.");
+                  setPcForm((prev) => ({ ...prev, coach_user_code: "", schedule_notes: "" }));
+                  return refreshData();
+                })
+                .catch((err) =>
+                  setError(err instanceof Error ? err.message : "Personal coaching request failed.")
+                );
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              required
+              style={inputStyle}
+              value={pcForm.academy_id}
+              onChange={(e) => setPcForm({ ...pcForm, academy_id: e.target.value })}
+            >
+              <option value="">Select Academy</option>
+              {academies.map((a) => (
+                <option key={a.academy_id} value={a.academy_id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              placeholder="Coach User ID (IRSSPL-CO-...)"
+              style={inputStyle}
+              value={pcForm.coach_user_code}
+              onChange={(e) => setPcForm({ ...pcForm, coach_user_code: e.target.value })}
+            />
+            <input
+              placeholder="Preferred schedule notes"
+              style={inputStyle}
+              value={pcForm.schedule_notes}
+              onChange={(e) => setPcForm({ ...pcForm, schedule_notes: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Request Personal Coaching
+            </button>
+          </form>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>Active & Historical Enrollments ({enrollments.length})</strong>
+            {enrollments.map((en) => (
+              <div
+                key={en.enrollment_id}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#FAF6F0", fontSize: "0.86rem" }}
+              >
+                <strong>{en.batch_name || en.batch_id}</strong> ({en.academy_name || "Academy"}) ·{" "}
+                {en.enrollment_type} · <strong>{en.status}</strong>
+              </div>
+            ))}
+
+            <strong style={{ marginTop: 6 }}>Academy Transfers ({transfers.length})</strong>
+            {transfers.map((tr) => (
+              <div
+                key={tr.transfer_id}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#FAF6F0", fontSize: "0.86rem" }}
+              >
+                <strong>
+                  {tr.from_academy_name || "Unassigned"} → {tr.to_academy_name || tr.to_academy_id}
+                </strong>{" "}
+                · Status: <strong>{tr.status}</strong> (Releasing: {tr.releasing_check_status} ·
+                Receiving: {tr.receiving_check_status}) · Effective {tr.effective_date}
+              </div>
+            ))}
+
+            {personalCoaching.length > 0 && (
+              <>
+                <strong style={{ marginTop: 6 }}>Personal Coaching ({personalCoaching.length})</strong>
+                {personalCoaching.map((pc) => (
+                  <div
+                    key={pc.coaching_id}
+                    style={{ padding: "10px 14px", borderRadius: 12, background: "#FAF6F0", fontSize: "0.86rem" }}
+                  >
+                    Coach <strong>{pc.coach_user_code}</strong> ({pc.academy_name}) ·{" "}
+                    <strong>{pc.status}</strong>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "safety" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          {medical && (
+            <div style={{ padding: 14, borderRadius: 12, background: "#FAF6F0" }}>
+              <strong>
+                Clearance Status: {medical.clearance_status} · Blood Group:{" "}
+                {medical.blood_group || "Unset"}
+              </strong>
+              {medical.active_restrictions.map((ar) => (
+                <div key={ar.restriction_id} style={{ color: "#7A1C24", fontSize: "0.86rem", marginTop: 4 }}>
+                  ACTIVE RESTRICTION: {ar.reason} (by {ar.imposed_by_user_code})
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setError(null);
+              void safeLeaApi
+                .upsertMedical(token, medForm, activeCode)
+                .then(() => {
+                  setNotice("Encrypted medical profile updated.");
+                  return refreshData();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Save failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              placeholder="Blood Group (e.g. O+)"
+              style={inputStyle}
+              value={medForm.blood_group}
+              onChange={(e) => setMedForm({ ...medForm, blood_group: e.target.value })}
+            />
+            <input
+              placeholder="Allergies"
+              style={inputStyle}
+              value={medForm.allergies}
+              onChange={(e) => setMedForm({ ...medForm, allergies: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Emergency Contact Name"
+              style={inputStyle}
+              value={medForm.emergency_contact_name}
+              onChange={(e) => setMedForm({ ...medForm, emergency_contact_name: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Emergency Contact Phone"
+              style={inputStyle}
+              value={medForm.emergency_contact_phone}
+              onChange={(e) => setMedForm({ ...medForm, emergency_contact_phone: e.target.value })}
+            />
+            <input
+              placeholder="Confidential Medical Notes (Encrypted at Rest)"
+              style={inputStyle}
+              value={medForm.medical_details}
+              onChange={(e) => setMedForm({ ...medForm, medical_details: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Save Medical Profile
+            </button>
+          </form>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setError(null);
+              void safeLeaApi
+                .reportIncident(token, {
+                  athlete_user_code: activeCode,
+                  ...incForm,
+                })
+                .then((res) => {
+                  setNotice(`Incident reported (${res.status}).`);
+                  setIncForm((prev) => ({ ...prev, description: "" }));
+                  return refreshData();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Report failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              style={inputStyle}
+              value={incForm.scope_type}
+              onChange={(e) =>
+                setIncForm({
+                  ...incForm,
+                  scope_type: e.target.value as "TRAINING" | "COMPETITION" | "SAFEGUARDING",
+                  is_safeguarding: e.target.value === "SAFEGUARDING",
+                })
+              }
+            >
+              <option value="TRAINING">Training Safety Incident</option>
+              <option value="COMPETITION">Competition Incident</option>
+              <option value="SAFEGUARDING">Confidential Safeguarding Report</option>
+            </select>
+            <select
+              style={inputStyle}
+              value={incForm.severity}
+              onChange={(e) =>
+                setIncForm({
+                  ...incForm,
+                  severity: e.target.value as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL",
+                })
+              }
+            >
+              <option value="LOW">LOW</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HIGH">HIGH</option>
+              <option value="CRITICAL">CRITICAL</option>
+            </select>
+            <input
+              required
+              placeholder="Incident description"
+              style={inputStyle}
+              value={incForm.description}
+              onChange={(e) => setIncForm({ ...incForm, description: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Report Incident
+            </button>
+          </form>
+
+          {incidents.map((inc) => (
+            <div
+              key={inc.incident_id}
+              style={{ padding: "10px 14px", borderRadius: 12, background: "#FAF6F0", fontSize: "0.86rem" }}
+            >
+              <strong>
+                [{inc.severity}] {inc.scope_type}
+              </strong>{" "}
+              · {inc.description} · Status: <strong>{inc.status}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "league" && (
+        <div style={{ display: "grid", gap: 12 }}>
+          {teams.length === 0 ? (
+            <p style={{ margin: 0, color: "#6B2D3D" }}>No league teams created yet.</p>
+          ) : (
+            teams.map((tm) => (
+              <div
+                key={tm.team_id}
+                style={{ padding: 14, borderRadius: 14, background: "#FAF6F0", display: "grid", gap: 8 }}
+              >
+                <strong>
+                  {tm.name} ({tm.category}) — {tm.academy_name || "Academy"} · {tm.status}
+                </strong>
+                {(teamRosters[tm.team_id] || [])
+                  .filter((r) => r.athlete_user_code === activeCode)
+                  .map((r) => (
+                    <div
+                      key={r.roster_id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 10,
+                      }}
+                    >
+                      <span style={{ fontSize: "0.86rem" }}>
+                        Role: <strong>{r.roster_role}</strong> · Status: <strong>{r.status}</strong>{" "}
+                        · Confirmed: <strong>{r.guardian_confirmed ? "Yes" : "Pending"}</strong>
+                      </span>
+                      {!r.guardian_confirmed && (
+                        <button
+                          type="button"
+                          style={btnStyle}
+                          onClick={() =>
+                            void safeLeaApi
+                              .confirmRoster(token, r.roster_id)
+                              .then(() => {
+                                setNotice("Team roster participation confirmed.");
+                                return refreshData();
+                              })
+                              .catch((err) =>
+                                setError(err instanceof Error ? err.message : "Confirmation failed.")
+                              )
+                          }
+                        >
+                          Confirm Roster Spot
+                        </button>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            ))
           )}
         </div>
       )}
@@ -460,86 +1172,319 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
       )}
 
       {tab === "invoices" && (
-        <div style={{ display: "grid", gap: 8 }}>
+        <div style={{ display: "grid", gap: 16 }}>
           {invoices.length === 0 ? (
             <p style={{ margin: 0, color: "#6B2D3D" }}>No invoices found.</p>
           ) : (
             invoices.map((inv) => (
               <div
                 key={inv.invoice_id}
-                style={{ padding: "12px 14px", borderRadius: 12, background: "#FAF6F0" }}
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                }}
               >
-                <strong>
-                  {inv.invoice_number} — {inv.description}
-                </strong>
-                <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                  {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
-                  <strong>{inv.status}</strong>
-                  {inv.payment_ref ? ` · Ref: ${inv.payment_ref}` : ""}
+                <div>
+                  <strong>
+                    {inv.invoice_number} — {inv.description}
+                  </strong>
+                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
+                    <strong>{inv.status}</strong>
+                    {inv.payment_ref ? ` · Ref: ${inv.payment_ref}` : ""}
+                  </div>
                 </div>
+                {inv.status === "PENDING" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void bilFinSpnApi
+                        .createPaymentIntent(token, {
+                          invoice_id: inv.invoice_id,
+                          method: "UPI",
+                          idempotency_key: `upi-${inv.invoice_id}`,
+                        })
+                        .then((res) => {
+                          setNotice(
+                            `UPI Payment Intent created (${res.transaction_ref}). Complete payment or submit bank proof below.`
+                          );
+                          setOfflinePayForm((prev) => ({
+                            ...prev,
+                            invoice_id: inv.invoice_id,
+                            amount_minor: inv.amount_minor,
+                          }));
+                        })
+                        .catch((err) =>
+                          setError(err instanceof Error ? err.message : "Payment intent failed.")
+                        )
+                    }
+                  >
+                    Initiate UPI Payment
+                  </button>
+                )}
               </div>
             ))
+          )}
+
+          {invoices.some((i) => i.status === "PENDING") && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setError(null);
+                void bilFinSpnApi
+                  .submitOfflineProof(token, offlinePayForm)
+                  .then(() => {
+                    setNotice("Offline payment proof submitted for Admin verification.");
+                    setOfflinePayForm((prev) => ({ ...prev, transaction_ref: "", proof_ref: "" }));
+                    return refreshData();
+                  })
+                  .catch((err) => setError(err instanceof Error ? err.message : "Proof failed."));
+              }}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                gap: 10,
+                background: "#FAF6F0",
+                padding: 16,
+                borderRadius: 14,
+              }}
+            >
+              <select
+                required
+                style={inputStyle}
+                value={offlinePayForm.invoice_id}
+                onChange={(e) => setOfflinePayForm({ ...offlinePayForm, invoice_id: e.target.value })}
+              >
+                <option value="">Select Pending Invoice</option>
+                {invoices
+                  .filter((i) => i.status === "PENDING")
+                  .map((i) => (
+                    <option key={i.invoice_id} value={i.invoice_id}>
+                      {i.invoice_number} ({(i.amount_minor / 100).toFixed(2)})
+                    </option>
+                  ))}
+              </select>
+              <input
+                required
+                placeholder="Bank/Cash Ref"
+                style={inputStyle}
+                value={offlinePayForm.transaction_ref}
+                onChange={(e) =>
+                  setOfflinePayForm({ ...offlinePayForm, transaction_ref: e.target.value })
+                }
+              />
+              <input
+                required
+                placeholder="Receipt / Proof Note"
+                style={inputStyle}
+                value={offlinePayForm.proof_ref}
+                onChange={(e) => setOfflinePayForm({ ...offlinePayForm, proof_ref: e.target.value })}
+              />
+              <button type="submit" style={btnStyle}>
+                Submit Offline Proof
+              </button>
+            </form>
+          )}
+
+          {refunds.length > 0 && (
+            <div style={{ display: "grid", gap: 6 }}>
+              <strong>Refund Requests ({refunds.length})</strong>
+              {refunds.map((rf) => (
+                <div
+                  key={rf.refund_id}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+                >
+                  INR {(rf.amount_minor / 100).toFixed(2)} · {rf.reason} ·{" "}
+                  <strong>{rf.status}</strong>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
 
       {tab === "consent" && consent && (
-        <div
-          style={{
-            background: "#FAF6F0",
-            padding: 16,
-            borderRadius: 14,
-            display: "grid",
-            gap: 12,
-          }}
-        >
-          <div style={{ fontSize: "0.84rem", color: "#6B2D3D" }}>
-            Policy Version: <strong>{consent.policy_version}</strong>
+        <div style={{ display: "grid", gap: 16 }}>
+          <div
+            style={{
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+              display: "grid",
+              gap: 12,
+            }}
+          >
+            <div style={{ fontSize: "0.84rem", color: "#6B2D3D" }}>
+              Policy Version: <strong>{consent.policy_version}</strong>
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <input
+                type="checkbox"
+                checked={consent.media_consent}
+                onChange={(e) =>
+                  void studentApi
+                    .updateConsent(
+                      token,
+                      {
+                        media_consent: e.target.checked,
+                        marketing_consent: consent.marketing_consent,
+                      },
+                      activeCode
+                    )
+                    .then((updated) => {
+                      setConsent(updated);
+                      setNotice("Consent preferences updated.");
+                    })
+                }
+              />
+              Optional: Official IRSSPL photography & media highlights consent
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <input
+                type="checkbox"
+                checked={consent.marketing_consent}
+                onChange={(e) =>
+                  void studentApi
+                    .updateConsent(
+                      token,
+                      {
+                        media_consent: consent.media_consent,
+                        marketing_consent: e.target.checked,
+                      },
+                      activeCode
+                    )
+                    .then((updated) => {
+                      setConsent(updated);
+                      setNotice("Consent preferences updated.");
+                    })
+                }
+              />
+              Optional: Event announcements & clinic newsletters
+            </label>
+            <div>
+              <button
+                type="button"
+                style={btnStyle}
+                onClick={() => {
+                  void fetch(`${getApiBaseUrl()}/api/v1/reports/export?report_type=RESULTS`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                  })
+                    .then((r) => r.blob())
+                    .then((blob) => {
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `irsspl-${activeCode}-results.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    });
+                }}
+              >
+                Export Own Results (CSV)
+              </button>
+            </div>
           </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <input
-              type="checkbox"
-              checked={consent.media_consent}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void comPrvOffApi
+                .submitPrivacyRequest(token, privacyForm)
+                .then(() => {
+                  setNotice("Privacy request submitted.");
+                  setPrivacyForm((prev) => ({ ...prev, details: "" }));
+                  return refreshData();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Request failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              style={inputStyle}
+              value={privacyForm.request_type}
               onChange={(e) =>
-                void studentApi
-                  .updateConsent(
-                    token,
-                    {
-                      media_consent: e.target.checked,
-                      marketing_consent: consent.marketing_consent,
-                    },
-                    activeCode
-                  )
-                  .then((updated) => {
-                    setConsent(updated);
-                    setNotice("Consent preferences updated.");
-                  })
+                setPrivacyForm({
+                  ...privacyForm,
+                  request_type: e.target.value as
+                    | "DATA_EXPORT"
+                    | "CORRECTION"
+                    | "DELETION"
+                    | "CONSENT_WITHDRAWAL",
+                })
               }
-            />
-            Optional: Official IRSSPL photography & media highlights consent
-          </label>
-          <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            >
+              <option value="DATA_EXPORT">Data Access / Export</option>
+              <option value="CORRECTION">Profile Correction</option>
+              <option value="DELETION">Account Deletion Request</option>
+              <option value="CONSENT_WITHDRAWAL">Consent Withdrawal</option>
+            </select>
             <input
-              type="checkbox"
-              checked={consent.marketing_consent}
-              onChange={(e) =>
-                void studentApi
-                  .updateConsent(
-                    token,
-                    {
-                      media_consent: consent.media_consent,
-                      marketing_consent: e.target.checked,
-                    },
-                    activeCode
-                  )
-                  .then((updated) => {
-                    setConsent(updated);
-                    setNotice("Consent preferences updated.");
-                  })
-              }
+              required
+              placeholder="Request details"
+              style={inputStyle}
+              value={privacyForm.details}
+              onChange={(e) => setPrivacyForm({ ...privacyForm, details: e.target.value })}
             />
-            Optional: Event announcements & clinic newsletters
-          </label>
+            <button type="submit" style={btnStyle}>
+              Submit Privacy Request
+            </button>
+          </form>
+
+          {notifications.length > 0 && (
+            <div style={{ display: "grid", gap: 6 }}>
+              <strong>Notifications ({notifications.length})</strong>
+              {notifications.map((n) => (
+                <div
+                  key={n.notification_id}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+                >
+                  <strong>{n.title}</strong> — {n.message} ({n.channel})
+                </div>
+              ))}
+            </div>
+          )}
+
+          {privacyReqs.length > 0 && (
+            <div style={{ display: "grid", gap: 6 }}>
+              <strong>Privacy Requests ({privacyReqs.length})</strong>
+              {privacyReqs.map((pr) => (
+                <div
+                  key={pr.request_id}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+                >
+                  <strong>{pr.request_type}</strong> · {pr.details} · <strong>{pr.status}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {protests.length > 0 && (
+            <div style={{ display: "grid", gap: 6 }}>
+              <strong>My Protests ({protests.length})</strong>
+              {protests.map((pt) => (
+                <div
+                  key={pt.protest_id}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+                >
+                  {pt.reason} · <strong>{pt.status}</strong>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

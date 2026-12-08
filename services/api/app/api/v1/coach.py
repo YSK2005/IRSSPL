@@ -6,13 +6,14 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthContext, require_roles
 from app.db.session import get_db
 from app.models.admin_ops import Batch
 from app.models.coach_portal import CoachLap, PerformanceAssessment
+from app.models.org_mem import CoachAssignment
 from app.models.registration import RegistrationApplication
 from app.models.student_portal import AttendanceRecord, EventEntry, TimingRecord
 from app.services.iam_service import record_audit
@@ -66,15 +67,22 @@ def get_coach_overview(
         )
         .order_by(RegistrationApplication.created_at.desc())
     )
-    assigned_batches = (
-        db.scalar(
-            select(func.count(Batch.batch_id)).where(
+    assigned_batch_ids = set(
+        db.scalars(
+            select(Batch.batch_id).where(
                 Batch.coach_user_code == auth.account.user_code,
                 Batch.status == "ACTIVE",
             )
-        )
-        or 0
+        ).all()
+    ) | set(
+        db.scalars(
+            select(CoachAssignment.batch_id).where(
+                CoachAssignment.coach_user_code == auth.account.user_code,
+                CoachAssignment.status == "ACTIVE",
+            )
+        ).all()
     )
+    assigned_batches = len(assigned_batch_ids)
     pending_byoc = (
         db.scalar(
             select(func.count(EventEntry.entry_id)).where(
@@ -109,7 +117,21 @@ def list_assigned_batches(
 ) -> list[dict[str, Any]]:
     stmt = select(Batch).where(Batch.status == "ACTIVE").order_by(Batch.created_at.desc())
     if auth.role_code == "COACH":
-        stmt = stmt.where(Batch.coach_user_code == auth.account.user_code)
+        assigned_ids = db.scalars(
+            select(CoachAssignment.batch_id).where(
+                CoachAssignment.coach_user_code == auth.account.user_code,
+                CoachAssignment.status == "ACTIVE",
+            )
+        ).all()
+        if assigned_ids:
+            stmt = stmt.where(
+                or_(
+                    Batch.coach_user_code == auth.account.user_code,
+                    Batch.batch_id.in_(assigned_ids),
+                )
+            )
+        else:
+            stmt = stmt.where(Batch.coach_user_code == auth.account.user_code)
     rows = db.scalars(stmt).all()
     return [
         {

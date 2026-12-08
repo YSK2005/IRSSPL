@@ -6,18 +6,21 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthContext, require_roles
 from app.core.security import hash_token
 from app.db.session import get_db
+from app.models.admin_ops import Batch
+from app.models.evt_res import CategoryTemplate
 from app.models.iam import Account, Person
 from app.models.registration import (
     ExternalRegistration,
     PublicVerifyToken,
     RegistrationQr,
 )
+from app.models.superadmin import Academy, RulebookVersion
 from app.services.iam_service import record_audit
 
 router = APIRouter(prefix="/public", tags=["public"])
@@ -374,3 +377,73 @@ def verify_public_membership(token: str, db: Session = Depends(get_db)) -> Publi
             "online verification reflects current server state."
         ),
     )
+
+
+@router.get("/academies")
+def list_public_academies(db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    academies = db.scalars(
+        select(Academy).where(Academy.status == "ACTIVE").order_by(Academy.name.asc())
+    ).all()
+    results: list[dict[str, object]] = []
+    for ac in academies:
+        active_batches = (
+            db.scalar(
+                select(func.count(Batch.batch_id)).where(
+                    Batch.academy_id == ac.academy_id, Batch.status == "ACTIVE"
+                )
+            )
+            or 0
+        )
+        results.append(
+            {
+                "academy_id": str(ac.academy_id),
+                "code": ac.code,
+                "name": ac.name,
+                "address": ac.address,
+                "city": ac.city,
+                "district": ac.district,
+                "state": ac.state,
+                "pin_code": ac.pin_code,
+                "capacity": ac.capacity,
+                "active_batches_count": int(active_batches),
+            }
+        )
+    return results
+
+
+@router.get("/rulebooks")
+def list_public_rulebooks(db: Session = Depends(get_db)) -> dict[str, object]:
+    rulebooks = db.scalars(
+        select(RulebookVersion)
+        .where(RulebookVersion.status == "PUBLISHED")
+        .order_by(RulebookVersion.created_at.desc())
+    ).all()
+    categories = db.scalars(
+        select(CategoryTemplate).order_by(CategoryTemplate.template_code.asc())
+    ).all()
+    return {
+        "rulebooks": [
+            {
+                "rule_version_id": str(r.rule_version_id),
+                "version_code": r.version_code,
+                "title": r.title,
+                "discipline": r.discipline,
+                "scoring_rules": r.scoring_rules,
+                "effective_at": r.effective_from.isoformat() if r.effective_from else None,
+            }
+            for r in rulebooks
+        ],
+        "category_templates": [
+            {
+                "template_id": str(c.template_id),
+                "template_code": c.template_code,
+                "name": c.name,
+                "age_group": c.age_group,
+                "gender": c.gender,
+                "skate_type": c.skate_type,
+                "default_distance_m": c.default_distance_m,
+                "race_format": c.race_format,
+            }
+            for c in categories
+        ],
+    }

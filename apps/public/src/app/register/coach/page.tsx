@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  getPortalUrl,
   submitCoachRegistration,
   type RegistrationSubmitResponse,
 } from "@irsspl/shared";
+import {
+  DigitalIdCardView,
+  GoogleSignInControl,
+  type GoogleVerifiedIdentity,
+} from "@irsspl/ui";
 import {
   PublicRouteShell,
   cardStyle,
@@ -32,19 +38,37 @@ export default function CoachRegistrationPage() {
     coach_prior_academy: "",
     coach_references: "",
     coach_background_consent: false,
+    aadhaar_number: "",
+    password: "",
   });
 
+  const [googleAuth, setGoogleAuth] = useState<GoogleVerifiedIdentity | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [copiedCreds, setCopiedCreds] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RegistrationSubmitResponse | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const digits = form.aadhaar_number.replace(/[\s-]+/g, "");
+    if (!/^\d{12}$/.test(digits)) {
+      setError("Please enter a valid 12-digit Aadhaar Card Number (e.g. 1234-5678-9012).");
+      return;
+    }
+    if (form.password.trim() && form.password.trim().length < 8) {
+      setError("Custom password must be at least 8 characters (or leave blank to auto-generate).");
+      return;
+    }
     setSubmitting(true);
     try {
       const response = await submitCoachRegistration({
         ...form,
+        aadhaar_number: digits,
+        password: form.password.trim() || undefined,
+        google_id_token: googleAuth?.idToken,
+        google_subject: googleAuth?.googleSubject,
+        issue_instant_credentials: true,
         coach_certifications: form.coach_certifications.trim() || undefined,
         coach_prior_academy: form.coach_prior_academy.trim() || undefined,
         coach_references: form.coach_references.trim() || undefined,
@@ -64,39 +88,149 @@ export default function CoachRegistrationPage() {
       subtitle="Apply for IRSSPL coaching credentials. Assigned batch access is enabled only after background and safeguarding verification."
     >
       {result ? (
-        <div style={cardStyle}>
-          <h2 style={{ marginTop: 0, color: "#4A1422" }}>Coach Application Submitted</h2>
-          <p style={{ color: "#6B2D3D", lineHeight: 1.6 }}>{result.message}</p>
-          <dl
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 14,
-              background: "#FAF6F0",
-              padding: 16,
-              borderRadius: 12,
-            }}
-          >
-            <div>
-              <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Application ID</dt>
-              <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.application_id}</dd>
+        <div style={{ display: "grid", gap: 20 }}>
+          <div style={cardStyle}>
+            <h2 style={{ marginTop: 0, color: "#4A1422" }}>Coach Registration Complete</h2>
+            <p style={{ color: "#6B2D3D", lineHeight: 1.6 }}>{result.message}</p>
+
+            {result.user_code && result.issued_password && (
+              <div
+                style={{
+                  background: "#5C1E2E",
+                  color: "#EFE6D8",
+                  padding: 18,
+                  borderRadius: 14,
+                  marginBottom: 16,
+                  display: "grid",
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: "0.78rem", letterSpacing: "0.08em", opacity: 0.9 }}>
+                  SAVE YOUR IRSSPL COACH PORTAL LOGIN CREDENTIALS
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ background: "rgba(255,255,255,0.1)", padding: 12, borderRadius: 10 }}>
+                    <div style={{ fontSize: "0.76rem", opacity: 0.85 }}>Login User ID</div>
+                    <div style={{ fontSize: "1.15rem", fontWeight: 800, fontFamily: "monospace" }}>
+                      {result.user_code}
+                    </div>
+                  </div>
+                  <div style={{ background: "rgba(255,255,255,0.1)", padding: 12, borderRadius: 10 }}>
+                    <div style={{ fontSize: "0.76rem", opacity: 0.85 }}>Login Password</div>
+                    <div style={{ fontSize: "1.15rem", fontWeight: 800, fontFamily: "monospace" }}>
+                      {result.issued_password}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        void navigator.clipboard.writeText(
+                          `IRSSPL Login ID: ${result.user_code}\nPassword: ${result.issued_password}`
+                        );
+                        setCopiedCreds(true);
+                      }
+                    }}
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: 999,
+                      border: "1px solid #EFE6D8",
+                      background: "transparent",
+                      color: "#EFE6D8",
+                      fontWeight: 700,
+                      fontSize: "0.8rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {copiedCreds ? "Copied Login ID & Password" : "Copy Login ID & Password"}
+                  </button>
+                  <span style={{ fontSize: "0.78rem", opacity: 0.85 }}>
+                    Sign in using your User ID + Password or with your verified Google account.
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <dl
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: 14,
+                background: "#FAF6F0",
+                padding: 16,
+                borderRadius: 12,
+              }}
+            >
+              <div>
+                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Application ID</dt>
+                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.application_id}</dd>
+              </div>
+              <div>
+                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Aadhaar Verified</dt>
+                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
+                  {result.aadhaar_masked || "Not provided"}
+                </dd>
+              </div>
+              <div>
+                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Status</dt>
+                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.status}</dd>
+              </div>
+              <div>
+                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Duplicate Review Flag</dt>
+                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
+                  {result.duplicate_flag ? "Flagged for Admin Review" : "Clear"}
+                </dd>
+              </div>
+            </dl>
+            <div style={{ display: "flex", gap: 12, marginTop: 20, flexWrap: "wrap" }}>
+              {result.access_token && (
+                <a
+                  href={`${getPortalUrl("coach")}#auth_token=${encodeURIComponent(result.access_token)}`}
+                  style={{ ...primaryBtnStyle, textDecoration: "none" }}
+                >
+                  Open Coach Portal →
+                </a>
+              )}
+              <Link
+                href="/login"
+                style={{
+                  padding: "12px 20px",
+                  borderRadius: 999,
+                  border: "1px solid #5C1E2E",
+                  color: "#5C1E2E",
+                  textDecoration: "none",
+                  fontWeight: 700,
+                  fontSize: "0.94rem",
+                }}
+              >
+                Go to Coach Login
+              </Link>
             </div>
-            <div>
-              <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Status</dt>
-              <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.status}</dd>
-            </div>
-            <div>
-              <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Duplicate Review Flag</dt>
-              <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
-                {result.duplicate_flag ? "Flagged for Admin Review" : "Clear"}
-              </dd>
-            </div>
-          </dl>
-          <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
-            <Link href="/login" style={{ ...primaryBtnStyle, textDecoration: "none" }}>
-              Go to Coach Login
-            </Link>
           </div>
+
+          {result.digital_card && result.access_token && (
+            <div style={cardStyle}>
+              <h3 style={{ marginTop: 0, color: "#4A1422" }}>
+                Generated IRSSPL Coach Digital ID Card (PDF / PNG Download)
+              </h3>
+              <p style={{ color: "#6B2D3D", fontSize: "0.88rem", marginTop: 0 }}>
+                Download your signed QR Coach Identity Card below.
+              </p>
+              <DigitalIdCardView
+                membership={result.digital_card}
+                token={result.access_token}
+                onError={(msg) => setError(msg)}
+              />
+            </div>
+          )}
         </div>
       ) : (
         <form onSubmit={handleSubmit} style={cardStyle}>
@@ -116,6 +250,46 @@ export default function CoachRegistrationPage() {
               {error}
             </div>
           )}
+
+          <div
+            style={{
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 12,
+              marginBottom: 18,
+              border: "1px solid rgba(92,30,46,0.18)",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 700, color: "#4A1422", fontSize: "0.95rem" }}>
+                Step 1 · Verify with Google Account
+              </div>
+              <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                {googleAuth
+                  ? `Verified Google Account: ${googleAuth.email}`
+                  : "Connect your Google email so you can log in with Google anytime."}
+              </div>
+            </div>
+            <GoogleSignInControl
+              mode="verify"
+              buttonLabel={googleAuth ? "Change Google Account" : "Continue with Google"}
+              verifiedEmail={form.google_email}
+              onVerifiedIdentity={(id) => {
+                setGoogleAuth(id);
+                setForm((prev) => ({
+                  ...prev,
+                  google_email: id.email,
+                  full_name: prev.full_name || id.fullName || "",
+                }));
+              }}
+              onError={(msg) => setError(msg)}
+            />
+          </div>
 
           <div
             style={{
@@ -175,6 +349,37 @@ export default function CoachRegistrationPage() {
                 style={inputStyle}
                 value={form.mobile}
                 onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-aadhaar">
+                Aadhaar Card Number (12 digits) *
+              </label>
+              <input
+                id="coach-aadhaar"
+                required
+                inputMode="numeric"
+                placeholder="1234-5678-9012"
+                maxLength={16}
+                style={inputStyle}
+                value={form.aadhaar_number}
+                onChange={(e) => setForm({ ...form, aadhaar_number: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle} htmlFor="coach-password">
+                Portal Password (optional — auto-generated if blank)
+              </label>
+              <input
+                id="coach-password"
+                type="password"
+                minLength={8}
+                placeholder="Min 8 chars or leave blank"
+                style={inputStyle}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
             </div>
 

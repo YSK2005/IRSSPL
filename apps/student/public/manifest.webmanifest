@@ -1,0 +1,9 @@
+{
+  "name": "IRSSPL Student & Parent Portal",
+  "short_name": "IRSSPL Student",
+  "description": "Athlete profile, digital ID card, training, competitions & bills",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EFE6D8",
+  "theme_color": "#5C1E2E"
+}

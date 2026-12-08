@@ -12,9 +12,16 @@ interface PublicRouteShellProps {
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
+  { href: "/academies", label: "Academies" },
+  { href: "/events", label: "Events & Results" },
+  { href: "/rulebook", label: "Rulebook" },
+  { href: "/certificates", label: "Verify Certificate" },
+  { href: "/sponsors", label: "Sponsors" },
   { href: "/register/student", label: "Student Registration" },
   { href: "/register/coach", label: "Coach Registration" },
   { href: "/membership", label: "Memberships" },
+  { href: "/policies", label: "Policies" },
+  { href: "/support", label: "Support" },
   { href: "/login", label: "Member Login" },
 ];
 

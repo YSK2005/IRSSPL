@@ -79,10 +79,15 @@ def _load_auth_context(
         )
 
     role_code = account.role.role_code
-    if not allow_unverified_mfa and role_code in {"ADMIN", "SUPER_ADMIN"} and not session.mfa_verified:
+    if (
+        not allow_unverified_mfa
+        and account.mfa_enabled
+        and role_code not in {"ADMIN", "SUPER_ADMIN"}
+        and not session.mfa_verified
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "MFA_REQUIRED", "message": "Privileged roles require MFA verification"},
+            detail={"code": "MFA_REQUIRED", "message": "Account requires MFA verification"},
         )
 
     rows = db.execute(

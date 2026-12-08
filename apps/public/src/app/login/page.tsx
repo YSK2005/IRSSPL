@@ -8,6 +8,7 @@ import {
   verifyMfaCode,
   type UserRole,
 } from "@irsspl/shared";
+import { GoogleSignInControl } from "@irsspl/ui";
 import {
   PublicRouteShell,
   cardStyle,
@@ -16,19 +17,22 @@ import {
   primaryBtnStyle,
 } from "../../components/PublicRouteShell";
 
-function roleToPortalUrl(role: UserRole): string {
+function roleToPortalUrl(role: UserRole, accessToken?: string | null): string {
+  let base = "/";
   switch (role) {
     case "STUDENT":
-      return getPortalUrl("student");
+      base = getPortalUrl("student");
+      break;
     case "COACH":
-      return getPortalUrl("coach");
-    case "ADMIN":
-      return getPortalUrl("admin");
-    case "SUPER_ADMIN":
-      return getPortalUrl("superadmin");
+      base = getPortalUrl("coach");
+      break;
     default:
-      return "/";
+      base = "/";
   }
+  if (accessToken && base !== "/") {
+    return `${base}#auth_token=${encodeURIComponent(accessToken)}`;
+  }
+  return base;
 }
 
 export default function PublicLoginPage() {
@@ -38,6 +42,7 @@ export default function PublicLoginPage() {
   const [mfaCode, setMfaCode] = useState("");
   const [verifiedRole, setVerifiedRole] = useState<UserRole | null>(null);
   const [verifiedCode, setVerifiedCode] = useState<string | null>(null);
+  const [verifiedToken, setVerifiedToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,11 +52,16 @@ export default function PublicLoginPage() {
     setLoading(true);
     try {
       const res = await loginWithUserCode(userCode, password);
+      if (res.role !== "STUDENT" && res.role !== "COACH") {
+        setError("Please sign in with a Student or Coach User ID on Member Login.");
+        return;
+      }
       if (res.mfa_required) {
         setPendingToken(res.access_token);
       } else {
         setVerifiedRole(res.role);
         setVerifiedCode(res.user_code);
+        setVerifiedToken(res.access_token);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed.");
@@ -70,6 +80,7 @@ export default function PublicLoginPage() {
       setPendingToken(null);
       setVerifiedRole(res.role);
       setVerifiedCode(res.user_code);
+      setVerifiedToken(res.access_token);
     } catch (err) {
       setError(err instanceof Error ? err.message : "MFA verification failed.");
     } finally {
@@ -79,9 +90,9 @@ export default function PublicLoginPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-IAM · Permanent User ID Sign-In"
-      title="IRSSPL Portal Login"
-      subtitle="Sign in with your permanent IRSSPL User ID (e.g. IRSSPL-ST-000001 or IRSSPL-CO-000001) and password, or launch your role portal directly."
+      eyebrow="IRSSPL · Student & Coach Sign-In"
+      title="Member Login"
+      subtitle="Sign in with your permanent Student or Coach User ID (e.g. IRSSPL-ST-000001 or IRSSPL-CO-000001) and password, or continue with Google."
     >
       <div
         style={{
@@ -115,7 +126,7 @@ export default function PublicLoginPage() {
                 Verified {verifiedCode} ({verifiedRole})
               </p>
               <a
-                href={roleToPortalUrl(verifiedRole)}
+                href={roleToPortalUrl(verifiedRole, verifiedToken)}
                 style={{ ...primaryBtnStyle, display: "inline-block", textDecoration: "none" }}
               >
                 Open {verifiedRole} Portal →
@@ -169,16 +180,55 @@ export default function PublicLoginPage() {
                 />
               </div>
               <button type="submit" disabled={loading} style={primaryBtnStyle}>
-                {loading ? "Signing in..." : "Sign In"}
+                {loading ? "Signing in..." : "Sign In with ID & Password"}
               </button>
+              <div
+                style={{
+                  borderTop: "1px solid rgba(92,30,46,0.16)",
+                  paddingTop: 14,
+                  marginTop: 6,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    color: "#6B2D3D",
+                    marginBottom: 8,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                  }}
+                >
+                  Or Sign In with Google
+                </div>
+                <GoogleSignInControl
+                  mode="login"
+                  buttonLabel="Continue with Google"
+                  onSuccessLogin={(res) => {
+                    setError(null);
+                    if (res.role !== "STUDENT" && res.role !== "COACH") {
+                      setError("Please sign in with a Student or Coach Google account on Member Login.");
+                      return;
+                    }
+                    if (res.mfa_required) {
+                      setPendingToken(res.access_token);
+                    } else {
+                      setVerifiedRole(res.role);
+                      setVerifiedCode(res.user_code);
+                      setVerifiedToken(res.access_token);
+                    }
+                  }}
+                  onError={(msg) => setError(msg)}
+                />
+              </div>
             </form>
           )}
         </div>
 
         <div style={cardStyle}>
-          <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Direct Portal Access</h2>
+          <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Student & Coach Portals</h2>
           <p style={{ color: "#6B2D3D", fontSize: "0.92rem", lineHeight: 1.55 }}>
-            Each IRSSPL role operates in its dedicated portal with role-based session gates.
+            Access your Student Athlete or Coach workspace, or complete your registration to receive a Login ID, Password, and Digital ID Card.
           </p>
           <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
             <a
@@ -193,30 +243,50 @@ export default function PublicLoginPage() {
             >
               Coach Portal
             </a>
-            <a
-              href={getPortalUrl("admin")}
-              style={{ ...primaryBtnStyle, textDecoration: "none", textAlign: "center" }}
-            >
-              Central Admin Portal
-            </a>
-            <a
-              href={getPortalUrl("superadmin")}
-              style={{ ...primaryBtnStyle, textDecoration: "none", textAlign: "center" }}
-            >
-              Super Admin Portal
-            </a>
           </div>
-          <p style={{ marginTop: 18, fontSize: "0.86rem", color: "#6B2D3D" }}>
-            New to IRSSPL?{" "}
-            <Link href="/register/student" style={{ color: "#5C1E2E", fontWeight: 700 }}>
-              Register as Student
-            </Link>{" "}
-            or{" "}
-            <Link href="/register/coach" style={{ color: "#5C1E2E", fontWeight: 700 }}>
-              Register as Coach
-            </Link>
-            .
-          </p>
+          <div
+            style={{
+              display: "grid",
+              gap: 10,
+              marginTop: 18,
+              paddingTop: 16,
+              borderTop: "1px solid rgba(92,30,46,0.16)",
+            }}
+          >
+            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#4A1422" }}>
+              New to IRSSPL? Register to get your ID Card:
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Link
+                href="/register/student"
+                style={{
+                  padding: "9px 16px",
+                  borderRadius: 999,
+                  border: "1.5px solid #5C1E2E",
+                  color: "#5C1E2E",
+                  textDecoration: "none",
+                  fontWeight: 700,
+                  fontSize: "0.86rem",
+                }}
+              >
+                Student Registration
+              </Link>
+              <Link
+                href="/register/coach"
+                style={{
+                  padding: "9px 16px",
+                  borderRadius: 999,
+                  border: "1.5px solid #5C1E2E",
+                  color: "#5C1E2E",
+                  textDecoration: "none",
+                  fontWeight: 700,
+                  fontSize: "0.86rem",
+                }}
+              >
+                Coach Registration
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </PublicRouteShell>

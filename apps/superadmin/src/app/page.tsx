@@ -2,15 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  adminOpsApi,
+  bilFinSpnApi,
+  evtResApi,
+  safeLeaApi,
   superAdminApi,
   type AcademyItem,
   type AdminAccountItem,
   type AuditLogItem,
   type AuthUser,
+  type CategoryTemplateItem,
+  type CompetitionItem,
   type CriticalApprovalItem,
   type FeePlanItem,
   type MasterSettingItem,
   type RulebookItem,
+  type SafetyIncidentItem,
+  type SponsorContractItem,
   type SuperAdminOverview,
 } from "@irsspl/shared";
 import { ProtectedPortalGate } from "@irsspl/ui";
@@ -22,6 +30,7 @@ type TabKey =
   | "fees"
   | "rulebooks"
   | "settings"
+  | "governance"
   | "approvals"
   | "audit";
 
@@ -32,6 +41,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "fees", label: "Fee Rules" },
   { key: "rulebooks", label: "Rulebooks" },
   { key: "settings", label: "Master Settings" },
+  { key: "governance", label: "Templates, Events & Sponsors" },
   { key: "approvals", label: "Critical Approvals" },
   { key: "audit", label: "Audit Log" },
 ];
@@ -72,6 +82,20 @@ function SuperAdminWorkspace({ user, token }: { user: AuthUser; token: string })
   const [settings, setSettings] = useState<MasterSettingItem[]>([]);
   const [approvals, setApprovals] = useState<CriticalApprovalItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [templates, setTemplates] = useState<CategoryTemplateItem[]>([]);
+  const [competitions, setCompetitions] = useState<CompetitionItem[]>([]);
+  const [contracts, setContracts] = useState<SponsorContractItem[]>([]);
+  const [incidents, setIncidents] = useState<SafetyIncidentItem[]>([]);
+  const [tplForm, setTplForm] = useState({
+    template_code: "",
+    name: "",
+    age_group: "U14",
+    gender: "OPEN" as "MALE" | "FEMALE" | "OPEN",
+    skate_type: "INLINE" as "QUAD" | "INLINE",
+    default_distance_m: 300,
+    race_format: "HEAT" as "TIME_TRIAL" | "SPRINT" | "HEAT" | "ELIMINATION" | "POINTS" | "RELAY",
+  });
+  const [reopenCode, setReopenCode] = useState("2026-12");
 
   const [academyForm, setAcademyForm] = useState({
     code: "",
@@ -116,7 +140,7 @@ function SuperAdminWorkspace({ user, token }: { user: AuthUser; token: string })
     setLoading(true);
     setError(null);
     try {
-      const [ov, ac, ad, fp, rb, st, ap, al] = await Promise.all([
+      const [ov, ac, ad, fp, rb, st, ap, al, tpls, comps, ctrs, incs] = await Promise.all([
         superAdminApi.overview(token),
         superAdminApi.listAcademies(token),
         superAdminApi.listAdmins(token),
@@ -125,6 +149,10 @@ function SuperAdminWorkspace({ user, token }: { user: AuthUser; token: string })
         superAdminApi.listSettings(token),
         superAdminApi.listApprovals(token),
         superAdminApi.listAuditLogs(token),
+        evtResApi.listCategoryTemplates(token).catch(() => []),
+        adminOpsApi.listCompetitions(token).catch(() => []),
+        bilFinSpnApi.listSponsorContracts(token).catch(() => []),
+        safeLeaApi.listIncidents(token).catch(() => []),
       ]);
       setOverview(ov);
       setAcademies(ac);
@@ -134,6 +162,10 @@ function SuperAdminWorkspace({ user, token }: { user: AuthUser; token: string })
       setSettings(st);
       setApprovals(ap);
       setAuditLogs(al);
+      setTemplates(tpls);
+      setCompetitions(comps);
+      setContracts(ctrs);
+      setIncidents(incs);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load Super Admin data.");
     } finally {
@@ -785,6 +817,201 @@ function SuperAdminWorkspace({ user, token }: { user: AuthUser; token: string })
         </div>
       )}
 
+      {tab === "governance" && (
+        <div style={{ display: "grid", gap: 18 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void evtResApi
+                .createCategoryTemplate(token, tplForm)
+                .then(() => {
+                  setNotice("Category template created.");
+                  setTplForm((prev) => ({ ...prev, template_code: "", name: "" }));
+                  return refreshAll();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Template creation failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              placeholder="Template Code (e.g. U14-IN-300)"
+              style={inputStyle}
+              value={tplForm.template_code}
+              onChange={(e) => setTplForm({ ...tplForm, template_code: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Template Name"
+              style={inputStyle}
+              value={tplForm.name}
+              onChange={(e) => setTplForm({ ...tplForm, name: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Age Group"
+              style={inputStyle}
+              value={tplForm.age_group}
+              onChange={(e) => setTplForm({ ...tplForm, age_group: e.target.value })}
+            />
+            <select
+              style={inputStyle}
+              value={tplForm.skate_type}
+              onChange={(e) => setTplForm({ ...tplForm, skate_type: e.target.value as "QUAD" | "INLINE" })}
+            >
+              <option value="INLINE">INLINE</option>
+              <option value="QUAD">QUAD</option>
+            </select>
+            <button type="submit" style={btnStyle}>
+              Create Category Template
+            </button>
+          </form>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", background: "#FAF6F0", padding: 14, borderRadius: 14 }}>
+            <input
+              placeholder="Period Code (YYYY-MM)"
+              style={{ ...inputStyle, width: 180 }}
+              value={reopenCode}
+              onChange={(e) => setReopenCode(e.target.value)}
+            />
+            <button
+              type="button"
+              style={btnStyle}
+              onClick={() =>
+                void bilFinSpnApi
+                  .reopenPeriod(token, reopenCode)
+                  .then(() => setNotice(`Financial period ${reopenCode} reopened.`))
+                  .catch((err) => setError(err instanceof Error ? err.message : "Reopen failed."))
+              }
+            >
+              Reopen Closed Financial Period
+            </button>
+          </div>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>Category Templates ({templates.length})</strong>
+            {templates.map((t) => (
+              <div key={t.template_id} style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}>
+                <strong>{t.template_code}</strong> — {t.name} ({t.age_group} · {t.skate_type} · {t.default_distance_m}m)
+              </div>
+            ))}
+
+            <strong style={{ marginTop: 6 }}>Major Competitions Pending Approval</strong>
+            {competitions
+              .filter((c) => c.event_tier === "MAJOR")
+              .map((c) => (
+                <div
+                  key={c.event_id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "10px 14px",
+                    borderRadius: 12,
+                    background: "#FAF6F0",
+                  }}
+                >
+                  <div>
+                    <strong>
+                      {c.event_code} — {c.title}
+                    </strong>{" "}
+                    · {c.status}
+                  </div>
+                  {c.status !== "APPROVED" && c.status !== "PUBLISHED" && (
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() =>
+                        void evtResApi.approveMajorCompetition(token, c.event_id).then(() => refreshAll())
+                      }
+                    >
+                      Approve Major Event
+                    </button>
+                  )}
+                </div>
+              ))}
+
+            <strong style={{ marginTop: 6 }}>Sponsor Contracts ({contracts.length})</strong>
+            {contracts.map((c) => (
+              <div
+                key={c.contract_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>{c.contract_code}</strong> · {c.sponsor_name} ({c.industry}) ·{" "}
+                  <strong>{c.status}</strong>
+                </div>
+                {c.status === "REVIEW" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void bilFinSpnApi.approveSponsorContract(token, c.contract_id).then(() => refreshAll())
+                    }
+                  >
+                    Approve Sponsor Contract
+                  </button>
+                )}
+              </div>
+            ))}
+
+            <strong style={{ marginTop: 6 }}>Escalated Safeguarding Cases</strong>
+            {incidents
+              .filter((i) => i.is_safeguarding)
+              .map((i) => (
+                <div
+                  key={i.incident_id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "10px 14px",
+                    borderRadius: 12,
+                    background: "#FAF6F0",
+                  }}
+                >
+                  <div>
+                    <strong>
+                      [{i.severity}] {i.athlete_user_code}
+                    </strong>{" "}
+                    · {i.description} · <strong>{i.status}</strong>
+                  </div>
+                  {i.status !== "RESOLVED" && (
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() =>
+                        void safeLeaApi
+                          .actionIncident(token, i.incident_id, {
+                            status: "RESOLVED",
+                            resolution_notes: "Resolved by Super Admin safeguarding officer",
+                          })
+                          .then(() => refreshAll())
+                      }
+                    >
+                      Resolve Safeguarding Case
+                    </button>
+                  )}
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       {tab === "approvals" && (
         <div style={{ display: "grid", gap: 8 }}>
           {approvals.length === 0 ? (
@@ -883,9 +1110,9 @@ export default function SuperAdminPortalPage() {
   return (
     <ProtectedPortalGate
       portalName="IRSSPL Super Admin Portal"
-      roleLabel="SUPER ADMIN (MFA REQUIRED)"
+      roleLabel="SUPER ADMIN"
       expectedRole="SUPER_ADMIN"
-      subtitle="Sign in with your Super Admin User ID, password, and TOTP MFA."
+      subtitle="Sign in with your Super Admin email and password."
     >
       {(user, token) => <SuperAdminWorkspace user={user} token={token} />}
     </ProtectedPortalGate>

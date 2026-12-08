@@ -27,6 +27,7 @@ from app.services.iam_service import (
     generate_user_code,
     record_audit,
 )
+from app.services.org_mem_service import sync_membership_for_paid_invoice
 
 router = APIRouter(prefix="/admin/ops", tags=["admin-ops"])
 
@@ -627,16 +628,40 @@ def mark_invoice_paid(
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found.")
 
+    if inv.status == "PAID":
+        activated_mem = sync_membership_for_paid_invoice(
+            db, invoice=inv, actor_account_id=auth.account.account_id
+        )
+        db.commit()
+        return {
+            "invoice_id": str(inv.invoice_id),
+            "status": inv.status,
+            "payment_ref": inv.payment_ref,
+            "membership_status": activated_mem.status if activated_mem else None,
+        }
+
     inv.status = "PAID"
     inv.payment_ref = payload.payment_ref.strip()
     inv.paid_at = utcnow()
+    activated_mem = sync_membership_for_paid_invoice(
+        db, invoice=inv, actor_account_id=auth.account.account_id
+    )
     record_audit(
         db,
         actor_account_id=auth.account.account_id,
         action="INVOICE_MARKED_PAID",
         entity_type="INVOICE",
         entity_id=str(inv.invoice_id),
-        details={"invoice_number": inv.invoice_number, "payment_ref": inv.payment_ref},
+        details={
+            "invoice_number": inv.invoice_number,
+            "payment_ref": inv.payment_ref,
+            "membership_activated": activated_mem is not None,
+        },
     )
     db.commit()
-    return {"invoice_id": str(inv.invoice_id), "status": inv.status, "payment_ref": inv.payment_ref}
+    return {
+        "invoice_id": str(inv.invoice_id),
+        "status": inv.status,
+        "payment_ref": inv.payment_ref,
+        "membership_status": activated_mem.status if activated_mem else None,
+    }

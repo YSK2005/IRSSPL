@@ -1,0 +1,9 @@
+{
+  "name": "IRSSPL Coach Portal",
+  "short_name": "IRSSPL Coach",
+  "description": "Offline attendance, stopwatch timing, trials & BYOC coaching",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#EFE6D8",
+  "theme_color": "#5C1E2E"
+}

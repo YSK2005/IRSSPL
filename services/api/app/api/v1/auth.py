@@ -61,8 +61,17 @@ class PasswordSetupRequest(BaseModel):
     password: str = Field(min_length=10, max_length=128)
 
 
+class GoogleLoginRequest(BaseModel):
+    id_token: str | None = None
+    google_subject: str | None = None
+    email: str | None = None
+    role_code: str | None = None
+
+
 class LoginRequest(BaseModel):
-    user_code: str
+    user_code: str | None = None
+    email: str | None = None
+    role_code: str | None = None
     password: str
 
 
@@ -89,28 +98,33 @@ class RecoverRequest(BaseModel):
     google_subject: str
 
 
-def _verify_google_identity(payload: GoogleOnboardRequest) -> tuple[str, str]:
+def verify_google_assertion(
+    *,
+    id_token: str | None,
+    google_subject: str | None,
+    email: str | None,
+) -> tuple[str, str]:
     settings = get_settings()
     if settings.google_client_id:
-        if not payload.id_token:
+        if not id_token:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={"code": "MISSING_GOOGLE_TOKEN", "message": "Google ID token is required"},
             )
         try:
             info = google_id_token.verify_oauth2_token(
-                payload.id_token,
+                id_token,
                 google_requests.Request(),
                 settings.google_client_id,
             )
-            return str(info["sub"]), str(info["email"])
+            return str(info["sub"]), str(info["email"]).strip().lower()
         except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={"code": "INVALID_GOOGLE_TOKEN", "message": "Google verification failed"},
             ) from exc
 
-    if settings.environment not in {"development", "test"} or not payload.google_subject:
+    if settings.environment not in {"development", "test"}:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
@@ -118,7 +132,34 @@ def _verify_google_identity(payload: GoogleOnboardRequest) -> tuple[str, str]:
                 "message": "Google OAuth client ID is not configured",
             },
         )
-    return payload.google_subject, payload.email
+    normalized_email = email.strip().lower() if email else ""
+    if not google_subject and not normalized_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "GOOGLE_AUTH_UNAVAILABLE",
+                "message": "Google identity details are required",
+            },
+        )
+    sub = google_subject.strip() if google_subject else f"dev-google-{normalized_email}"
+    return sub, normalized_email
+
+
+def _verify_google_identity(payload: GoogleOnboardRequest) -> tuple[str, str]:
+    settings = get_settings()
+    if not settings.google_client_id and not payload.google_subject:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "GOOGLE_AUTH_UNAVAILABLE",
+                "message": "Google OAuth client ID is not configured",
+            },
+        )
+    return verify_google_assertion(
+        id_token=payload.id_token,
+        google_subject=payload.google_subject,
+        email=payload.email,
+    )
 
 
 @router.post("/google/onboard", response_model=GoogleOnboardResponse, status_code=201)
@@ -255,11 +296,32 @@ def setup_password(
 
 @router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
-    account = db.scalar(select(Account).where(Account.user_code == payload.user_code))
+    account: Account | None = None
+    raw_identifier = (payload.email or payload.user_code or "").strip()
+    if "@" in raw_identifier:
+        normalized_email = raw_identifier.lower()
+        candidates = db.scalars(
+            select(Account)
+            .join(Person, Person.person_id == Account.person_id)
+            .where(Person.email == normalized_email)
+        ).all()
+        if payload.role_code:
+            account = next(
+                (a for a in candidates if a.role.role_code == payload.role_code),
+                None,
+            )
+        elif candidates:
+            account = next(
+                (a for a in candidates if a.status in {"ACTIVE", "ACTIVE_LIMITED"}),
+                candidates[0],
+            )
+    elif raw_identifier:
+        account = db.scalar(select(Account).where(Account.user_code == raw_identifier))
+
     if account is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid user ID or password"},
+            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid email/user ID or password"},
         )
 
     if account.status not in {"ACTIVE", "ACTIVE_LIMITED"}:
@@ -292,11 +354,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
 
     account.failed_attempts = 0
     role_code = account.role.role_code
-    mfa_required = role_code in {"ADMIN", "SUPER_ADMIN"} or account.mfa_enabled
+    mfa_required = False if role_code in {"ADMIN", "SUPER_ADMIN"} else bool(account.mfa_enabled)
 
     session = AccountSession(
         account_id=account.account_id,
-        mfa_verified=not mfa_required,
+        mfa_verified=True if role_code in {"ADMIN", "SUPER_ADMIN"} else not mfa_required,
         expires_at=utcnow() + timedelta(hours=8),
     )
     db.add(session)
@@ -317,6 +379,91 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
         entity_type="ACCOUNT_SESSION",
         entity_id=str(session.session_id),
         details={"mfa_required": mfa_required},
+    )
+    db.commit()
+
+    return LoginResponse(
+        access_token=token,
+        user_code=account.user_code,
+        role=role_code,
+        status=account.status,
+        mfa_required=mfa_required,
+    )
+
+
+@router.post("/google/login", response_model=LoginResponse)
+def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
+    google_sub, verified_email = verify_google_assertion(
+        id_token=payload.id_token,
+        google_subject=payload.google_subject,
+        email=payload.email,
+    )
+    account = db.scalar(select(Account).where(Account.google_subject == google_sub))
+    if account is None and verified_email:
+        candidates = db.scalars(
+            select(Account)
+            .join(Person, Person.person_id == Account.person_id)
+            .where(Person.email == verified_email)
+        ).all()
+        if payload.role_code:
+            account = next(
+                (a for a in candidates if a.role.role_code == payload.role_code),
+                candidates[0] if candidates else None,
+            )
+        elif candidates:
+            account = next(
+                (a for a in candidates if a.status in {"ACTIVE", "ACTIVE_LIMITED"}),
+                candidates[0],
+            )
+        if account is not None and not account.google_subject:
+            account.google_subject = google_sub
+
+    if account is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "GOOGLE_ACCOUNT_NOT_FOUND",
+                "message": "No registered IRSSPL account matches this Google account. Please register first.",
+            },
+        )
+
+    if account.status not in {"ACTIVE", "ACTIVE_LIMITED"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "ACCOUNT_NOT_ACTIVE", "message": f"Account status is {account.status}"},
+        )
+
+    if account.failed_attempts >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "ACCOUNT_LOCKED", "message": "Too many failed login attempts"},
+        )
+
+    role_code = account.role.role_code
+    mfa_required = False if role_code in {"ADMIN", "SUPER_ADMIN"} else bool(account.mfa_enabled)
+    session = AccountSession(
+        account_id=account.account_id,
+        mfa_verified=True if role_code in {"ADMIN", "SUPER_ADMIN"} else not mfa_required,
+        expires_at=utcnow() + timedelta(hours=8),
+    )
+    db.add(session)
+    db.flush()
+
+    token = create_access_token(
+        subject_account_id=str(account.account_id),
+        user_code=account.user_code,
+        role_code=role_code,
+        session_id=str(session.session_id),
+        mfa_verified=session.mfa_verified,
+    )
+
+    record_audit(
+        db,
+        actor_account_id=account.account_id,
+        action="LOGIN_GOOGLE_SUCCEEDED",
+        entity_type="ACCOUNT_SESSION",
+        entity_id=str(session.session_id),
+        details={"mfa_required": mfa_required, "role": role_code},
     )
     db.commit()
 

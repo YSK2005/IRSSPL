@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "IRSSPL — Roller Skate Studio & Collective",
   description:
     "IRSSPL roller skating landing page — Indian Rolling Speed Skating Premier League.",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

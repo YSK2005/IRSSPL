@@ -106,12 +106,39 @@ async function parseError(res: Response): Promise<string> {
 export async function loginWithUserCode(
   userCode: string,
   password: string,
-  apiBaseUrl = getApiBaseUrl()
+  apiBaseUrl = getApiBaseUrl(),
+  roleCode?: UserRole
 ): Promise<LoginResponse> {
+  const clean = userCode.trim();
   const res = await fetch(`${apiBaseUrl}/api/v1/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_code: userCode.trim(), password }),
+    body: JSON.stringify({
+      user_code: clean,
+      ...(clean.includes("@") ? { email: clean.toLowerCase() } : {}),
+      ...(roleCode ? { role_code: roleCode } : {}),
+      password,
+    }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as LoginResponse;
+}
+
+export interface GoogleLoginPayload {
+  id_token?: string;
+  google_subject?: string;
+  email?: string;
+  role_code?: UserRole;
+}
+
+export async function loginWithGoogle(
+  payload: GoogleLoginPayload,
+  apiBaseUrl = getApiBaseUrl()
+): Promise<LoginResponse> {
+  const res = await fetch(`${apiBaseUrl}/api/v1/auth/google/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as LoginResponse;
@@ -177,6 +204,11 @@ export interface StudentRegistrationPayload {
   guardian_email?: string;
   guardian_relationship?: string;
   guardian_consent_verified: boolean;
+  aadhaar_number?: string;
+  google_id_token?: string;
+  google_subject?: string;
+  password?: string;
+  issue_instant_credentials?: boolean;
 }
 
 export interface CoachRegistrationPayload {
@@ -196,6 +228,11 @@ export interface CoachRegistrationPayload {
   coach_prior_academy?: string;
   coach_references?: string;
   coach_background_consent: boolean;
+  aadhaar_number?: string;
+  google_id_token?: string;
+  google_subject?: string;
+  password?: string;
+  issue_instant_credentials?: boolean;
 }
 
 export interface RegistrationSubmitResponse {
@@ -205,6 +242,11 @@ export interface RegistrationSubmitResponse {
   is_minor: boolean;
   duplicate_flag: boolean;
   message: string;
+  user_code?: string | null;
+  issued_password?: string | null;
+  aadhaar_masked?: string | null;
+  access_token?: string | null;
+  digital_card?: StudentMembershipDetail | null;
 }
 
 export interface RegistrationStatusResponse {
@@ -276,14 +318,16 @@ export class ExistingMemberRedirectError extends Error {
   }
 }
 
-export function getPortalUrl(portal: Exclude<PortalKey, "public">): string {
+export function getPortalUrl(portal: PortalKey): string {
   const port = PORTAL_CONFIG[portal].defaultPort;
   if (typeof process !== "undefined") {
-    const envMap: Record<Exclude<PortalKey, "public">, string | undefined> = {
-      student: process.env.NEXT_PUBLIC_STUDENT_PORTAL_URL,
-      coach: process.env.NEXT_PUBLIC_COACH_PORTAL_URL,
-      admin: process.env.NEXT_PUBLIC_ADMIN_PORTAL_URL,
-      superadmin: process.env.NEXT_PUBLIC_SUPERADMIN_PORTAL_URL,
+    const envMap: Record<PortalKey, string | undefined> = {
+      public: process.env.NEXT_PUBLIC_PUBLIC_URL,
+      student: process.env.NEXT_PUBLIC_STUDENT_URL || process.env.NEXT_PUBLIC_STUDENT_PORTAL_URL,
+      coach: process.env.NEXT_PUBLIC_COACH_URL || process.env.NEXT_PUBLIC_COACH_PORTAL_URL,
+      admin: process.env.NEXT_PUBLIC_ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_PORTAL_URL,
+      superadmin:
+        process.env.NEXT_PUBLIC_SUPERADMIN_URL || process.env.NEXT_PUBLIC_SUPERADMIN_PORTAL_URL,
     };
     const configured = envMap[portal];
     if (configured) return configured.replace(/\/+$/, "");
@@ -863,20 +907,46 @@ export interface StudentProfileDetail {
   skate_type: string | null;
   skill_level: string | null;
   academy_preference: string | null;
+  primary_academy_id?: string | null;
   blood_group: string | null;
   dob: string | null;
 }
 
+export interface MembershipPeriodItem {
+  period_id: string;
+  invoice_id: string | null;
+  fee_plan_code: string | null;
+  valid_from: string | null;
+  valid_until: string | null;
+  status: string;
+}
+
 export interface StudentMembershipDetail {
+  membership_id?: string | null;
+  card_id?: string | null;
   user_code: string;
   full_name: string;
+  member_type?: string;
   status: string;
   card_number: string | null;
   academy_name: string | null;
   skate_type: string | null;
   valid_from: string | null;
   valid_until: string | null;
+  invoice_id?: string | null;
   verify_url: string | null;
+  signed_qr_payload?: string | null;
+  qr_signature?: string | null;
+  physical_card_requested?: boolean;
+  issued_at?: string | null;
+  expires_at?: string | null;
+  revoked_at?: string | null;
+  revocation_reason?: string | null;
+  last_synced_at?: string | null;
+  stale_warning?: string;
+  periods?: MembershipPeriodItem[];
+  dob?: string | null;
+  blood_group?: string | null;
 }
 
 export interface StudentTrainingSummary {
@@ -1133,3 +1203,1202 @@ export const coachApi = {
       { method: "POST", body: JSON.stringify({ decision }) }
     ),
 };
+
+export interface OrgAcademyItem {
+  academy_id: string;
+  code: string;
+  name: string;
+  city: string;
+  district: string;
+  state: string;
+  capacity: number;
+}
+
+export interface OrgBatchItem {
+  batch_id: string;
+  academy_id: string;
+  academy_name: string | null;
+  name: string;
+  category: string;
+  schedule_summary: string;
+  capacity: number;
+  enrolled_count: number;
+  seats_available: number;
+  coach_user_code: string | null;
+}
+
+export interface EnrollmentItem {
+  enrollment_id: string;
+  athlete_user_code: string;
+  academy_id: string;
+  academy_name: string | null;
+  batch_id: string;
+  batch_name: string | null;
+  enrollment_type: "PRIMARY" | "CROSS_ACADEMY_TRAINING";
+  starts_on: string;
+  status: string;
+}
+
+export interface CoachAssignmentItem {
+  assignment_id: string;
+  coach_user_code: string;
+  academy_id: string;
+  batch_id: string;
+  batch_name: string | null;
+  is_substitute: boolean;
+  effective_from: string;
+  effective_to: string | null;
+  status: string;
+}
+
+export interface PersonalCoachingItem {
+  coaching_id: string;
+  athlete_user_code: string;
+  coach_user_code: string;
+  academy_id: string;
+  academy_name: string | null;
+  schedule_notes: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface AcademyTransferItem {
+  transfer_id: string;
+  athlete_user_code: string;
+  from_academy_id: string | null;
+  from_academy_name: string | null;
+  to_academy_id: string;
+  to_academy_name: string | null;
+  reason: string;
+  releasing_check_status: "PENDING" | "APPROVED" | "REJECTED";
+  releasing_note: string | null;
+  receiving_check_status: "PENDING" | "APPROVED" | "REJECTED";
+  receiving_note: string | null;
+  effective_date: string;
+  status: "PENDING" | "APPROVED" | "EFFECTIVE" | "REJECTED";
+  version: number;
+  created_at: string;
+}
+
+export interface MembershipPlanItem {
+  fee_plan_id: string;
+  plan_code: string;
+  title: string;
+  applies_to: string;
+  amount_minor: number;
+  currency: string;
+  billing_cycle: string;
+}
+
+export const orgApi = {
+  listAcademies: (token: string) =>
+    authedJson<OrgAcademyItem[]>("/api/v1/org/academies", token),
+  listBatches: (token: string) =>
+    authedJson<OrgBatchItem[]>("/api/v1/org/batches", token),
+  listEnrollments: (token: string, targetUserCode?: string) =>
+    authedJson<EnrollmentItem[]>(withTarget("/api/v1/org/enrollments", targetUserCode), token),
+  createEnrollment: (
+    token: string,
+    payload: {
+      batch_id: string;
+      target_user_code?: string;
+      enrollment_type: "PRIMARY" | "CROSS_ACADEMY_TRAINING";
+      starts_on?: string;
+    }
+  ) =>
+    authedJson<{ enrollment_id: string; status: string }>("/api/v1/org/enrollments", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listCoachAssignments: (token: string) =>
+    authedJson<CoachAssignmentItem[]>("/api/v1/org/coach-assignments", token),
+  assignCoachToBatch: (
+    token: string,
+    payload: {
+      coach_user_code: string;
+      batch_id: string;
+      is_substitute: boolean;
+      effective_from?: string;
+    }
+  ) =>
+    authedJson<{ assignment_id: string; status: string }>(
+      "/api/v1/org/coach-assignments",
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  listPersonalCoaching: (token: string, targetUserCode?: string) =>
+    authedJson<PersonalCoachingItem[]>(
+      withTarget("/api/v1/org/personal-coaching", targetUserCode),
+      token
+    ),
+  requestPersonalCoaching: (
+    token: string,
+    payload: {
+      coach_user_code: string;
+      academy_id: string;
+      target_user_code?: string;
+      schedule_notes?: string;
+    }
+  ) =>
+    authedJson<{ coaching_id: string; status: string }>("/api/v1/org/personal-coaching", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  decidePersonalCoaching: (
+    token: string,
+    coachingId: string,
+    decision: "ACTIVE" | "REJECTED" | "ENDED"
+  ) =>
+    authedJson<{ coaching_id: string; status: string }>(
+      `/api/v1/org/personal-coaching/${encodeURIComponent(coachingId)}/decision`,
+      token,
+      { method: "POST", body: JSON.stringify({ decision }) }
+    ),
+  listTransfers: (token: string, targetUserCode?: string) =>
+    authedJson<AcademyTransferItem[]>(withTarget("/api/v1/org/transfers", targetUserCode), token),
+  requestTransfer: (
+    token: string,
+    payload: {
+      to_academy_id: string;
+      target_user_code?: string;
+      reason: string;
+      effective_date?: string;
+    }
+  ) =>
+    authedJson<{ transfer_id: string; status: string; version: number }>(
+      "/api/v1/org/transfers",
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  decideTransfer: (
+    token: string,
+    transferId: string,
+    payload: {
+      check_side: "RELEASING" | "RECEIVING";
+      decision: "APPROVED" | "REJECTED";
+      note: string;
+      expected_version: number;
+    }
+  ) =>
+    authedJson<{
+      transfer_id: string;
+      releasing_check_status: string;
+      receiving_check_status: string;
+      status: string;
+      version: number;
+    }>(`/api/v1/org/transfers/${encodeURIComponent(transferId)}/decision`, token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const membershipApi = {
+  listPlans: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/memberships/plans`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    }).then(async (res) => {
+      if (!res.ok) throw new Error(await parseError(res));
+      return (await res.json()) as MembershipPlanItem[];
+    }),
+  listMemberships: (token: string, targetUserCode?: string) =>
+    authedJson<StudentMembershipDetail[]>(
+      withTarget("/api/v1/memberships", targetUserCode),
+      token
+    ),
+  initiateMembership: (
+    token: string,
+    payload: {
+      target_user_code?: string;
+      fee_plan_code?: string;
+      academy_id?: string;
+      skate_type?: "QUAD" | "INLINE";
+      physical_card_requested?: boolean;
+    }
+  ) =>
+    authedJson<{
+      membership_id: string;
+      user_code: string;
+      status: string;
+      invoice_id: string;
+      invoice_number: string;
+      amount_minor: number;
+      currency: string;
+    }>("/api/v1/memberships", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  activateMembership: (token: string, membershipId: string) =>
+    authedJson<StudentMembershipDetail>(
+      `/api/v1/memberships/${encodeURIComponent(membershipId)}/activate`,
+      token,
+      { method: "POST" }
+    ),
+  renewMembership: (
+    token: string,
+    membershipId: string,
+    payload: { fee_plan_code?: string; physical_card_requested?: boolean } = {}
+  ) =>
+    authedJson<{
+      membership_id: string;
+      period_id: string;
+      membership_status: string;
+      renewal_status: string;
+      invoice_id: string;
+      invoice_number: string;
+      amount_minor: number;
+      currency: string;
+    }>(`/api/v1/memberships/${encodeURIComponent(membershipId)}/renew`, token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getCredential: (token: string, credentialRef: string) =>
+    authedJson<StudentMembershipDetail>(
+      `/api/v1/credentials/${encodeURIComponent(credentialRef)}`,
+      token
+    ),
+  downloadCredential: async (
+    token: string,
+    credentialRef: string,
+    format: "pdf" | "png",
+    apiBaseUrl = getApiBaseUrl()
+  ): Promise<Blob> => {
+    const res = await fetch(
+      `${apiBaseUrl}/api/v1/credentials/${encodeURIComponent(credentialRef)}/export?format=${format}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) throw new Error(await parseError(res));
+    return await res.blob();
+  },
+  revokeCredential: (token: string, credentialRef: string, reason: string) =>
+    authedJson<{ membership_id: string; user_code: string; status: string; revoked_at: string }>(
+      `/api/v1/credentials/${encodeURIComponent(credentialRef)}/revoke`,
+      token,
+      { method: "POST", body: JSON.stringify({ reason }) }
+    ),
+};
+
+export interface MedicalProfileData {
+  athlete_user_code: string;
+  blood_group: string | null;
+  medical_details: string | null;
+  allergies: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  fitness_declared: boolean;
+  clearance_status: string;
+  active_restrictions: Array<{
+    restriction_id: string;
+    reason: string;
+    imposed_by_user_code: string;
+    created_at: string;
+  }>;
+}
+
+export interface SafetyChecklistItem {
+  checklist_id: string;
+  scope_type: string;
+  scope_ref: string;
+  inspector_user_code: string;
+  passed: boolean;
+  notes: string | null;
+  checked_at: string;
+}
+
+export interface SafetyIncidentItem {
+  incident_id: string;
+  athlete_user_code: string;
+  reporter_user_code: string;
+  scope_type: string;
+  scope_ref: string | null;
+  severity: string;
+  is_safeguarding: boolean;
+  description: string;
+  first_aid_notes: string | null;
+  guardian_alert_sent: boolean;
+  status: string;
+  resolution_notes: string | null;
+  created_at: string;
+}
+
+export interface SeasonItem {
+  season_id: string;
+  season_code: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+}
+
+export interface LeagueTeamItem {
+  team_id: string;
+  season_id: string;
+  season_name: string | null;
+  academy_id: string;
+  academy_name: string | null;
+  name: string;
+  category: string;
+  coach_user_code: string | null;
+  max_size: number;
+  status: string;
+  version: number;
+}
+
+export interface TeamRosterItem {
+  roster_id: string;
+  team_id: string;
+  athlete_user_code: string;
+  primary_academy_id: string;
+  roster_role: string;
+  trial_score: number | null;
+  selection_rationale: string | null;
+  guardian_confirmed: boolean;
+  status: string;
+  replaced_by_user_code: string | null;
+  version: number;
+}
+
+export const safeLeaApi = {
+  getMedical: (token: string, targetUserCode?: string) =>
+    authedJson<MedicalProfileData>(withTarget("/api/v1/safety/medical", targetUserCode), token),
+  upsertMedical: (
+    token: string,
+    payload: {
+      blood_group?: string;
+      medical_details?: string;
+      allergies?: string;
+      emergency_contact_name: string;
+      emergency_contact_phone: string;
+      fitness_declared: boolean;
+    },
+    targetUserCode?: string
+  ) =>
+    authedJson<{ athlete_user_code: string; clearance_status: string }>(
+      withTarget("/api/v1/safety/medical", targetUserCode),
+      token,
+      { method: "PUT", body: JSON.stringify(payload) }
+    ),
+  listChecklists: (token: string) =>
+    authedJson<SafetyChecklistItem[]>("/api/v1/safety/checklists", token),
+  createChecklist: (
+    token: string,
+    payload: {
+      scope_type: "TRAINING_SESSION" | "COMPETITION";
+      scope_ref: string;
+      helmet_ok: boolean;
+      guards_ok: boolean;
+      skates_ok: boolean;
+      track_surface_ok: boolean;
+      first_aid_kit_ready: boolean;
+      notes?: string;
+    }
+  ) =>
+    authedJson<{ checklist_id: string; passed: boolean }>("/api/v1/safety/checklists", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listIncidents: (token: string) =>
+    authedJson<SafetyIncidentItem[]>("/api/v1/safety/incidents", token),
+  reportIncident: (
+    token: string,
+    payload: {
+      athlete_user_code: string;
+      scope_type: "TRAINING" | "COMPETITION" | "SAFEGUARDING";
+      scope_ref?: string;
+      severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+      is_safeguarding: boolean;
+      description: string;
+      first_aid_notes?: string;
+    }
+  ) =>
+    authedJson<{ incident_id: string; status: string; guardian_alert_sent: boolean }>(
+      "/api/v1/safety/incidents",
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  actionIncident: (
+    token: string,
+    incidentId: string,
+    payload: { status: "TRIAGED" | "ESCALATED_SUPER_ADMIN" | "RESOLVED"; resolution_notes: string }
+  ) =>
+    authedJson<{ incident_id: string; status: string }>(
+      `/api/v1/safety/incidents/${encodeURIComponent(incidentId)}/actions`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  imposeRestriction: (
+    token: string,
+    payload: { athlete_user_code: string; reason: string }
+  ) =>
+    authedJson<{ restriction_id: string; status: string }>("/api/v1/safety/restrictions", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  clearRestriction: (token: string, restrictionId: string, clearance_note: string) =>
+    authedJson<{ restriction_id: string; status: string }>(
+      `/api/v1/safety/restrictions/${encodeURIComponent(restrictionId)}/clear`,
+      token,
+      { method: "POST", body: JSON.stringify({ clearance_note }) }
+    ),
+  listSeasons: (token: string) => authedJson<SeasonItem[]>("/api/v1/league/seasons", token),
+  createSeason: (
+    token: string,
+    payload: { season_code: string; name: string; start_date: string; end_date: string }
+  ) =>
+    authedJson<{ season_id: string; season_code: string }>("/api/v1/league/seasons", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listTeams: (token: string) => authedJson<LeagueTeamItem[]>("/api/v1/league/teams", token),
+  createTeam: (
+    token: string,
+    payload: {
+      season_id: string;
+      academy_id: string;
+      name: string;
+      category: string;
+      coach_user_code?: string;
+      max_size: number;
+    }
+  ) =>
+    authedJson<{ team_id: string; status: string }>("/api/v1/league/teams", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listTeamRosters: (token: string, teamId: string) =>
+    authedJson<TeamRosterItem[]>(
+      `/api/v1/league/teams/${encodeURIComponent(teamId)}/rosters`,
+      token
+    ),
+  nominateRoster: (
+    token: string,
+    teamId: string,
+    payload: {
+      athlete_user_code: string;
+      roster_role: "CAPTAIN" | "MAIN" | "RESERVE";
+      trial_score?: number;
+      selection_rationale?: string;
+    }
+  ) =>
+    authedJson<{ roster_id: string; status: string }>(
+      `/api/v1/league/teams/${encodeURIComponent(teamId)}/nominations`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  confirmRoster: (token: string, rosterId: string) =>
+    authedJson<{ roster_id: string; status: string; guardian_confirmed: boolean }>(
+      `/api/v1/league/rosters/${encodeURIComponent(rosterId)}/confirm`,
+      token,
+      { method: "POST" }
+    ),
+  lockTeam: (token: string, teamId: string) =>
+    authedJson<{ team_id: string; status: string; version: number }>(
+      `/api/v1/league/teams/${encodeURIComponent(teamId)}/lock`,
+      token,
+      { method: "POST" }
+    ),
+  replaceRoster: (
+    token: string,
+    rosterId: string,
+    payload: { replacement_athlete_user_code: string; reason: string; expected_version: number }
+  ) =>
+    authedJson<{ old_roster_id: string; new_roster_id: string; status: string }>(
+      `/api/v1/league/rosters/${encodeURIComponent(rosterId)}/replace`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+};
+
+export interface CategoryTemplateItem {
+  template_id: string;
+  template_code: string;
+  name: string;
+  age_group: string;
+  gender: string;
+  skate_type: string;
+  skill_level: string;
+  default_distance_m: number;
+  race_format: string;
+}
+
+export interface EventCategoryItem {
+  event_category_id: string;
+  category_name: string;
+  distance_m: number;
+  race_format: string;
+  capacity: number;
+  entry_fee_minor: number;
+}
+
+export interface RaceItem {
+  race_id: string;
+  event_category_id: string;
+  stage: string;
+  heat_number: number;
+  track_name: string;
+  scheduled_at: string;
+  status: string;
+}
+
+export interface ProtestItem {
+  protest_id: string;
+  event_id: string;
+  result_id: string;
+  submitted_by_user_code: string;
+  reason: string;
+  status: string;
+  resolution_note: string | null;
+}
+
+export interface PublicSponsorItem {
+  contract_code: string;
+  organization_name: string;
+  industry: string;
+  scope_type: string;
+  scope_ref: string;
+  targeted_ads_to_minors: boolean;
+  placements: Array<{ placement: string; title: string; impressions: number; clicks: number }>;
+}
+
+export interface PublicAnnouncementItem {
+  announcement_id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  body: string;
+  category: string;
+  published_at: string | null;
+}
+
+export interface RankingSnapshotItem {
+  ranking_id: string;
+  scope_type: string;
+  subject_code: string;
+  subject_name: string;
+  category: string;
+  points: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+  rank_position: number;
+}
+
+export interface CertificateVerifyResponse {
+  valid: boolean;
+  certificate_code: string;
+  athlete_code: string;
+  athlete_name: string;
+  category: string;
+  medal: string;
+  status: string;
+  revoked_reason: string | null;
+  issued_at: string;
+}
+
+export interface RefundItem {
+  refund_id: string;
+  payment_id: string;
+  invoice_id: string;
+  requested_by_user_code: string;
+  amount_minor: number;
+  reason: string;
+  status: string;
+  version: number;
+}
+
+export interface FinanceReconciliationData {
+  ledger_debits_minor: number;
+  ledger_credits_minor: number;
+  ledger_balanced: boolean;
+  payments_succeeded_minor: number;
+  refunds_succeeded_minor: number;
+  expenses_total_minor: number;
+  net_cash_minor: number;
+}
+
+export interface SponsorItem {
+  sponsor_id: string;
+  organization_name: string;
+  industry: string;
+  contact_name: string;
+  contact_email: string;
+  status: string;
+}
+
+export interface SponsorContractItem {
+  contract_id: string;
+  contract_code: string;
+  sponsor_name: string | null;
+  scope_type: string;
+  scope_ref: string;
+  industry: string;
+  exclusive: boolean;
+  amount_minor: number;
+  starts_on: string;
+  ends_on: string;
+  status: string;
+  version: number;
+}
+
+export interface NotificationItem {
+  notification_id: string;
+  channel: string;
+  event_key: string;
+  title: string;
+  message: string;
+  status: string;
+  created_at: string;
+}
+
+export interface PrivacyRequestItem {
+  request_id: string;
+  user_code: string;
+  request_type: string;
+  details: string;
+  status: string;
+  decision_note: string | null;
+}
+
+export interface SyncConflictItem {
+  operation_id: string;
+  device_id: string;
+  entity_type: string;
+  entity_id: string | null;
+  payload: Record<string, unknown>;
+  conflict_reason: string | null;
+  created_at: string;
+}
+
+export const evtResApi = {
+  listCategoryTemplates: (token: string) =>
+    authedJson<CategoryTemplateItem[]>("/api/v1/category-templates", token),
+  createCategoryTemplate: (
+    token: string,
+    payload: {
+      template_code: string;
+      name: string;
+      age_group: string;
+      gender: "MALE" | "FEMALE" | "OPEN";
+      skate_type: "QUAD" | "INLINE";
+      default_distance_m: number;
+      race_format: "TIME_TRIAL" | "SPRINT" | "HEAT" | "ELIMINATION" | "POINTS" | "RELAY";
+    }
+  ) =>
+    authedJson<{ template_id: string; template_code: string }>(
+      "/api/v1/category-templates",
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  approveMajorCompetition: (token: string, eventId: string) =>
+    authedJson<{ event_id: string; status: string }>(
+      `/api/v1/competitions/${encodeURIComponent(eventId)}/approve`,
+      token,
+      { method: "POST" }
+    ),
+  publishCompetition: (token: string, eventId: string) =>
+    authedJson<{ event_id: string; status: string }>(
+      `/api/v1/competitions/${encodeURIComponent(eventId)}/publish`,
+      token,
+      { method: "POST" }
+    ),
+  listEventCategories: (token: string, eventId: string) =>
+    authedJson<EventCategoryItem[]>(
+      `/api/v1/competitions/${encodeURIComponent(eventId)}/categories`,
+      token
+    ),
+  addEventCategory: (
+    token: string,
+    eventId: string,
+    payload: {
+      category_name: string;
+      distance_m: number;
+      race_format: "TIME_TRIAL" | "SPRINT" | "HEAT" | "ELIMINATION" | "POINTS" | "RELAY";
+      capacity: number;
+    }
+  ) =>
+    authedJson<{ event_category_id: string; category_name: string }>(
+      `/api/v1/competitions/${encodeURIComponent(eventId)}/categories`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  listRaces: (token: string, eventId: string) =>
+    authedJson<RaceItem[]>(`/api/v1/competitions/${encodeURIComponent(eventId)}/races`, token),
+  scheduleRace: (
+    token: string,
+    eventId: string,
+    payload: {
+      event_category_id: string;
+      stage: "HEAT" | "SEMIFINAL" | "FINAL" | "TIME_TRIAL" | "ELIMINATION" | "POINTS" | "RELAY";
+      heat_number: number;
+      track_name: string;
+      scheduled_at: string;
+      rest_minutes: number;
+    }
+  ) =>
+    authedJson<{ race_id: string; status: string }>(
+      `/api/v1/competitions/${encodeURIComponent(eventId)}/races`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  assignOfficial: (
+    token: string,
+    eventId: string,
+    payload: { user_code: string; duty: "STARTER" | "TIMING_OPERATOR" | "REFEREE" }
+  ) =>
+    authedJson<{ official_id: string; duty: string }>(
+      `/api/v1/competitions/${encodeURIComponent(eventId)}/officials`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  proposeResult: (
+    token: string,
+    raceId: string,
+    payload: {
+      athlete_code: string;
+      athlete_name: string;
+      category: string;
+      position: number;
+      official_time_ms: number;
+      points: number;
+    }
+  ) =>
+    authedJson<{ result_id: string; result_status: string }>(
+      `/api/v1/races/${encodeURIComponent(raceId)}/results/propose`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  verifyResult: (token: string, resultId: string) =>
+    authedJson<{ result_id: string; certificate_code: string; medal: string }>(
+      `/api/v1/results/${encodeURIComponent(resultId)}/verify`,
+      token,
+      { method: "POST" }
+    ),
+  listProtests: (token: string) => authedJson<ProtestItem[]>("/api/v1/protests", token),
+  submitProtest: (
+    token: string,
+    payload: { result_id: string; reason: string; evidence_ref?: string }
+  ) =>
+    authedJson<{ protest_id: string; status: string }>("/api/v1/protests", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  decideProtest: (
+    token: string,
+    protestId: string,
+    payload: { status: "UNDER_REVIEW" | "ACCEPTED" | "REJECTED" | "APPEALED_SUPER_ADMIN"; resolution_note: string }
+  ) =>
+    authedJson<{ protest_id: string; status: string }>(
+      `/api/v1/protests/${encodeURIComponent(protestId)}/decision`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+};
+
+export const bilFinSpnApi = {
+  createPaymentIntent: (
+    token: string,
+    payload: { invoice_id: string; method: "UPI" | "CARD" | "NETBANKING"; idempotency_key: string }
+  ) =>
+    authedJson<{ payment_id: string; transaction_ref: string; status: string }>(
+      "/api/v1/payments/intents",
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  submitOfflineProof: (
+    token: string,
+    payload: {
+      invoice_id: string;
+      method: "CASH" | "BANK_TRANSFER";
+      transaction_ref: string;
+      amount_minor: number;
+      proof_ref: string;
+    }
+  ) =>
+    authedJson<{ payment_id: string; status: string }>("/api/v1/payments/offline", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listRefunds: (token: string) => authedJson<RefundItem[]>("/api/v1/refunds", token),
+  requestRefund: (
+    token: string,
+    payload: { payment_id: string; amount_minor: number; reason: string }
+  ) =>
+    authedJson<{ refund_id: string; status: string }>("/api/v1/refunds", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  decideRefund: (
+    token: string,
+    refundId: string,
+    payload: { decision: "APPROVED" | "REJECTED"; expected_version: number }
+  ) =>
+    authedJson<{ refund_id: string; status: string }>(
+      `/api/v1/refunds/${encodeURIComponent(refundId)}/decision`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  reconciliation: (token: string) =>
+    authedJson<FinanceReconciliationData>("/api/v1/finance/reconciliation", token),
+  closePeriod: (token: string, periodCode: string) =>
+    authedJson<{ period_code: string; status: string }>(
+      `/api/v1/finance/periods/${encodeURIComponent(periodCode)}/close`,
+      token,
+      { method: "POST" }
+    ),
+  reopenPeriod: (token: string, periodCode: string) =>
+    authedJson<{ period_code: string; status: string }>(
+      `/api/v1/finance/periods/${encodeURIComponent(periodCode)}/reopen`,
+      token,
+      { method: "POST" }
+    ),
+  coachEarnings: (token: string) =>
+    authedJson<
+      Array<{
+        expense_id: string;
+        category: string;
+        period_code: string;
+        amount_minor: number;
+        description: string;
+        status: string;
+      }>
+    >("/api/v1/coach/earnings", token),
+  listSponsors: (token: string) => authedJson<SponsorItem[]>("/api/v1/sponsors", token),
+  listSponsorContracts: (token: string) =>
+    authedJson<SponsorContractItem[]>("/api/v1/sponsor-contracts", token),
+  approveSponsorContract: (token: string, contractId: string) =>
+    authedJson<{ contract_id: string; status: string }>(
+      `/api/v1/sponsor-contracts/${encodeURIComponent(contractId)}/approve`,
+      token,
+      { method: "POST" }
+    ),
+};
+
+export const comPrvOffApi = {
+  createAnnouncement: (
+    token: string,
+    payload: {
+      slug: string;
+      title: string;
+      summary: string;
+      body: string;
+      category: "NEWS" | "COMPETITION" | "RULEBOOK" | "SAFETY";
+    }
+  ) =>
+    authedJson<{ announcement_id: string; status: string }>("/api/v1/announcements", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  publishAnnouncement: (token: string, announcementId: string) =>
+    authedJson<{ announcement_id: string; status: string }>(
+      `/api/v1/announcements/${encodeURIComponent(announcementId)}/publish`,
+      token,
+      { method: "POST" }
+    ),
+  listNotifications: (token: string) =>
+    authedJson<NotificationItem[]>("/api/v1/notifications", token),
+  listPrivacyRequests: (token: string) =>
+    authedJson<PrivacyRequestItem[]>("/api/v1/privacy/requests", token),
+  submitPrivacyRequest: (
+    token: string,
+    payload: { request_type: "DATA_EXPORT" | "CORRECTION" | "DELETION" | "CONSENT_WITHDRAWAL"; details: string }
+  ) =>
+    authedJson<{ request_id: string; status: string }>("/api/v1/privacy/requests", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  decidePrivacyRequest: (
+    token: string,
+    requestId: string,
+    payload: { decision: "COMPLETED" | "REJECTED"; decision_note: string }
+  ) =>
+    authedJson<{ request_id: string; status: string }>(
+      `/api/v1/privacy/requests/${encodeURIComponent(requestId)}/decision`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  syncBootstrap: (token: string) =>
+    authedJson<{
+      user_code: string;
+      role: string;
+      synced_at: string;
+      batches: Array<{ batch_id: string; name: string; schedule_summary: string }>;
+      competitions: Array<{ event_id: string; event_code: string; title: string }>;
+    }>("/api/v1/sync/bootstrap", token),
+  submitSyncOperation: (
+    token: string,
+    payload: {
+      device_id: string;
+      idempotency_key: string;
+      entity_type: "ATTENDANCE" | "TIMING_SESSION" | "RACE_TIMING" | "EVENT_CHECKIN";
+      entity_id?: string;
+      payload: Record<string, unknown>;
+    }
+  ) =>
+    authedJson<{ operation_id: string; status: string; deduplicated: boolean }>(
+      "/api/v1/sync/operations",
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  listSyncConflicts: (token: string) =>
+    authedJson<SyncConflictItem[]>("/api/v1/sync/conflicts", token),
+  resolveSyncConflict: (
+    token: string,
+    operationId: string,
+    payload: { resolution: "ACCEPT_OFFLINE" | "KEEP_SERVER"; note: string }
+  ) =>
+    authedJson<{ operation_id: string; status: string }>(
+      `/api/v1/sync/conflicts/${encodeURIComponent(operationId)}/resolve`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+};
+
+export const publicContentApi = {
+  listCompetitions: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/competitions`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as CompetitionItem[];
+    }),
+  listFinalResults: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/results`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as CompetitionResultItem[];
+    }),
+  listRankings: (scopeType: "INDIVIDUAL" | "ACADEMY" = "INDIVIDUAL", apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/rankings?scope_type=${scopeType}`, {
+      cache: "no-store",
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as RankingSnapshotItem[];
+    }),
+  verifyCertificate: (code: string, apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/certificates/${encodeURIComponent(code)}`, {
+      cache: "no-store",
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as CertificateVerifyResponse;
+    }),
+  listAnnouncements: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/announcements`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as PublicAnnouncementItem[];
+    }),
+  listSponsors: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/sponsors`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as PublicSponsorItem[];
+    }),
+  submitSponsorEnquiry: (
+    payload: {
+      organization_name: string;
+      industry: string;
+      contact_name: string;
+      contact_email: string;
+      contact_phone?: string;
+    },
+    apiBaseUrl = getApiBaseUrl()
+  ) =>
+    fetch(`${apiBaseUrl}/api/v1/public/sponsor-enquiries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as { sponsor_id: string; status: string };
+    }),
+};
+
+export interface PublicAcademyDirectoryItem {
+  academy_id: string;
+  code: string;
+  name: string;
+  address: string;
+  city: string;
+  district: string;
+  state: string;
+  pin_code: string;
+  capacity: number;
+  active_batches_count: number;
+}
+
+export interface PublicRulebooksPayload {
+  rulebooks: Array<{
+    rule_version_id: string;
+    version_code: string;
+    title: string;
+    discipline: string;
+    scoring_rules: Record<string, number>;
+    effective_at: string | null;
+  }>;
+  category_templates: Array<{
+    template_id: string;
+    template_code: string;
+    name: string;
+    age_group: string;
+    gender: string;
+    skate_type: string;
+    default_distance_m: number;
+    race_format: string;
+  }>;
+}
+
+export interface PublicPolicyItem {
+  policy_version_id: string;
+  policy_type: string;
+  version_code: string;
+  title: string;
+  content: string;
+  effective_at: string;
+}
+
+export const publicCatalogApi = {
+  listAcademies: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/academies`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as PublicAcademyDirectoryItem[];
+    }),
+  listRulebooks: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/rulebooks`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as PublicRulebooksPayload;
+    }),
+  listPolicies: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/policies/current`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as PublicPolicyItem[];
+    }),
+};
+
+export interface SupportTicketItem {
+  ticket_id: string;
+  user_code: string | null;
+  requester_name: string;
+  requester_email?: string;
+  category: string;
+  subject: string;
+  description?: string;
+  priority: string;
+  status: string;
+  resolution_note?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export const supportApi = {
+  createTicket: (
+    payload: {
+      requester_name?: string;
+      requester_email?: string;
+      category:
+        | "GENERAL"
+        | "REGISTRATION"
+        | "MEMBERSHIP"
+        | "BILLING"
+        | "TRAINING"
+        | "COMPETITION"
+        | "TECHNICAL"
+        | "PRIVACY";
+      subject: string;
+      description: string;
+      priority: "LOW" | "MEDIUM" | "HIGH";
+    },
+    token?: string | null,
+    apiBaseUrl = getApiBaseUrl()
+  ) =>
+    fetch(`${apiBaseUrl}/api/v1/support/tickets`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as SupportTicketItem;
+    }),
+  listTickets: (token: string) => authedJson<SupportTicketItem[]>("/api/v1/support/tickets", token),
+  decideTicket: (
+    token: string,
+    ticketId: string,
+    payload: { status: "IN_PROGRESS" | "RESOLVED" | "CLOSED"; resolution_note: string }
+  ) =>
+    authedJson<{ ticket_id: string; status: string; resolution_note: string }>(
+      `/api/v1/support/tickets/${encodeURIComponent(ticketId)}/decision`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+};
+
+export interface StoredFileItem {
+  file_id: string;
+  user_code: string | null;
+  category: string;
+  original_filename: string;
+  content_type: string;
+  size_bytes: number;
+  visibility: string;
+  status: string;
+  download_url: string;
+  created_at: string;
+}
+
+export const filesApi = {
+  async uploadFile(
+    file: File,
+    category:
+      | "PROFILE_PHOTO"
+      | "MEDICAL_CERT"
+      | "COACH_CV"
+      | "PAYMENT_PROOF"
+      | "REFUND_EVIDENCE"
+      | "PROTEST_EVIDENCE"
+      | "SPONSOR_CONTRACT"
+      | "OTHER",
+    token?: string | null,
+    visibility: "PRIVATE" | "STAFF" | "PUBLIC" = "PRIVATE",
+    apiBaseUrl = getApiBaseUrl()
+  ) {
+    const intentRes = await fetch(`${apiBaseUrl}/api/v1/files/upload-intent`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        filename: file.name,
+        content_type: file.type || "application/pdf",
+        size_bytes: Math.max(1, file.size),
+        category,
+        visibility,
+      }),
+    });
+    if (!intentRes.ok) throw new Error(await parseError(intentRes));
+    const intent = (await intentRes.json()) as {
+      file_id: string;
+      upload_url: string;
+      download_url: string;
+    };
+
+    const formData = new FormData();
+    formData.append("file", file);
+    const putRes = await fetch(`${apiBaseUrl}${intent.upload_url}`, {
+      method: "PUT",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    if (!putRes.ok) throw new Error(await parseError(putRes));
+    return (await putRes.json()) as {
+      file_id: string;
+      status: string;
+      size_bytes: number;
+      checksum_sha256: string;
+      download_url: string;
+    };
+  },
+  listMyFiles: (token: string) => authedJson<StoredFileItem[]>("/api/v1/files", token),
+};
+
+export * from "./offline";

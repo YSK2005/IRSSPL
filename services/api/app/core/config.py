@@ -22,6 +22,18 @@ class Settings(BaseSettings):
     )
     secret_key: str = "dev-only-irsspl-secret-key-change-before-staging-32b"
     google_client_id: str = ""
+    rate_limit_enabled: bool = True
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "noreply@irsspl.in"
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    s3_endpoint_url: str = ""
+    s3_bucket: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:

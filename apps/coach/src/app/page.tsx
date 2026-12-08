@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  bilFinSpnApi,
   coachApi,
+  comPrvOffApi,
+  membershipApi,
+  offlineCacheStore,
+  offlineQueueStore,
+  safeLeaApi,
   type AuthUser,
   type CoachAssessmentItem,
   type CoachAttendanceItem,
@@ -10,17 +16,35 @@ import {
   type CoachByocItem,
   type CoachOverview,
   type CoachTimingItem,
+  type LeagueTeamItem,
+  type MedicalProfileData,
+  type OfflineQueuedOp,
+  type SafetyChecklistItem,
+  type StudentMembershipDetail,
 } from "@irsspl/shared";
-import { ProtectedPortalGate } from "@irsspl/ui";
+import { DigitalIdCardView, ProtectedPortalGate } from "@irsspl/ui";
 
-type TabKey = "overview" | "attendance" | "stopwatch" | "assessments" | "byoc";
+type TabKey =
+  | "overview"
+  | "membership"
+  | "attendance"
+  | "stopwatch"
+  | "assessments"
+  | "safety"
+  | "league"
+  | "byoc"
+  | "offline";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "overview", label: "Overview & Batches" },
+  { key: "membership", label: "Membership & Digital ID" },
   { key: "attendance", label: "Batch Attendance" },
   { key: "stopwatch", label: "Stopwatch & Laps" },
   { key: "assessments", label: "Assessments" },
+  { key: "safety", label: "Safety & Checklists" },
+  { key: "league", label: "League Nominations" },
   { key: "byoc", label: "BYOC & Event Coaching" },
+  { key: "offline", label: "Offline Sync & Earnings" },
 ];
 
 const inputStyle: React.CSSProperties = {
@@ -69,6 +93,31 @@ function CoachWorkspace({ user, token }: { user: AuthUser; token: string }) {
   const [timings, setTimings] = useState<CoachTimingItem[]>([]);
   const [assessments, setAssessments] = useState<CoachAssessmentItem[]>([]);
   const [byocList, setByocList] = useState<CoachByocItem[]>([]);
+  const [coachMembership, setCoachMembership] = useState<StudentMembershipDetail | null>(null);
+  const [checklists, setChecklists] = useState<SafetyChecklistItem[]>([]);
+  const [teams, setTeams] = useState<LeagueTeamItem[]>([]);
+  const [earnings, setEarnings] = useState<
+    Array<{
+      expense_id: string;
+      category: string;
+      period_code: string;
+      amount_minor: number;
+      description: string;
+      status: string;
+    }>
+  >([]);
+  const [medQueryCode, setMedQueryCode] = useState("");
+  const [medResult, setMedResult] = useState<MedicalProfileData | null>(null);
+  const [checklistRef, setChecklistRef] = useState("");
+  const [nomForm, setNomForm] = useState({
+    team_id: "",
+    athlete_user_code: "",
+    roster_role: "MAIN" as "CAPTAIN" | "MAIN" | "RESERVE",
+    trial_score: 90,
+    selection_rationale: "",
+  });
+  const [offlinePending, setOfflinePending] = useState<OfflineQueuedOp[]>([]);
+  const [offlineCacheSummary, setOfflineCacheSummary] = useState<string | null>(null);
 
   const [attForm, setAttForm] = useState({
     user_code: "",
@@ -115,13 +164,17 @@ function CoachWorkspace({ user, token }: { user: AuthUser; token: string }) {
     setLoading(true);
     setError(null);
     try {
-      const [ov, ba, at, tm, asmt, byoc] = await Promise.all([
+      const [ov, ba, at, tm, asmt, byoc, mems, chks, tms, earn] = await Promise.all([
         coachApi.overview(token),
         coachApi.listBatches(token),
         coachApi.listAttendance(token),
         coachApi.listTimings(token),
         coachApi.listAssessments(token),
         coachApi.listByoc(token),
+        membershipApi.listMemberships(token).catch(() => []),
+        safeLeaApi.listChecklists(token).catch(() => []),
+        safeLeaApi.listTeams(token).catch(() => []),
+        bilFinSpnApi.coachEarnings(token).catch(() => []),
       ]);
       setOverview(ov);
       setBatches(ba);
@@ -129,6 +182,16 @@ function CoachWorkspace({ user, token }: { user: AuthUser; token: string }) {
       setTimings(tm);
       setAssessments(asmt);
       setByocList(byoc);
+      setCoachMembership(mems[0] || null);
+      setChecklists(chks);
+      setTeams(tms);
+      setEarnings(earn);
+      if (tms.length > 0 && !nomForm.team_id) {
+        setNomForm((prev) => ({ ...prev, team_id: tms[0].team_id }));
+      }
+      if (ba.length > 0 && !checklistRef) {
+        setChecklistRef(ba[0].name);
+      }
       if (ba.length > 0 && !attForm.batch_name) {
         setAttForm((prev) => ({ ...prev, batch_name: ba[0].name }));
       }
@@ -137,11 +200,24 @@ function CoachWorkspace({ user, token }: { user: AuthUser; token: string }) {
     } finally {
       setLoading(false);
     }
-  }, [token, attForm.batch_name]);
+  }, [token, attForm.batch_name, nomForm.team_id, checklistRef]);
 
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    void offlineQueueStore.list(user.user_code).then((items) => setOfflinePending(items));
+    void offlineCacheStore
+      .get<{ batches: unknown[]; competitions: unknown[] }>(`bootstrap:${user.user_code}`)
+      .then((cached) => {
+        if (cached) {
+          setOfflineCacheSummary(
+            `${cached.value.batches.length} batches & ${cached.value.competitions.length} events cached (${cached.updated_at})`
+          );
+        }
+      });
+  }, [user.user_code]);
 
   function handleStartStop() {
     if (running) {
@@ -595,6 +671,351 @@ function CoachWorkspace({ user, token }: { user: AuthUser; token: string }) {
                   {a.athlete_user_code} — {a.goal} ({a.rating}/10)
                 </strong>
                 <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>{a.feedback}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "membership" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          {coachMembership ? (
+            <DigitalIdCardView
+              membership={coachMembership}
+              token={token}
+              onError={(msg) => setError(msg)}
+            />
+          ) : (
+            <div style={{ background: "#FAF6F0", padding: 16, borderRadius: 14 }}>
+              <strong>No Coach Membership Initiated Yet</strong>
+              <p style={{ margin: "6px 0 0", fontSize: "0.86rem", color: "#6B2D3D" }}>
+                Annual IRSSPL coach membership is activated only after verified payment.
+              </p>
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            {(!coachMembership || coachMembership.status !== "ACTIVE") && (
+              <>
+                <button
+                  type="button"
+                  style={btnStyle}
+                  onClick={() =>
+                    void membershipApi
+                      .initiateMembership(token, {})
+                      .then((res) => {
+                        setNotice(
+                          `Coach membership invoice ${res.invoice_number} created (${res.currency} ${(
+                            res.amount_minor / 100
+                          ).toFixed(2)}). Pending payment verification.`
+                        );
+                        return refreshAll();
+                      })
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : "Failed to initiate membership.")
+                      )
+                  }
+                >
+                  Purchase Annual Coach Membership
+                </button>
+                {coachMembership?.membership_id && (
+                  <button
+                    type="button"
+                    style={{ ...btnStyle, background: "#8B5E34" }}
+                    onClick={() =>
+                      void membershipApi
+                        .activateMembership(token, coachMembership.membership_id!)
+                        .then(() => {
+                          setNotice("Coach membership activated and Digital ID issued.");
+                          return refreshAll();
+                        })
+                        .catch((err) =>
+                          setError(err instanceof Error ? err.message : "Activation blocked.")
+                        )
+                    }
+                  >
+                    Activate After Payment
+                  </button>
+                )}
+              </>
+            )}
+            {coachMembership?.membership_id && coachMembership.status === "ACTIVE" && (
+              <button
+                type="button"
+                style={btnStyle}
+                onClick={() =>
+                  void membershipApi
+                    .renewMembership(token, coachMembership.membership_id!, {})
+                    .then((res) => {
+                      setNotice(`Renewal invoice ${res.invoice_number} created.`);
+                      return refreshAll();
+                    })
+                    .catch((err) =>
+                      setError(err instanceof Error ? err.message : "Renewal failed.")
+                    )
+                }
+              >
+                Renew Coach Membership
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "safety" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void safeLeaApi
+                .createChecklist(token, {
+                  scope_type: "TRAINING_SESSION",
+                  scope_ref: checklistRef || "Default Batch",
+                  helmet_ok: true,
+                  guards_ok: true,
+                  skates_ok: true,
+                  track_surface_ok: true,
+                  first_aid_kit_ready: true,
+                })
+                .then(() => {
+                  setNotice("Pre-session safety & equipment checklist passed.");
+                  return refreshAll();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Checklist failed."));
+            }}
+            style={{
+              display: "flex",
+              gap: 10,
+              flexWrap: "wrap",
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              placeholder="Batch or Event Code"
+              style={{ ...inputStyle, flex: "1 1 220px" }}
+              value={checklistRef}
+              onChange={(e) => setChecklistRef(e.target.value)}
+            />
+            <button type="submit" style={btnStyle}>
+              Submit Passed Equipment & Track Checklist
+            </button>
+          </form>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setError(null);
+              void safeLeaApi
+                .getMedical(token, medQueryCode.trim())
+                .then(setMedResult)
+                .catch((err) => {
+                  setMedResult(null);
+                  setError(err instanceof Error ? err.message : "Need-to-know medical lookup denied.");
+                });
+            }}
+            style={{
+              display: "flex",
+              gap: 10,
+              flexWrap: "wrap",
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              placeholder="Assigned Athlete User ID (Need-to-Know Medical Lookup)"
+              style={{ ...inputStyle, flex: "1 1 240px" }}
+              value={medQueryCode}
+              onChange={(e) => setMedQueryCode(e.target.value)}
+            />
+            <button type="submit" style={btnStyle}>
+              View Emergency Medical Info
+            </button>
+          </form>
+
+          {medResult && (
+            <div style={{ padding: 14, borderRadius: 12, background: "#FAF6F0", fontSize: "0.86rem" }}>
+              <strong>{medResult.athlete_user_code}</strong> · Clearance:{" "}
+              <strong>{medResult.clearance_status}</strong> · Blood Group:{" "}
+              <strong>{medResult.blood_group || "N/A"}</strong> · Emergency:{" "}
+              <strong>
+                {medResult.emergency_contact_name} ({medResult.emergency_contact_phone})
+              </strong>
+              {medResult.allergies ? ` · Allergies: ${medResult.allergies}` : ""}
+            </div>
+          )}
+
+          {checklists.map((c) => (
+            <div
+              key={c.checklist_id}
+              style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+            >
+              <strong>{c.scope_ref}</strong> ({c.scope_type}) ·{" "}
+              <strong>{c.passed ? "PASSED" : "FAILED"}</strong> · by {c.inspector_user_code}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "league" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!nomForm.team_id) return;
+              void safeLeaApi
+                .nominateRoster(token, nomForm.team_id, {
+                  athlete_user_code: nomForm.athlete_user_code,
+                  roster_role: nomForm.roster_role,
+                  trial_score: nomForm.trial_score,
+                  selection_rationale: nomForm.selection_rationale || undefined,
+                })
+                .then(() => {
+                  setNotice("Athlete nominated for team roster (awaiting guardian confirmation).");
+                  setNomForm((prev) => ({ ...prev, athlete_user_code: "", selection_rationale: "" }));
+                  return refreshAll();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Nomination failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              required
+              style={inputStyle}
+              value={nomForm.team_id}
+              onChange={(e) => setNomForm({ ...nomForm, team_id: e.target.value })}
+            >
+              <option value="">Select Academy Team</option>
+              {teams.map((tm) => (
+                <option key={tm.team_id} value={tm.team_id}>
+                  {tm.name} ({tm.category}) — {tm.status}
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              placeholder="Athlete User ID (IRSSPL-ST-...)"
+              style={inputStyle}
+              value={nomForm.athlete_user_code}
+              onChange={(e) => setNomForm({ ...nomForm, athlete_user_code: e.target.value })}
+            />
+            <select
+              style={inputStyle}
+              value={nomForm.roster_role}
+              onChange={(e) =>
+                setNomForm({ ...nomForm, roster_role: e.target.value as "CAPTAIN" | "MAIN" | "RESERVE" })
+              }
+            >
+              <option value="MAIN">MAIN</option>
+              <option value="CAPTAIN">CAPTAIN</option>
+              <option value="RESERVE">RESERVE</option>
+            </select>
+            <input
+              placeholder="Trial score / rationale"
+              style={inputStyle}
+              value={nomForm.selection_rationale}
+              onChange={(e) => setNomForm({ ...nomForm, selection_rationale: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Nominate for Team
+            </button>
+          </form>
+        </div>
+      )}
+
+      {tab === "offline" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <div style={{ background: "#FAF6F0", padding: 16, borderRadius: 14, display: "grid", gap: 10 }}>
+            <strong>Offline IndexedDB Sync Queue ({offlinePending.length} pending — survives reload)</strong>
+            {offlineCacheSummary && (
+              <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                Cached Offline Snapshot: {offlineCacheSummary}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                style={btnStyle}
+                onClick={() => {
+                  const item: OfflineQueuedOp = {
+                    idempotency_key: `off-${Date.now()}`,
+                    entity_type: "TIMING_SESSION",
+                    payload: {
+                      athlete_user_code: timingMeta.athlete_user_code || "IRSSPL-ST-000001",
+                      session_label: timingMeta.session_label,
+                      distance_m: timingMeta.distance_m,
+                      elapsed_ms: Math.max(1000, Math.round(elapsedMs) || 28500),
+                    },
+                  };
+                  void offlineQueueStore.enqueue(user.user_code, item).then(() => {
+                    setOfflinePending((prev) => [...prev, item]);
+                    setNotice("Queued timing in IndexedDB for offline reload & sync.");
+                  });
+                }}
+              >
+                Queue Current Timing Offline
+              </button>
+              <button
+                type="button"
+                style={{ ...btnStyle, background: "#8B5E34" }}
+                onClick={() => {
+                  void Promise.all(
+                    offlinePending.map((op) =>
+                      comPrvOffApi
+                        .submitSyncOperation(token, {
+                          device_id: "coach-pwa-browser",
+                          ...op,
+                        })
+                        .then(() => offlineQueueStore.remove(user.user_code, op.idempotency_key))
+                    )
+                  )
+                    .then(() => {
+                      setOfflinePending([]);
+                      setNotice("Offline IndexedDB queue synced with server.");
+                      return refreshAll();
+                    })
+                    .catch((err) => setError(err instanceof Error ? err.message : "Sync failed."));
+                }}
+              >
+                Flush Offline Queue to Server
+              </button>
+              <button
+                type="button"
+                style={{ ...btnStyle, background: "#4A1422" }}
+                onClick={() =>
+                  void comPrvOffApi.syncBootstrap(token).then(async (b) => {
+                    await offlineCacheStore.put(`bootstrap:${user.user_code}`, b);
+                    const msg = `${b.batches.length} batches & ${b.competitions.length} events cached offline`;
+                    setOfflineCacheSummary(msg);
+                    setNotice(`Bootstrapped ${msg}.`);
+                  })
+                }
+              >
+                Refresh Offline Roster Cache
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>My Compensation & Coaching Commissions ({earnings.length})</strong>
+            {earnings.map((er) => (
+              <div
+                key={er.expense_id}
+                style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+              >
+                [{er.period_code}] {er.category} · INR {(er.amount_minor / 100).toFixed(2)} ·{" "}
+                {er.description} ({er.status})
               </div>
             ))}
           </div>
