@@ -94,9 +94,22 @@ export async function fetchApiHealth(apiBaseUrl: string): Promise<HealthResponse
 
 async function parseError(res: Response): Promise<string> {
   try {
-    const data = (await res.json()) as { detail?: { message?: string } | string };
+    const data = (await res.json()) as {
+      detail?:
+        | { message?: string }
+        | string
+        | Array<{ loc?: Array<string | number>; msg?: string }>;
+    };
     if (typeof data.detail === "string") return data.detail;
-    if (data.detail?.message) return data.detail.message;
+    if (Array.isArray(data.detail) && data.detail.length > 0) {
+      return data.detail
+        .map((item) => {
+          const field = item.loc?.filter((p) => p !== "body").join(".");
+          return field ? `${field}: ${item.msg || "Invalid value"}` : item.msg || "Invalid value";
+        })
+        .join(" · ");
+    }
+    if (!Array.isArray(data.detail) && data.detail?.message) return data.detail.message;
   } catch {
     // ignore parse failure
   }
@@ -192,9 +205,9 @@ export interface StudentRegistrationPayload {
   mobile: string;
   address: string;
   pin_code: string;
-  academy_preference: string;
-  skate_type: "QUAD" | "INLINE";
-  skill_level: string;
+  academy_preference?: string;
+  skate_type?: "QUAD" | "INLINE";
+  skill_level?: string;
   emergency_contact_name: string;
   emergency_contact_phone: string;
   medical_notes?: string;
@@ -209,6 +222,7 @@ export interface StudentRegistrationPayload {
   google_subject?: string;
   password?: string;
   issue_instant_credentials?: boolean;
+  photo_id?: string;
 }
 
 export interface CoachRegistrationPayload {
@@ -220,10 +234,10 @@ export interface CoachRegistrationPayload {
   mobile: string;
   address: string;
   pin_code: string;
-  academy_preference: string;
+  academy_preference?: string;
   coach_experience_years: number;
   coach_specialty: string;
-  coach_education: string;
+  coach_education?: string;
   coach_certifications?: string;
   coach_prior_academy?: string;
   coach_references?: string;
@@ -233,6 +247,7 @@ export interface CoachRegistrationPayload {
   google_subject?: string;
   password?: string;
   issue_instant_credentials?: boolean;
+  photo_id?: string;
 }
 
 export interface RegistrationSubmitResponse {
@@ -346,6 +361,61 @@ export async function submitStudentRegistration(
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as RegistrationSubmitResponse;
+}
+
+export interface UploadedCertificateFile {
+  file_id: string;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+}
+
+export interface UploadedPhotoFile {
+  photo_id: string;
+  photo_url: string;
+  file_name: string;
+  size_bytes: number;
+}
+
+export async function uploadProfilePhoto(
+  file: File,
+  apiBaseUrl = getApiBaseUrl()
+): Promise<UploadedPhotoFile> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${apiBaseUrl}/api/v1/registrations/photo`, {
+    method: "POST",
+    body,
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UploadedPhotoFile;
+}
+
+export async function changePassword(
+  token: string,
+  payload: { current_password: string; new_password: string },
+  apiBaseUrl = getApiBaseUrl()
+): Promise<{ status: string }> {
+  return authedJson<{ status: string }>(
+    "/api/v1/auth/password/change",
+    token,
+    { method: "POST", body: JSON.stringify(payload) },
+    apiBaseUrl
+  );
+}
+
+export async function uploadCoachCertificate(
+  file: File,
+  apiBaseUrl = getApiBaseUrl()
+): Promise<UploadedCertificateFile> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${apiBaseUrl}/api/v1/registrations/coach/certificates`, {
+    method: "POST",
+    body,
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as UploadedCertificateFile;
 }
 
 export async function submitCoachRegistration(
@@ -910,6 +980,9 @@ export interface StudentProfileDetail {
   primary_academy_id?: string | null;
   blood_group: string | null;
   dob: string | null;
+  address?: string | null;
+  pin_code?: string | null;
+  photo_url?: string | null;
 }
 
 export interface MembershipPeriodItem {
@@ -1024,6 +1097,22 @@ export const studentApi = {
     authedJson<StudentProfileOption[]>("/api/v1/student/children", token),
   profile: (token: string, targetUserCode?: string) =>
     authedJson<StudentProfileDetail>(withTarget("/api/v1/student/profile", targetUserCode), token),
+  updateProfile: (
+    token: string,
+    payload: {
+      full_name: string;
+      mobile: string;
+      address?: string;
+      pin_code?: string;
+      photo_id?: string;
+    },
+    targetUserCode?: string
+  ) =>
+    authedJson<StudentProfileDetail>(
+      withTarget("/api/v1/student/profile", targetUserCode),
+      token,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    ),
   membership: (token: string, targetUserCode?: string) =>
     authedJson<StudentMembershipDetail>(
       withTarget("/api/v1/student/membership", targetUserCode),

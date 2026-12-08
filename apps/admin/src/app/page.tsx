@@ -80,8 +80,16 @@ const btnStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-function AdminWorkspace({ user, token }: { user: AuthUser; token: string }) {
-  const [tab, setTab] = useState<TabKey>("overview");
+function AdminWorkspace({
+  user,
+  token,
+  activeTab,
+}: {
+  user: AuthUser;
+  token: string;
+  activeTab: TabKey;
+}) {
+  const tab = activeTab;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -395,28 +403,6 @@ function AdminWorkspace({ user, token }: { user: AuthUser; token: string }) {
         <button type="button" onClick={() => void refreshAll()} style={btnStyle}>
           {loading ? "Refreshing..." : "Refresh Data"}
         </button>
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            style={{
-              padding: "8px 14px",
-              borderRadius: 999,
-              border: "1.5px solid #5C1E2E",
-              background: tab === t.key ? "#5C1E2E" : "#FAF6F0",
-              color: tab === t.key ? "#EFE6D8" : "#4A1422",
-              fontWeight: 700,
-              fontSize: "0.82rem",
-              cursor: "pointer",
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
       </div>
 
       {error && (
@@ -1691,8 +1677,12 @@ export default function AdminPortalPage() {
       roleLabel="CENTRAL ADMIN"
       expectedRole="ADMIN"
       subtitle="Sign in with your Central Admin email and password."
+      navItems={TABS}
+      defaultNavKey="overview"
     >
-      {(user, token) => <AdminWorkspace user={user} token={token} />}
+      {(user, token, activeTab) => (
+        <AdminWorkspace user={user} token={token} activeTab={activeTab as TabKey} />
+      )}
     </ProtectedPortalGate>
   );
 }

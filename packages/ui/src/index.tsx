@@ -42,11 +42,99 @@ const SHELL_I18N: Record<
   },
 };
 
+export interface IrssplBrandLogoProps {
+  width?: number | string;
+}
+
+export function IrssplBrandLogo({ width = 260 }: IrssplBrandLogoProps) {
+  return (
+    <svg
+      style={{ width, maxWidth: "100%", height: "auto", display: "block" }}
+      viewBox="0 0 420 132"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      role="img"
+      aria-label="IRSSPL Indian Rolling Speed Skating Premier League logo"
+    >
+      <path
+        d="M 105 22 C 122 15, 140 20, 143 32 C 144 37, 140 42, 136 44 C 138 35, 130 27, 105 22 Z"
+        fill="#521020"
+      />
+      <path
+        d="M 88 60 C 72 78, 48 92, 22 96 C 50 96, 78 86, 98 66 Z"
+        fill="#F3E2C3"
+      />
+      <path
+        d="M 124 48 C 129 66, 148 70, 162 42 C 154 58, 138 60, 131 44 Z"
+        fill="#F3E2C3"
+      />
+      <path
+        d="M 128 38 C 110 22, 62 24, 62 44 C 62 60, 104 58, 128 98 C 120 66, 76 54, 76 44 C 76 34, 112 34, 122 44 C 116 49, 105 51, 96 49 C 110 56, 125 52, 128 38 Z"
+        fill="#521020"
+      />
+      <circle cx="28" cy="112" r="13.5" fill="#521020" />
+      <circle cx="28" cy="112" r="5" fill="#F3E2C3" />
+      <circle cx="64" cy="112" r="13.5" fill="#F3E2C3" />
+      <circle cx="64" cy="112" r="5" fill="#521020" />
+      <circle cx="100" cy="112" r="13.5" fill="#F3E2C3" />
+      <circle cx="100" cy="112" r="5" fill="#521020" />
+      <circle cx="136" cy="112" r="13.5" fill="#521020" />
+      <circle cx="136" cy="112" r="5" fill="#F3E2C3" />
+      <line x1="28" y1="112" x2="64" y2="112" stroke="#521020" strokeWidth="3.8" strokeLinecap="round" />
+      <line x1="64" y1="112" x2="100" y2="112" stroke="#F3E2C3" strokeWidth="3.8" strokeLinecap="round" />
+      <line x1="100" y1="112" x2="136" y2="112" stroke="#521020" strokeWidth="3.8" strokeLinecap="round" />
+      <text
+        x="176"
+        y="76"
+        fill="#521020"
+        fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
+        fontWeight="900"
+        fontStyle="italic"
+        fontSize="56"
+        letterSpacing="2"
+      >
+        IRSSPL
+      </text>
+      <text
+        x="176"
+        y="99"
+        fill="#F3E2C3"
+        fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
+        fontWeight="700"
+        fontSize="13.5"
+        letterSpacing="2.3"
+      >
+        INDIAN ROLLING SPEED
+      </text>
+      <text
+        x="176"
+        y="116"
+        fill="#F3E2C3"
+        fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
+        fontWeight="700"
+        fontSize="13.5"
+        letterSpacing="2.3"
+      >
+        SKATING PREMIER LEAGUE
+      </text>
+    </svg>
+  );
+}
+
+export interface SidebarNavItem {
+  key: string;
+  label: string;
+}
+
 export interface PortalShellProps {
   portalName: string;
   roleLabel: string;
   subtitle: string;
+  userName?: string;
   portalScope?: UserRole;
+  navItems?: SidebarNavItem[];
+  activeNavKey?: string;
+  onSelectNav?: (key: string) => void;
   actionSlot?: ReactNode;
   children?: ReactNode;
 }
@@ -55,52 +143,40 @@ export function PortalShell({
   portalName,
   roleLabel,
   subtitle,
+  userName,
   portalScope,
+  navItems,
+  activeNavKey,
+  onSelectNav,
   actionSlot,
   children,
 }: PortalShellProps) {
-  const [isOnline, setIsOnline] = useState(true);
-  const [theme, setTheme] = useState<ThemeMode>("light");
-  const [locale, setLocale] = useState<LocaleCode>("en");
-
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setIsOnline(window.navigator.onLine);
-    const savedTheme = window.localStorage.getItem("irsspl_theme");
-    if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
-    const savedLocale = window.localStorage.getItem("irsspl_locale");
-    if (savedLocale === "en" || savedLocale === "hi" || savedLocale === "mr") {
-      setLocale(savedLocale);
-    }
     if ("serviceWorker" in window.navigator) {
       window.navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-    const on = () => setIsOnline(true);
-    const off = () => setIsOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
   }, []);
 
-  const isDark = theme === "dark";
-  const t = SHELL_I18N[locale];
-
-  const portalLinks = [
+  const portalLinks: Array<{ href: string; label: string; scope?: UserRole }> = [
     { href: getPortalUrl("public"), label: "Public Home" },
     { href: `${getPortalUrl("public")}/events`, label: "Events & Results" },
     { href: `${getPortalUrl("public")}/sponsors`, label: "Sponsors" },
     { href: `${getPortalUrl("public")}/register/student`, label: "Student Registration" },
     { href: `${getPortalUrl("public")}/register/coach`, label: "Coach Registration" },
-    { href: getPortalUrl("student"), label: "Student Portal" },
-    { href: getPortalUrl("coach"), label: "Coach Portal" },
+    { href: getPortalUrl("student"), label: "Student Portal", scope: "STUDENT" },
+    { href: getPortalUrl("coach"), label: "Coach Portal", scope: "COACH" },
     ...(portalScope === "ADMIN" || portalScope === "SUPER_ADMIN"
-      ? [{ href: getPortalUrl("admin"), label: "Admin" }]
+      ? [{ href: getPortalUrl("admin"), label: "Admin Portal", scope: "ADMIN" as UserRole }]
       : []),
     ...(portalScope === "SUPER_ADMIN"
-      ? [{ href: getPortalUrl("superadmin"), label: "Super Admin" }]
+      ? [
+          {
+            href: getPortalUrl("superadmin"),
+            label: "Super Admin Portal",
+            scope: "SUPER_ADMIN" as UserRole,
+          },
+        ]
       : []),
   ];
 
@@ -108,153 +184,146 @@ export function PortalShell({
     <div
       style={{
         minHeight: "100vh",
-        backgroundColor: isDark ? "#1C1A1B" : "#9EA9A0",
-        backgroundImage: isDark
-          ? "linear-gradient(to right, rgba(239, 230, 216, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(239, 230, 216, 0.08) 1px, transparent 1px)"
-          : "linear-gradient(to right, rgba(242, 233, 219, 0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(242, 233, 219, 0.28) 1px, transparent 1px)",
-        backgroundSize: "72px 72px",
-        color: isDark ? "#EFE6D8" : "#4A1422",
+        display: "flex",
+        flexWrap: "wrap",
+        backgroundColor: "#FAF6F0",
+        color: "#4A1422",
         fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-        padding: "24px 24px 36px",
       }}
     >
-      <div style={{ maxWidth: 1140, margin: "0 auto" }}>
-        <nav
-          aria-label="IRSSPL ecosystem navigation"
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 8,
-            marginBottom: 14,
-            fontSize: "0.78rem",
-          }}
-        >
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {portalLinks.map((pl) => (
-              <a
-                key={pl.label}
-                href={pl.href}
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: 9999,
-                  backgroundColor: isDark ? "rgba(74, 20, 34, 0.72)" : "rgba(239, 230, 216, 0.78)",
-                  color: isDark ? "#EFE6D8" : "#4A1422",
-                  textDecoration: "none",
-                  fontWeight: 700,
-                }}
-              >
-                {pl.label}
-              </a>
-            ))}
+      {/* Left Sidebar (matching reference dashboard layout) */}
+      <aside
+        aria-label="IRSSPL ecosystem navigation"
+        style={{
+          flex: "0 0 248px",
+          width: 248,
+          minHeight: "100vh",
+          boxSizing: "border-box",
+          backgroundColor: "#FFFFFF",
+          borderRight: "1px solid rgba(74, 20, 34, 0.1)",
+          padding: "22px 16px",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          gap: 24,
+        }}
+      >
+        <div style={{ display: "grid", gap: 20 }}>
+          <div style={{ padding: "4px 6px" }}>
+            <IrssplBrandLogo width={168} />
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <select
-              aria-label="Language selector"
-              value={locale}
-              onChange={(e) => {
-                const next = e.target.value as LocaleCode;
-                setLocale(next);
-                window.localStorage.setItem("irsspl_locale", next);
-              }}
-              style={{
-                padding: "3px 8px",
-                borderRadius: 9999,
-                border: "1px solid #5C1E2E",
-                backgroundColor: isDark ? "#2A2124" : "#FAF6F0",
-                color: isDark ? "#EFE6D8" : "#4A1422",
-                fontWeight: 700,
-                fontSize: "0.74rem",
-              }}
-            >
-              <option value="en">EN</option>
-              <option value="hi">हिन्दी</option>
-              <option value="mr">मराठी</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => {
-                const next: ThemeMode = isDark ? "light" : "dark";
-                setTheme(next);
-                window.localStorage.setItem("irsspl_theme", next);
-              }}
-              style={{
-                padding: "3px 10px",
-                borderRadius: 9999,
-                border: "1px solid #5C1E2E",
-                backgroundColor: isDark ? "#5C1E2E" : "#FAF6F0",
-                color: isDark ? "#EFE6D8" : "#4A1422",
-                fontWeight: 700,
-                fontSize: "0.74rem",
-                cursor: "pointer",
-              }}
-            >
-              {isDark ? t.light : t.dark}
-            </button>
-            <span
-              style={{
-                padding: "3px 10px",
-                borderRadius: 9999,
-                backgroundColor: isOnline ? "#E6F4EA" : "#FDECEC",
-                color: isOnline ? "#1E6B3A" : "#7A1C24",
-                fontWeight: 700,
-              }}
-            >
-              {isOnline ? t.online : t.offline}
-            </span>
-          </div>
-        </nav>
 
-        <header
+          <nav style={{ display: "grid", gap: 4 }}>
+            {navItems && navItems.length > 0
+              ? navItems.map((item) => {
+                  const isActive = item.key === activeNavKey;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => onSelectNav?.(item.key)}
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        textAlign: "left",
+                        padding: "10px 12px",
+                        borderRadius: 10,
+                        border: "none",
+                        backgroundColor: isActive ? "#EFE6D8" : "transparent",
+                        color: isActive ? "#5C1E2E" : "#6B2D3D",
+                        fontSize: "0.86rem",
+                        fontWeight: isActive ? 700 : 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })
+              : portalLinks.map((pl) => {
+                  const isActive = pl.scope !== undefined && pl.scope === portalScope;
+                  return (
+                    <a
+                      key={pl.label}
+                      href={pl.href}
+                      style={{
+                        display: "block",
+                        padding: "10px 12px",
+                        borderRadius: 10,
+                        backgroundColor: isActive ? "#EFE6D8" : "transparent",
+                        color: isActive ? "#5C1E2E" : "#6B2D3D",
+                        textDecoration: "none",
+                        fontSize: "0.86rem",
+                        fontWeight: isActive ? 700 : 600,
+                      }}
+                    >
+                      {pl.label}
+                    </a>
+                  );
+                })}
+          </nav>
+        </div>
+
+        {/* Pinned Bottom User Profile Card */}
+        <div
           style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 12,
-            padding: "14px 22px",
-            borderRadius: 9999,
-            backgroundColor: isDark ? "#2A2124" : "rgba(239, 230, 216, 0.92)",
-            border: "1.5px solid #5C1E2E",
-            marginBottom: 32,
+            borderTop: "1px solid rgba(74, 20, 34, 0.1)",
+            paddingTop: 14,
+            display: "grid",
+            gap: 10,
           }}
         >
-          <strong style={{ fontSize: "1rem", letterSpacing: "-0.02em" }}>
-            {portalName}
-          </strong>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span
+          <div
+            style={{
+              padding: "10px 12px",
+              borderRadius: 12,
+              backgroundColor: "#FAF6F0",
+              border: "1px solid rgba(74, 20, 34, 0.1)",
+              display: "grid",
+              gap: 3,
+            }}
+          >
+            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#4A1422" }}>
+              {userName || portalName}
+            </div>
+            <div
               style={{
+                fontSize: "0.74rem",
                 fontFamily: "monospace",
-                fontSize: "0.78rem",
-                fontWeight: 700,
-                padding: "4px 12px",
-                borderRadius: 9999,
-                backgroundColor: "#5C1E2E",
-                color: "#EFE6D8",
+                color: "#6B2D3D",
               }}
             >
               {roleLabel}
-            </span>
-            {actionSlot}
+            </div>
           </div>
-        </header>
+          {actionSlot}
+        </div>
+      </aside>
 
+      {/* Main Content Workspace */}
+      <main
+        style={{
+          flex: "1 1 600px",
+          minWidth: 0,
+          padding: "28px 32px 48px",
+          boxSizing: "border-box",
+          display: "grid",
+          alignContent: "start",
+          gap: 20,
+        }}
+      >
         <section
           style={{
-            backgroundColor: isDark ? "#261E20" : "#EFE6D8",
-            border: "1.5px solid #5C1E2E",
-            borderRadius: 22,
-            padding: "32px 28px",
+            backgroundColor: "#FFFFFF",
+            border: "1px solid rgba(74, 20, 34, 0.1)",
+            borderRadius: 18,
+            padding: "24px",
+            boxShadow: "0 4px 20px rgba(74, 20, 34, 0.04)",
           }}
         >
-          <p style={{ margin: "0 0 16px", fontSize: "1rem", color: isDark ? "#DFC8CE" : "#6B2D3D" }}>
-            {subtitle}
-          </p>
           {children}
         </section>
-      </div>
+      </main>
     </div>
   );
 }
@@ -563,7 +632,14 @@ export interface ProtectedPortalGateProps {
   roleLabel: string;
   expectedRole: UserRole;
   subtitle: string;
-  children: (user: AuthUser, token: string) => ReactNode;
+  navItems?: SidebarNavItem[];
+  defaultNavKey?: string;
+  children: (
+    user: AuthUser,
+    token: string,
+    activeNavKey: string,
+    setActiveNavKey: (key: string) => void
+  ) => ReactNode;
 }
 
 export function ProtectedPortalGate({
@@ -571,9 +647,14 @@ export function ProtectedPortalGate({
   roleLabel,
   expectedRole,
   subtitle,
+  navItems,
+  defaultNavKey,
   children,
 }: ProtectedPortalGateProps) {
   const storageKey = `irsspl_token_${expectedRole.toLowerCase()}`;
+  const [activeNavKey, setActiveNavKey] = useState<string>(
+    defaultNavKey || navItems?.[0]?.key || ""
+  );
   const [token, setToken] = useState<string | null>(null);
   const [pendingMfaToken, setPendingMfaToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -714,155 +795,243 @@ export function ProtectedPortalGate({
 
   if (!user || !token) {
     return (
-      <PortalShell
-        portalName={portalName}
-        roleLabel={roleLabel}
-        portalScope={expectedRole}
-        subtitle={subtitle}
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+          fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+        }}
       >
-        {error && (
+        {/* Left Half: Centered IRSSPL Logo on Sage Grid */}
+        <div
+          style={{
+            backgroundColor: "#9EA9A0",
+            backgroundImage:
+              "linear-gradient(to right, rgba(242, 233, 219, 0.34) 1px, transparent 1px), linear-gradient(to bottom, rgba(242, 233, 219, 0.34) 1px, transparent 1px)",
+            backgroundSize: "72px 72px",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "48px 32px",
+            gap: 18,
+          }}
+        >
+          <IrssplBrandLogo width={340} />
           <div
-            role="alert"
             style={{
-              padding: "10px 14px",
-              borderRadius: 12,
-              backgroundColor: "#5C1E2E",
-              color: "#EFE6D8",
-              marginBottom: 16,
-              fontSize: "0.9rem",
+              fontSize: "0.82rem",
+              fontWeight: 700,
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              color: "#4A1422",
+              textAlign: "center",
             }}
           >
-            {error}
+            {portalName} · {roleLabel}
           </div>
-        )}
+        </div>
 
-        {pendingMfaToken ? (
-          <form onSubmit={handleMfa} style={{ display: "grid", gap: 14, maxWidth: 380 }}>
-            <label style={{ display: "grid", gap: 6, fontWeight: 600 }}>
-              Authenticator Code (MFA Required)
-              <input
-                type="text"
-                required
-                value={mfaCode}
-                onChange={(e) => setMfaCode(e.target.value)}
-                placeholder="6-digit TOTP code"
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: 12,
-                  border: "1.5px solid #5C1E2E",
-                  background: "#FAF5EC",
-                  color: "#4A1422",
-                }}
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={submitting}
-              style={{
-                padding: "10px 18px",
-                borderRadius: 9999,
-                border: "none",
-                background: "#5C1E2E",
-                color: "#EFE6D8",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              {submitting ? "Verifying..." : "Verify MFA"}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={handleLogin} style={{ display: "grid", gap: 14, maxWidth: 380 }}>
-            <label style={{ display: "grid", gap: 6, fontWeight: 600 }}>
-              {expectedRole === "ADMIN" || expectedRole === "SUPER_ADMIN"
-                ? "Email Address"
-                : "Permanent User ID or Email"}
-              <input
-                type={expectedRole === "ADMIN" || expectedRole === "SUPER_ADMIN" ? "email" : "text"}
-                required
-                value={userCode}
-                onChange={(e) => setUserCode(e.target.value)}
-                placeholder={
-                  expectedRole === "SUPER_ADMIN"
-                    ? "superadmin@irsspl.in"
-                    : expectedRole === "ADMIN"
-                    ? "admin@irsspl.in"
-                    : "e.g. IRSSPL-ST-000001"
-                }
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: 12,
-                  border: "1.5px solid #5C1E2E",
-                  background: "#FAF5EC",
-                  color: "#4A1422",
-                }}
-              />
-            </label>
-            <label style={{ display: "grid", gap: 6, fontWeight: 600 }}>
-              Password
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: 12,
-                  border: "1.5px solid #5C1E2E",
-                  background: "#FAF5EC",
-                  color: "#4A1422",
-                }}
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={submitting}
-              style={{
-                padding: "10px 18px",
-                borderRadius: 9999,
-                border: "none",
-                background: "#5C1E2E",
-                color: "#EFE6D8",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              {submitting ? "Signing in..." : "Sign in"}
-            </button>
-            {(expectedRole === "STUDENT" || expectedRole === "COACH") && (
+        {/* Right Half: Colored Panel with Centered White Sign-In Card */}
+        <div
+          style={{
+            position: "relative",
+            overflow: "hidden",
+            backgroundColor: "#5C1E2E",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "48px 24px",
+          }}
+        >
+          {/* Decorative subtle curved rings (matching reference layout) */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 320 320"
+            style={{
+              position: "absolute",
+              right: -70,
+              bottom: -70,
+              width: 300,
+              height: 300,
+              pointerEvents: "none",
+              opacity: 0.22,
+            }}
+          >
+            <circle cx="180" cy="180" r="110" fill="none" stroke="#EFE6D8" strokeWidth="1.5" />
+            <circle cx="180" cy="180" r="145" fill="none" stroke="#EFE6D8" strokeWidth="1.5" />
+          </svg>
+
+          <div
+            style={{
+              position: "relative",
+              zIndex: 1,
+              width: "100%",
+              maxWidth: 400,
+              backgroundColor: "#FFFFFF",
+              borderRadius: 18,
+              padding: "34px 30px",
+              boxShadow: "0 20px 50px rgba(26, 6, 12, 0.28)",
+              color: "#4A1422",
+            }}
+          >
+            <h1 style={{ margin: "0 0 6px", fontSize: "1.55rem", fontWeight: 800 }}>
+              Hello!
+            </h1>
+            <p style={{ margin: "0 0 22px", fontSize: "0.9rem", color: "#6B2D3D" }}>
+              {subtitle}
+            </p>
+
+            {error && (
               <div
+                role="alert"
                 style={{
-                  borderTop: "1px solid rgba(92,30,46,0.16)",
-                  paddingTop: 12,
-                  marginTop: 4,
-                  display: "grid",
-                  gap: 10,
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  backgroundColor: "#FDECEC",
+                  color: "#7A1C24",
+                  marginBottom: 16,
+                  fontSize: "0.86rem",
+                  fontWeight: 600,
                 }}
               >
-                <GoogleSignInControl
-                  mode="login"
-                  roleCode={expectedRole}
-                  buttonLabel="Continue with Google"
-                  onSuccessLogin={(res) => {
-                    void handleGoogleLoginResult(res);
-                  }}
-                  onError={(msg) => setError(msg)}
-                />
-                <div style={{ fontSize: "0.84rem", color: "#6B2D3D" }}>
-                  Need an account?{" "}
-                  <a
-                    href={`${getPortalUrl("public")}/register/${expectedRole.toLowerCase()}`}
-                    style={{ color: "#5C1E2E", fontWeight: 700 }}
-                  >
-                    Register as {expectedRole === "STUDENT" ? "Student" : "Coach"}
-                  </a>
-                </div>
+                {error}
               </div>
             )}
-          </form>
-        )}
-      </PortalShell>
+
+            {pendingMfaToken ? (
+              <form onSubmit={handleMfa} style={{ display: "grid", gap: 14 }}>
+                <input
+                  type="text"
+                  required
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="6-digit Authenticator Code (MFA)"
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "12px 18px",
+                    borderRadius: 9999,
+                    border: "1px solid rgba(74, 20, 34, 0.2)",
+                    background: "#FAF6F0",
+                    color: "#4A1422",
+                    fontSize: "0.92rem",
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={{
+                    width: "100%",
+                    padding: "12px 18px",
+                    borderRadius: 9999,
+                    border: "none",
+                    background: "#5C1E2E",
+                    color: "#EFE6D8",
+                    fontWeight: 700,
+                    fontSize: "0.94rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  {submitting ? "Verifying..." : "Verify MFA"}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
+                <input
+                  type={expectedRole === "ADMIN" || expectedRole === "SUPER_ADMIN" ? "email" : "text"}
+                  required
+                  value={userCode}
+                  onChange={(e) => setUserCode(e.target.value)}
+                  placeholder={
+                    expectedRole === "SUPER_ADMIN"
+                      ? "Email Address (superadmin@irsspl.in)"
+                      : expectedRole === "ADMIN"
+                      ? "Email Address (admin@irsspl.in)"
+                      : "User ID or Email (e.g. IRSSPL-ST-000001)"
+                  }
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "12px 18px",
+                    borderRadius: 9999,
+                    border: "1px solid rgba(74, 20, 34, 0.2)",
+                    background: "#FAF6F0",
+                    color: "#4A1422",
+                    fontSize: "0.92rem",
+                  }}
+                />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Password"
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "12px 18px",
+                    borderRadius: 9999,
+                    border: "1px solid rgba(74, 20, 34, 0.2)",
+                    background: "#FAF6F0",
+                    color: "#4A1422",
+                    fontSize: "0.92rem",
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  style={{
+                    width: "100%",
+                    padding: "12px 18px",
+                    borderRadius: 9999,
+                    border: "none",
+                    background: "#5C1E2E",
+                    color: "#EFE6D8",
+                    fontWeight: 700,
+                    fontSize: "0.94rem",
+                    cursor: "pointer",
+                    marginTop: 4,
+                  }}
+                >
+                  {submitting ? "Signing in..." : "Login"}
+                </button>
+                {(expectedRole === "STUDENT" || expectedRole === "COACH") && (
+                  <div
+                    style={{
+                      borderTop: "1px solid rgba(92,30,46,0.14)",
+                      paddingTop: 12,
+                      marginTop: 4,
+                      display: "grid",
+                      gap: 10,
+                    }}
+                  >
+                    <GoogleSignInControl
+                      mode="login"
+                      roleCode={expectedRole}
+                      buttonLabel="Continue with Google"
+                      onSuccessLogin={(res) => {
+                        void handleGoogleLoginResult(res);
+                      }}
+                      onError={(msg) => setError(msg)}
+                    />
+                    <div style={{ fontSize: "0.82rem", color: "#6B2D3D", textAlign: "center" }}>
+                      Need an account?{" "}
+                      <a
+                        href={`${getPortalUrl("public")}/register/${expectedRole.toLowerCase()}`}
+                        style={{ color: "#5C1E2E", fontWeight: 700 }}
+                      >
+                        Register as {expectedRole === "STUDENT" ? "Student" : "Coach"}
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -870,20 +1039,25 @@ export function ProtectedPortalGate({
     <PortalShell
       portalName={portalName}
       roleLabel={`${user.user_code} · ${user.role}`}
+      userName={user.full_name}
       portalScope={expectedRole}
       subtitle={subtitle}
+      navItems={navItems}
+      activeNavKey={activeNavKey}
+      onSelectNav={setActiveNavKey}
       actionSlot={
         <button
           type="button"
           onClick={handleLogout}
           style={{
-            padding: "5px 12px",
-            borderRadius: 9999,
-            border: "1.5px solid #5C1E2E",
-            background: "transparent",
+            width: "100%",
+            padding: "8px 14px",
+            borderRadius: 10,
+            border: "1px solid rgba(92, 30, 46, 0.25)",
+            background: "#FFFFFF",
             color: "#5C1E2E",
             fontWeight: 700,
-            fontSize: "0.78rem",
+            fontSize: "0.82rem",
             cursor: "pointer",
           }}
         >
@@ -891,7 +1065,7 @@ export function ProtectedPortalGate({
         </button>
       }
     >
-      {children(user, token)}
+      {children(user, token, activeNavKey, setActiveNavKey)}
     </PortalShell>
   );
 }

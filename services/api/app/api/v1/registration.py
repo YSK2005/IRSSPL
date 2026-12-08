@@ -5,9 +5,11 @@ import re
 import secrets
 import uuid
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -168,9 +170,9 @@ class StudentRegistrationRequest(BaseModel):
     mobile: str = Field(min_length=8, max_length=32)
     address: str = Field(min_length=5, max_length=500)
     pin_code: str = Field(min_length=4, max_length=16)
-    academy_preference: str = Field(min_length=2, max_length=160)
-    skate_type: Literal["QUAD", "INLINE"]
-    skill_level: str = Field(min_length=2, max_length=64)
+    academy_preference: str | None = Field(default=None, max_length=160)
+    skate_type: Literal["QUAD", "INLINE"] | None = None
+    skill_level: str | None = Field(default=None, max_length=64)
     emergency_contact_name: str = Field(min_length=2, max_length=160)
     emergency_contact_phone: str = Field(min_length=8, max_length=32)
     medical_notes: str | None = Field(default=None, max_length=500)
@@ -185,6 +187,7 @@ class StudentRegistrationRequest(BaseModel):
     google_subject: str | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
     issue_instant_credentials: bool = False
+    photo_id: str | None = Field(default=None, max_length=64)
 
 
 class CoachRegistrationRequest(BaseModel):
@@ -196,10 +199,10 @@ class CoachRegistrationRequest(BaseModel):
     mobile: str = Field(min_length=8, max_length=32)
     address: str = Field(min_length=5, max_length=500)
     pin_code: str = Field(min_length=4, max_length=16)
-    academy_preference: str = Field(min_length=2, max_length=160)
+    academy_preference: str | None = Field(default=None, max_length=160)
     coach_experience_years: int = Field(ge=0, le=70)
     coach_specialty: str = Field(min_length=2, max_length=160)
-    coach_education: str = Field(min_length=2, max_length=160)
+    coach_education: str | None = Field(default=None, max_length=160)
     coach_certifications: str | None = Field(default=None, max_length=500)
     coach_prior_academy: str | None = Field(default=None, max_length=160)
     coach_references: str | None = Field(default=None, max_length=500)
@@ -209,6 +212,7 @@ class CoachRegistrationRequest(BaseModel):
     google_subject: str | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
     issue_instant_credentials: bool = False
+    photo_id: str | None = Field(default=None, max_length=64)
 
 
 class RegistrationSubmitResponse(BaseModel):
@@ -314,6 +318,8 @@ def submit_student_registration(
         db.add(person)
         db.flush()
 
+    _link_person_photo(person.person_id, payload.photo_id)
+
     app_record = RegistrationApplication(
         person_id=person.person_id,
         application_type="STUDENT",
@@ -329,9 +335,11 @@ def submit_student_registration(
         mobile=normalized_mobile,
         address=payload.address.strip(),
         pin_code=payload.pin_code.strip(),
-        academy_preference=payload.academy_preference.strip(),
+        academy_preference=(
+            payload.academy_preference.strip() if payload.academy_preference else None
+        ),
         skate_type=payload.skate_type,
-        skill_level=payload.skill_level.strip(),
+        skill_level=payload.skill_level.strip() if payload.skill_level else None,
         emergency_contact_name=payload.emergency_contact_name.strip(),
         emergency_contact_phone=payload.emergency_contact_phone.strip(),
         medical_notes=payload.medical_notes.strip() if payload.medical_notes else None,
@@ -487,6 +495,8 @@ def submit_coach_registration(
         db.add(person)
         db.flush()
 
+    _link_person_photo(person.person_id, payload.photo_id)
+
     app_record = RegistrationApplication(
         person_id=person.person_id,
         application_type="COACH",
@@ -502,10 +512,12 @@ def submit_coach_registration(
         mobile=normalized_mobile,
         address=payload.address.strip(),
         pin_code=payload.pin_code.strip(),
-        academy_preference=payload.academy_preference.strip(),
+        academy_preference=(
+            payload.academy_preference.strip() if payload.academy_preference else None
+        ),
         coach_experience_years=payload.coach_experience_years,
         coach_specialty=payload.coach_specialty.strip(),
-        coach_education=payload.coach_education.strip(),
+        coach_education=payload.coach_education.strip() if payload.coach_education else None,
         coach_certifications=(
             payload.coach_certifications.strip() if payload.coach_certifications else None
         ),
@@ -623,3 +635,115 @@ def get_registration_status(
             for h in history_rows
         ],
     )
+
+
+_CERT_UPLOAD_DIR = Path(__file__).resolve().parents[3] / ".local_uploads" / "coach_certificates"
+_ALLOWED_CERT_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp"}
+_MAX_CERT_BYTES = 10 * 1024 * 1024
+
+
+@router.post("/coach/certificates", status_code=status.HTTP_201_CREATED)
+async def upload_coach_certificate(file: UploadFile = File(...)) -> dict[str, Any]:
+    original_name = Path(file.filename or "certificate").name
+    ext = Path(original_name).suffix.lower()
+    if ext not in _ALLOWED_CERT_EXTS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unsupported certificate format. Upload PDF, PNG, JPG, or WEBP.",
+        )
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Uploaded certificate file is empty.",
+        )
+    if len(content) > _MAX_CERT_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Certificate file exceeds the 10 MB limit.",
+        )
+
+    _CERT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    file_id = str(uuid.uuid4())
+    dest = _CERT_UPLOAD_DIR / f"{file_id}{ext}"
+    dest.write_bytes(content)
+
+    return {
+        "file_id": file_id,
+        "file_name": original_name,
+        "content_type": file.content_type or "application/octet-stream",
+        "size_bytes": len(content),
+    }
+
+
+_PHOTO_UPLOAD_DIR = Path(__file__).resolve().parents[3] / ".local_uploads" / "profile_photos"
+_ALLOWED_PHOTO_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+_MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+
+def _link_person_photo(person_id: uuid.UUID, photo_id: str | None) -> None:
+    if not photo_id or not photo_id.strip():
+        return
+    clean_id = re.sub(r"[^a-zA-Z0-9_-]", "", photo_id.strip())
+    if not clean_id:
+        return
+    _PHOTO_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    (_PHOTO_UPLOAD_DIR / f"person_{person_id}.txt").write_text(clean_id, encoding="utf-8")
+
+
+def resolve_person_photo_url(person_id: uuid.UUID) -> str | None:
+    link_file = _PHOTO_UPLOAD_DIR / f"person_{person_id}.txt"
+    if not link_file.exists():
+        return None
+    photo_id = link_file.read_text(encoding="utf-8").strip()
+    if not photo_id:
+        return None
+    for ext in _ALLOWED_PHOTO_EXTS:
+        if (_PHOTO_UPLOAD_DIR / f"{photo_id}{ext}").exists():
+            return f"/api/v1/registrations/photo/{photo_id}"
+    return None
+
+
+@router.post("/photo", status_code=status.HTTP_201_CREATED)
+async def upload_profile_photo(file: UploadFile = File(...)) -> dict[str, Any]:
+    original_name = Path(file.filename or "photo.png").name
+    ext = Path(original_name).suffix.lower()
+    if ext not in _ALLOWED_PHOTO_EXTS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unsupported photo format. Upload PNG, JPG, or WEBP.",
+        )
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Uploaded photo is empty.",
+        )
+    if len(content) > _MAX_PHOTO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Profile photo exceeds the 5 MB limit.",
+        )
+
+    _PHOTO_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    photo_id = str(uuid.uuid4())
+    (_PHOTO_UPLOAD_DIR / f"{photo_id}{ext}").write_bytes(content)
+    return {
+        "photo_id": photo_id,
+        "photo_url": f"/api/v1/registrations/photo/{photo_id}",
+        "file_name": original_name,
+        "size_bytes": len(content),
+    }
+
+
+@router.get("/photo/{photo_id}")
+def get_profile_photo(photo_id: str) -> FileResponse:
+    clean_id = re.sub(r"[^a-zA-Z0-9_-]", "", photo_id.strip())
+    for ext in _ALLOWED_PHOTO_EXTS:
+        candidate = _PHOTO_UPLOAD_DIR / f"{clean_id}{ext}"
+        if candidate.exists():
+            media_type = "image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg")
+            return FileResponse(path=candidate, media_type=media_type)
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found.")

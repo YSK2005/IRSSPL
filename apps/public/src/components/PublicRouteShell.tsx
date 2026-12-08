@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { IrssplBrandLogo } from "@irsspl/ui";
 
 interface PublicRouteShellProps {
   eyebrow: string;
   title: string;
   subtitle: string;
+  hideNav?: boolean;
   children: ReactNode;
 }
 
@@ -29,6 +31,7 @@ export function PublicRouteShell({
   eyebrow,
   title,
   subtitle,
+  hideNav = false,
   children,
 }: PublicRouteShellProps) {
   return (
@@ -60,69 +63,74 @@ export function PublicRouteShell({
         >
           <Link
             href="/"
+            aria-label="IRSSPL Home"
             style={{
-              fontWeight: 800,
-              fontSize: "1.1rem",
-              letterSpacing: "0.04em",
-              color: "#4A1422",
+              display: "inline-flex",
+              alignItems: "center",
               textDecoration: "none",
             }}
           >
-            IRSSPL
+            <IrssplBrandLogo width={148} />
           </Link>
-          <nav
-            aria-label="Public portal navigation"
-            style={{ display: "flex", flexWrap: "wrap", gap: 10 }}
-          >
-            {NAV_LINKS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                style={{
-                  padding: "8px 14px",
-                  borderRadius: 999,
-                  background: "rgba(239, 230, 216, 0.72)",
-                  color: "#4A1422",
-                  textDecoration: "none",
-                  fontSize: "0.86rem",
-                  fontWeight: 600,
-                }}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          {!hideNav && (
+            <nav
+              aria-label="Public portal navigation"
+              style={{ display: "flex", flexWrap: "wrap", gap: 10 }}
+            >
+              {NAV_LINKS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  style={{
+                    padding: "8px 14px",
+                    borderRadius: 999,
+                    background: "rgba(239, 230, 216, 0.72)",
+                    color: "#4A1422",
+                    textDecoration: "none",
+                    fontSize: "0.86rem",
+                    fontWeight: 600,
+                  }}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
       </header>
 
       <main style={{ maxWidth: 960, margin: "0 auto", padding: "40px 20px 64px" }}>
         <div style={{ marginBottom: 28 }}>
-          <div
-            style={{
-              fontSize: "0.78rem",
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "#6B2D3D",
-              marginBottom: 8,
-            }}
-          >
-            {eyebrow}
-          </div>
+          {eyebrow ? (
+            <div
+              style={{
+                fontSize: "0.78rem",
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                color: "#6B2D3D",
+                marginBottom: 8,
+              }}
+            >
+              {eyebrow}
+            </div>
+          ) : null}
           <h1
             style={{
               fontFamily: "'Fraunces', Georgia, serif",
               fontSize: "clamp(1.9rem, 3.6vw, 2.75rem)",
               lineHeight: 1.12,
-              margin: "0 0 10px",
+              margin: subtitle ? "0 0 10px" : 0,
               color: "#4A1422",
             }}
           >
             {title}
           </h1>
-          <p style={{ margin: 0, fontSize: "1rem", lineHeight: 1.6, color: "#6B2D3D" }}>
-            {subtitle}
-          </p>
+          {subtitle ? (
+            <p style={{ margin: 0, fontSize: "1rem", lineHeight: 1.6, color: "#6B2D3D" }}>
+              {subtitle}
+            </p>
+          ) : null}
         </div>
 
         {children}

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.api.v1.registration import _link_person_photo, resolve_person_photo_url
 from app.core.deps import AuthContext, require_roles
 from app.db.session import get_db
 from app.models.admin_ops import Competition, CompetitionResult, Invoice
@@ -159,6 +160,63 @@ def get_student_profile(
         "primary_academy_id": str(athlete_prof.primary_academy_id) if athlete_prof and athlete_prof.primary_academy_id else None,
         "blood_group": reg.blood_group if reg else None,
         "dob": reg.dob.isoformat() if reg else None,
+        "address": reg.address if reg else None,
+        "pin_code": reg.pin_code if reg else None,
+        "photo_url": resolve_person_photo_url(person.person_id),
+    }
+
+
+class StudentProfileUpdateRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    mobile: str = Field(min_length=8, max_length=32)
+    address: str | None = Field(default=None, max_length=500)
+    pin_code: str | None = Field(default=None, max_length=16)
+    photo_id: str | None = Field(default=None, max_length=64)
+
+
+@router.patch("/profile")
+def update_student_profile(
+    payload: StudentProfileUpdateRequest,
+    target_user_code: str | None = Query(default=None),
+    auth: AuthContext = Depends(require_roles("STUDENT", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    acc, person = _resolve_target_account(db, auth, target_user_code)
+    person.full_name = payload.full_name.strip()
+    person.mobile = payload.mobile.strip()
+
+    reg = db.scalar(
+        select(RegistrationApplication)
+        .where(RegistrationApplication.person_id == person.person_id)
+        .order_by(RegistrationApplication.created_at.desc())
+    )
+    if reg is not None:
+        reg.full_name = person.full_name
+        reg.mobile = person.mobile
+        if payload.address is not None and payload.address.strip():
+            reg.address = payload.address.strip()
+        if payload.pin_code is not None and payload.pin_code.strip():
+            reg.pin_code = payload.pin_code.strip()
+
+    if payload.photo_id:
+        _link_person_photo(person.person_id, payload.photo_id)
+
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="STUDENT_PROFILE_UPDATED",
+        entity_type="ACCOUNT",
+        entity_id=acc.user_code,
+        details={"full_name": person.full_name},
+    )
+    db.commit()
+    return {
+        "user_code": acc.user_code,
+        "full_name": person.full_name,
+        "mobile": person.mobile,
+        "address": reg.address if reg else payload.address,
+        "pin_code": reg.pin_code if reg else payload.pin_code,
+        "photo_url": resolve_person_photo_url(person.person_id),
     }
 
 

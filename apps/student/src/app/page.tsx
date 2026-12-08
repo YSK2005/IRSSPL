@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   bilFinSpnApi,
+  changePassword,
   comPrvOffApi,
   evtResApi,
   getApiBaseUrl,
@@ -10,6 +11,7 @@ import {
   orgApi,
   safeLeaApi,
   studentApi,
+  uploadProfilePhoto,
   type AcademyTransferItem,
   type AuthUser,
   type EnrollmentItem,
@@ -83,8 +85,16 @@ const btnStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
-  const [tab, setTab] = useState<TabKey>("profile");
+function StudentWorkspace({
+  user,
+  token,
+  activeTab,
+}: {
+  user: AuthUser;
+  token: string;
+  activeTab: TabKey;
+}) {
+  const tab = activeTab;
   const [profiles, setProfiles] = useState<StudentProfileOption[]>([]);
   const [activeCode, setActiveCode] = useState<string>(user.user_code);
   const [loading, setLoading] = useState(true);
@@ -167,6 +177,21 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
     coach_user_code: "",
   });
 
+  const [profileForm, setProfileForm] = useState({
+    full_name: "",
+    mobile: "",
+    address: "",
+    pin_code: "",
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [pwForm, setPwForm] = useState({
+    current_password: "",
+    new_password: "",
+    confirm_password: "",
+  });
+  const [savingPw, setSavingPw] = useState(false);
+
   const refreshData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -218,6 +243,12 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
       ]);
       setProfiles(opts);
       setProfile(prof);
+      setProfileForm({
+        full_name: prof.full_name || "",
+        mobile: prof.mobile || "",
+        address: prof.address || "",
+        pin_code: prof.pin_code || "",
+      });
       setMembership(mem);
       setTraining(trn);
       setAnalytics(ana);
@@ -361,28 +392,6 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
         </div>
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            style={{
-              padding: "8px 14px",
-              borderRadius: 999,
-              border: "1.5px solid #5C1E2E",
-              background: tab === t.key ? "#5C1E2E" : "#FAF6F0",
-              color: tab === t.key ? "#EFE6D8" : "#4A1422",
-              fontWeight: 700,
-              fontSize: "0.82rem",
-              cursor: "pointer",
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
       {error && (
         <div
           role="alert"
@@ -413,33 +422,343 @@ function StudentWorkspace({ user, token }: { user: AuthUser; token: string }) {
       )}
 
       {tab === "profile" && profile && (
-        <dl
+        <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-            gap: 14,
-            background: "#FAF6F0",
-            padding: 16,
-            borderRadius: 14,
-            margin: 0,
+            gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
+            gap: 20,
+            alignItems: "start",
           }}
         >
-          {[
-            ["User ID", profile.user_code],
-            ["Full Name", profile.full_name],
-            ["Account Status", profile.account_status],
-            ["Discipline", profile.skate_type || "Unset"],
-            ["Skill Level", profile.skill_level || "Unset"],
-            ["Academy Preference", profile.academy_preference || "Unset"],
-            ["Blood Group", profile.blood_group || "Restricted"],
-            ["DOB", profile.dob || "Restricted"],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>{k}</dt>
-              <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{v}</dd>
+          {/* Left Profile Summary Card */}
+          <div
+            style={{
+              background: "#FAF6F0",
+              border: "1px solid rgba(74, 20, 34, 0.12)",
+              borderRadius: 16,
+              padding: 22,
+              display: "grid",
+              gap: 14,
+              justifyItems: "center",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ position: "relative" }}>
+              <div
+                style={{
+                  width: 132,
+                  height: 132,
+                  borderRadius: 16,
+                  overflow: "hidden",
+                  background: "#9EA9A0",
+                  border: "2px solid rgba(92, 30, 46, 0.25)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "2.2rem",
+                  fontWeight: 800,
+                  color: "#EFE6D8",
+                }}
+              >
+                {profile.photo_url ? (
+                  <img
+                    src={`${getApiBaseUrl()}${profile.photo_url}`}
+                    alt={profile.full_name}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  profile.full_name.slice(0, 2).toUpperCase()
+                )}
+              </div>
+              <label
+                htmlFor="portal-photo-input"
+                title="Change profile photo"
+                style={{
+                  position: "absolute",
+                  right: -6,
+                  bottom: -6,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 9999,
+                  background: "#5C1E2E",
+                  color: "#EFE6D8",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "0.9rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  border: "2px solid #FFFFFF",
+                }}
+              >
+                ✎
+                <input
+                  id="portal-photo-input"
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp"
+                  style={{ display: "none" }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setError(null);
+                    setNotice(null);
+                    try {
+                      const uploaded = await uploadProfilePhoto(file);
+                      await studentApi.updateProfile(
+                        token,
+                        {
+                          full_name: profileForm.full_name || profile.full_name,
+                          mobile: profileForm.mobile || profile.mobile || "0000000000",
+                          address: profileForm.address || undefined,
+                          pin_code: profileForm.pin_code || undefined,
+                          photo_id: uploaded.photo_id,
+                        },
+                        activeCode
+                      );
+                      setNotice("Profile photo updated.");
+                      await refreshData();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Photo upload failed.");
+                    } finally {
+                      e.target.value = "";
+                    }
+                  }}
+                />
+              </label>
             </div>
-          ))}
-        </dl>
+
+            <div>
+              <h3 style={{ margin: "0 0 4px", fontSize: "1.2rem", color: "#4A1422" }}>
+                {profile.full_name}
+              </h3>
+              <div style={{ fontSize: "0.84rem", color: "#6B2D3D" }}>
+                {profile.address
+                  ? `${profile.address}${profile.pin_code ? `, ${profile.pin_code}` : ""}`
+                  : profile.academy_preference || "IRSSPL Member"}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+              <span
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  background: "#EFE6D8",
+                  color: "#5C1E2E",
+                  fontSize: "0.78rem",
+                  fontWeight: 700,
+                  fontFamily: "monospace",
+                }}
+              >
+                {profile.user_code}
+              </span>
+              <span
+                style={{
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  background: "#E6F4EA",
+                  color: "#1E6B3A",
+                  fontSize: "0.78rem",
+                  fontWeight: 700,
+                }}
+              >
+                {profile.account_status}
+              </span>
+            </div>
+
+            <div
+              style={{
+                width: "100%",
+                borderTop: "1px solid rgba(74, 20, 34, 0.12)",
+                paddingTop: 12,
+                display: "grid",
+                gap: 4,
+                fontSize: "0.8rem",
+                color: "#6B2D3D",
+              }}
+            >
+              <div>
+                Blood Group: <strong>{profile.blood_group || "Restricted"}</strong>
+              </div>
+              <div>
+                DOB: <strong>{profile.dob || "Restricted"}</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Right User Information & Password Card */}
+          <div
+            style={{
+              background: "#FAF6F0",
+              border: "1px solid rgba(74, 20, 34, 0.12)",
+              borderRadius: 16,
+              padding: 22,
+              display: "grid",
+              gap: 22,
+            }}
+          >
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError(null);
+                setNotice(null);
+                setSavingProfile(true);
+                try {
+                  await studentApi.updateProfile(
+                    token,
+                    {
+                      full_name: profileForm.full_name,
+                      mobile: profileForm.mobile,
+                      address: profileForm.address || undefined,
+                      pin_code: profileForm.pin_code || undefined,
+                    },
+                    activeCode
+                  );
+                  setNotice("Profile information saved.");
+                  await refreshData();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Failed to save profile.");
+                } finally {
+                  setSavingProfile(false);
+                }
+              }}
+              style={{ display: "grid", gap: 12 }}
+            >
+              <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#4A1422" }}>
+                User Information
+              </div>
+              <div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Name</div>
+                <input
+                  required
+                  style={inputStyle}
+                  value={profileForm.full_name}
+                  onChange={(e) => setProfileForm({ ...profileForm, full_name: e.target.value })}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Email</div>
+                <input
+                  disabled
+                  style={{ ...inputStyle, opacity: 0.72 }}
+                  value={profile.email || ""}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Phone</div>
+                <input
+                  required
+                  style={inputStyle}
+                  value={profileForm.mobile}
+                  onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
+                />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Address</div>
+                  <input
+                    style={inputStyle}
+                    value={profileForm.address}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>PIN Code</div>
+                  <input
+                    style={inputStyle}
+                    value={profileForm.pin_code}
+                    onChange={(e) => setProfileForm({ ...profileForm, pin_code: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div>
+                <button type="submit" disabled={savingProfile} style={btnStyle}>
+                  {savingProfile ? "Saving..." : "Save Now"}
+                </button>
+              </div>
+            </form>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError(null);
+                setNotice(null);
+                if (pwForm.new_password.length < 8) {
+                  setError("New password must be at least 8 characters.");
+                  return;
+                }
+                if (pwForm.new_password !== pwForm.confirm_password) {
+                  setError("New password and confirmation do not match.");
+                  return;
+                }
+                setSavingPw(true);
+                try {
+                  await changePassword(token, {
+                    current_password: pwForm.current_password,
+                    new_password: pwForm.new_password,
+                  });
+                  setNotice("Password updated successfully.");
+                  setPwForm({ current_password: "", new_password: "", confirm_password: "" });
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Failed to update password.");
+                } finally {
+                  setSavingPw(false);
+                }
+              }}
+              style={{
+                borderTop: "1px solid rgba(74, 20, 34, 0.12)",
+                paddingTop: 18,
+                display: "grid",
+                gap: 12,
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#4A1422" }}>
+                Password
+              </div>
+              <div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>
+                  Current Password
+                </div>
+                <input
+                  type="password"
+                  required
+                  style={inputStyle}
+                  value={pwForm.current_password}
+                  onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>
+                  New Password
+                </div>
+                <input
+                  type="password"
+                  required
+                  style={inputStyle}
+                  value={pwForm.new_password}
+                  onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>
+                  Confirm New Password
+                </div>
+                <input
+                  type="password"
+                  required
+                  style={inputStyle}
+                  value={pwForm.confirm_password}
+                  onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
+                />
+              </div>
+              <div>
+                <button type="submit" disabled={savingPw} style={btnStyle}>
+                  {savingPw ? "Updating..." : "Update Password"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {tab === "membership" && membership && (
@@ -1498,8 +1817,12 @@ export default function StudentPortalPage() {
       roleLabel="STUDENT / GUARDIAN"
       expectedRole="STUDENT"
       subtitle="Sign in with your permanent IRSSPL Student User ID and password."
+      navItems={TABS}
+      defaultNavKey="profile"
     >
-      {(user, token) => <StudentWorkspace user={user} token={token} />}
+      {(user, token, activeTab) => (
+        <StudentWorkspace user={user} token={token} activeTab={activeTab as TabKey} />
+      )}
     </ProtectedPortalGate>
   );
 }

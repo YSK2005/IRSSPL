@@ -411,6 +411,7 @@ export default function SpotRegisterPage() {
       eyebrow="FR-EXT / CR-02 · External-Only Venue QR"
       title="On-the-Spot Competition Registration"
       subtitle="Exclusively for external non-IRSSPL participants and accompanying external coaches. Creates an event-only accreditation without annual membership."
+      hideNav
     >
       <Suspense fallback={<div style={cardStyle}>Loading venue registration...</div>}>
         <SpotRegisterContent />

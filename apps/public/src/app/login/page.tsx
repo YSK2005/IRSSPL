@@ -8,14 +8,7 @@ import {
   verifyMfaCode,
   type UserRole,
 } from "@irsspl/shared";
-import { GoogleSignInControl } from "@irsspl/ui";
-import {
-  PublicRouteShell,
-  cardStyle,
-  inputStyle,
-  labelStyle,
-  primaryBtnStyle,
-} from "../../components/PublicRouteShell";
+import { GoogleSignInControl, IrssplBrandLogo } from "@irsspl/ui";
 
 function roleToPortalUrl(role: UserRole, accessToken?: string | null): string {
   let base = "/";
@@ -34,6 +27,29 @@ function roleToPortalUrl(role: UserRole, accessToken?: string | null): string {
   }
   return base;
 }
+
+const pillInputStyle: React.CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "12px 18px",
+  borderRadius: 9999,
+  border: "1px solid rgba(74, 20, 34, 0.2)",
+  background: "#FAF6F0",
+  color: "#4A1422",
+  fontSize: "0.92rem",
+};
+
+const pillBtnStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "12px 18px",
+  borderRadius: 9999,
+  border: "none",
+  background: "#5C1E2E",
+  color: "#EFE6D8",
+  fontWeight: 700,
+  fontSize: "0.94rem",
+  cursor: "pointer",
+};
 
 export default function PublicLoginPage() {
   const [userCode, setUserCode] = useState("");
@@ -89,30 +105,105 @@ export default function PublicLoginPage() {
   }
 
   return (
-    <PublicRouteShell
-      eyebrow="IRSSPL · Student & Coach Sign-In"
-      title="Member Login"
-      subtitle="Sign in with your permanent Student or Coach User ID (e.g. IRSSPL-ST-000001 or IRSSPL-CO-000001) and password, or continue with Google."
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
+      }}
     >
+      {/* Left Half: Centered IRSSPL Logo on Sage Grid */}
       <div
         style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
-          gap: 20,
+          position: "relative",
+          backgroundColor: "#9EA9A0",
+          backgroundImage:
+            "linear-gradient(to right, rgba(242, 233, 219, 0.34) 1px, transparent 1px), linear-gradient(to bottom, rgba(242, 233, 219, 0.34) 1px, transparent 1px)",
+          backgroundSize: "72px 72px",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "48px 32px",
+          gap: 18,
         }}
       >
-        <div style={cardStyle}>
-          <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Verify Credentials</h2>
+        <Link
+          href="/"
+          style={{
+            position: "absolute",
+            top: 22,
+            left: 24,
+            fontSize: "0.86rem",
+            fontWeight: 700,
+            color: "#4A1422",
+            textDecoration: "none",
+          }}
+        >
+          ← Back to Home
+        </Link>
+
+        <IrssplBrandLogo width={340} />
+      </div>
+
+      {/* Right Half: Colored Panel with Centered White Sign-In Card */}
+      <div
+        style={{
+          position: "relative",
+          overflow: "hidden",
+          backgroundColor: "#5C1E2E",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "48px 24px",
+        }}
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 320"
+          style={{
+            position: "absolute",
+            right: -70,
+            bottom: -70,
+            width: 300,
+            height: 300,
+            pointerEvents: "none",
+            opacity: 0.22,
+          }}
+        >
+          <circle cx="180" cy="180" r="110" fill="none" stroke="#EFE6D8" strokeWidth="1.5" />
+          <circle cx="180" cy="180" r="145" fill="none" stroke="#EFE6D8" strokeWidth="1.5" />
+        </svg>
+
+        <div
+          style={{
+            position: "relative",
+            zIndex: 1,
+            width: "100%",
+            maxWidth: 400,
+            backgroundColor: "#FFFFFF",
+            borderRadius: 18,
+            padding: "34px 30px",
+            boxShadow: "0 20px 50px rgba(26, 6, 12, 0.28)",
+            color: "#4A1422",
+          }}
+        >
+          <h1 style={{ margin: "0 0 6px", fontSize: "1.55rem", fontWeight: 800 }}>Hello!</h1>
+          <p style={{ margin: "0 0 22px", fontSize: "0.9rem", color: "#6B2D3D" }}>
+            Sign in with your IRSSPL User ID or Google account.
+          </p>
+
           {error && (
             <div
               role="alert"
               style={{
                 background: "#FDECEC",
                 color: "#7A1C24",
-                padding: "10px 12px",
-                borderRadius: 10,
+                padding: "10px 14px",
+                borderRadius: 12,
                 marginBottom: 14,
-                fontSize: "0.88rem",
+                fontSize: "0.86rem",
                 fontWeight: 600,
               }}
             >
@@ -121,86 +212,69 @@ export default function PublicLoginPage() {
           )}
 
           {verifiedRole ? (
-            <div>
-              <p style={{ color: "#22543D", fontWeight: 700 }}>
+            <div style={{ display: "grid", gap: 12 }}>
+              <p style={{ color: "#22543D", fontWeight: 700, margin: 0 }}>
                 Verified {verifiedCode} ({verifiedRole})
               </p>
               <a
                 href={roleToPortalUrl(verifiedRole, verifiedToken)}
-                style={{ ...primaryBtnStyle, display: "inline-block", textDecoration: "none" }}
+                style={{
+                  ...pillBtnStyle,
+                  display: "block",
+                  textAlign: "center",
+                  textDecoration: "none",
+                  boxSizing: "border-box",
+                }}
               >
                 Open {verifiedRole} Portal →
               </a>
             </div>
           ) : pendingToken ? (
             <form onSubmit={handleMfa} style={{ display: "grid", gap: 12 }}>
-              <div>
-                <label style={labelStyle} htmlFor="login-mfa">
-                  TOTP Authenticator Code
-                </label>
-                <input
-                  id="login-mfa"
-                  required
-                  style={inputStyle}
-                  placeholder="6-digit code"
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                />
-              </div>
-              <button type="submit" disabled={loading} style={primaryBtnStyle}>
+              <input
+                id="login-mfa"
+                required
+                style={pillInputStyle}
+                placeholder="6-digit TOTP Authenticator Code"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+              />
+              <button type="submit" disabled={loading} style={pillBtnStyle}>
                 {loading ? "Verifying..." : "Verify MFA"}
               </button>
             </form>
           ) : (
             <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
-              <div>
-                <label style={labelStyle} htmlFor="login-user-code">
-                  Permanent User ID
-                </label>
-                <input
-                  id="login-user-code"
-                  required
-                  style={inputStyle}
-                  placeholder="IRSSPL-ST-000001"
-                  value={userCode}
-                  onChange={(e) => setUserCode(e.target.value)}
-                />
-              </div>
-              <div>
-                <label style={labelStyle} htmlFor="login-password">
-                  Password
-                </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  style={inputStyle}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <button type="submit" disabled={loading} style={primaryBtnStyle}>
-                {loading ? "Signing in..." : "Sign In with ID & Password"}
+              <input
+                id="login-user-code"
+                required
+                style={pillInputStyle}
+                placeholder="User ID or Email (e.g. IRSSPL-ST-000001)"
+                value={userCode}
+                onChange={(e) => setUserCode(e.target.value)}
+              />
+              <input
+                id="login-password"
+                type="password"
+                required
+                style={pillInputStyle}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button type="submit" disabled={loading} style={{ ...pillBtnStyle, marginTop: 4 }}>
+                {loading ? "Signing in..." : "Login"}
               </button>
+
               <div
                 style={{
-                  borderTop: "1px solid rgba(92,30,46,0.16)",
-                  paddingTop: 14,
-                  marginTop: 6,
+                  borderTop: "1px solid rgba(92,30,46,0.14)",
+                  paddingTop: 12,
+                  marginTop: 4,
+                  display: "grid",
+                  gap: 10,
                 }}
               >
-                <div
-                  style={{
-                    fontSize: "0.78rem",
-                    fontWeight: 700,
-                    color: "#6B2D3D",
-                    marginBottom: 8,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
-                  Or Sign In with Google
-                </div>
                 <GoogleSignInControl
                   mode="login"
                   buttonLabel="Continue with Google"
@@ -220,75 +294,21 @@ export default function PublicLoginPage() {
                   }}
                   onError={(msg) => setError(msg)}
                 />
+                <div style={{ fontSize: "0.82rem", color: "#6B2D3D", textAlign: "center" }}>
+                  New here?{" "}
+                  <Link href="/register/student" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                    Register Student
+                  </Link>{" "}
+                  ·{" "}
+                  <Link href="/register/coach" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                    Register Coach
+                  </Link>
+                </div>
               </div>
             </form>
           )}
         </div>
-
-        <div style={cardStyle}>
-          <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Student & Coach Portals</h2>
-          <p style={{ color: "#6B2D3D", fontSize: "0.92rem", lineHeight: 1.55 }}>
-            Access your Student Athlete or Coach workspace, or complete your registration to receive a Login ID, Password, and Digital ID Card.
-          </p>
-          <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
-            <a
-              href={getPortalUrl("student")}
-              style={{ ...primaryBtnStyle, textDecoration: "none", textAlign: "center" }}
-            >
-              Student & Parent Portal
-            </a>
-            <a
-              href={getPortalUrl("coach")}
-              style={{ ...primaryBtnStyle, textDecoration: "none", textAlign: "center" }}
-            >
-              Coach Portal
-            </a>
-          </div>
-          <div
-            style={{
-              display: "grid",
-              gap: 10,
-              marginTop: 18,
-              paddingTop: 16,
-              borderTop: "1px solid rgba(92,30,46,0.16)",
-            }}
-          >
-            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#4A1422" }}>
-              New to IRSSPL? Register to get your ID Card:
-            </div>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Link
-                href="/register/student"
-                style={{
-                  padding: "9px 16px",
-                  borderRadius: 999,
-                  border: "1.5px solid #5C1E2E",
-                  color: "#5C1E2E",
-                  textDecoration: "none",
-                  fontWeight: 700,
-                  fontSize: "0.86rem",
-                }}
-              >
-                Student Registration
-              </Link>
-              <Link
-                href="/register/coach"
-                style={{
-                  padding: "9px 16px",
-                  borderRadius: 999,
-                  border: "1.5px solid #5C1E2E",
-                  color: "#5C1E2E",
-                  textDecoration: "none",
-                  fontWeight: 700,
-                  fontSize: "0.86rem",
-                }}
-              >
-                Coach Registration
-              </Link>
-            </div>
-          </div>
-        </div>
       </div>
-    </PublicRouteShell>
+    </div>
   );
 }

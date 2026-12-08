@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import {
   getPortalUrl,
   submitStudentRegistration,
+  uploadProfilePhoto,
   type RegistrationSubmitResponse,
+  type UploadedPhotoFile,
 } from "@irsspl/shared";
 import {
   DigitalIdCardView,
@@ -43,9 +45,6 @@ export default function StudentRegistrationPage() {
     mobile: "",
     address: "",
     pin_code: "",
-    academy_preference: "IRSSPL Central Banked Track",
-    skate_type: "INLINE" as "QUAD" | "INLINE",
-    skill_level: "Intermediate",
     emergency_contact_name: "",
     emergency_contact_phone: "",
     medical_notes: "",
@@ -60,6 +59,8 @@ export default function StudentRegistrationPage() {
   });
 
   const [googleAuth, setGoogleAuth] = useState<GoogleVerifiedIdentity | null>(null);
+  const [uploadedPhoto, setUploadedPhoto] = useState<UploadedPhotoFile | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [copiedCreds, setCopiedCreds] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +90,7 @@ export default function StudentRegistrationPage() {
         google_id_token: googleAuth?.idToken,
         google_subject: googleAuth?.googleSubject,
         issue_instant_credentials: true,
+        photo_id: uploadedPhoto?.photo_id,
         medical_notes: form.medical_notes.trim() || undefined,
         guardian_name: isMinor ? form.guardian_name : undefined,
         guardian_email: isMinor ? form.guardian_email : undefined,
@@ -107,6 +109,7 @@ export default function StudentRegistrationPage() {
       eyebrow="FR-REG · Student & Guardian Onboarding"
       title="Student Athlete Registration"
       subtitle="Submit your athlete profile for central verification. Applicants under 18 require verified parent/guardian consent."
+      hideNav
     >
       {result ? (
         <div style={{ display: "grid", gap: 20 }}>
@@ -336,6 +339,74 @@ export default function StudentRegistrationPage() {
 
           <div
             style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 16,
+              flexWrap: "wrap",
+              marginBottom: 18,
+              padding: "14px 16px",
+              borderRadius: 14,
+              background: "#FAF6F0",
+              border: "1px solid rgba(74, 20, 34, 0.14)",
+            }}
+          >
+            <div
+              style={{
+                width: 74,
+                height: 74,
+                borderRadius: 14,
+                overflow: "hidden",
+                background: "#EFE6D8",
+                border: "1px solid rgba(74, 20, 34, 0.2)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                color: "#5C1E2E",
+                flexShrink: 0,
+              }}
+            >
+              {uploadedPhoto ? (
+                <img
+                  src={uploadedPhoto.photo_url}
+                  alt="Profile preview"
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                "Photo"
+              )}
+            </div>
+            <div style={{ flex: "1 1 220px" }}>
+              <label style={labelStyle} htmlFor="student-photo-upload">
+                Profile Photo (Optional — PNG, JPG, WEBP)
+              </label>
+              <input
+                id="student-photo-upload"
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp"
+                disabled={uploadingPhoto}
+                style={{ ...inputStyle, padding: "7px 10px" }}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setError(null);
+                  setUploadingPhoto(true);
+                  try {
+                    const res = await uploadProfilePhoto(file);
+                    setUploadedPhoto(res);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Photo upload failed.");
+                  } finally {
+                    setUploadingPhoto(false);
+                    e.target.value = "";
+                  }
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
               gap: 16,
@@ -453,53 +524,6 @@ export default function StudentRegistrationPage() {
                 style={inputStyle}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-skate">
-                Skate Discipline *
-              </label>
-              <select
-                id="student-skate"
-                style={inputStyle}
-                value={form.skate_type}
-                onChange={(e) =>
-                  setForm({ ...form, skate_type: e.target.value as "QUAD" | "INLINE" })
-                }
-              >
-                <option value="INLINE">Inline Speed / Slalom</option>
-                <option value="QUAD">Quad Rink / Track</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-skill">
-                Skill Level *
-              </label>
-              <select
-                id="student-skill"
-                style={inputStyle}
-                value={form.skill_level}
-                onChange={(e) => setForm({ ...form, skill_level: e.target.value })}
-              >
-                <option value="Beginner">Beginner</option>
-                <option value="Intermediate">Intermediate</option>
-                <option value="Competitive">Competitive</option>
-                <option value="Elite">Elite</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-academy">
-                Preferred Academy *
-              </label>
-              <input
-                id="student-academy"
-                required
-                style={inputStyle}
-                value={form.academy_preference}
-                onChange={(e) => setForm({ ...form, academy_preference: e.target.value })}
               />
             </div>
 

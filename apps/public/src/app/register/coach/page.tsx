@@ -5,7 +5,11 @@ import { useState } from "react";
 import {
   getPortalUrl,
   submitCoachRegistration,
+  uploadCoachCertificate,
+  uploadProfilePhoto,
   type RegistrationSubmitResponse,
+  type UploadedCertificateFile,
+  type UploadedPhotoFile,
 } from "@irsspl/shared";
 import {
   DigitalIdCardView,
@@ -30,19 +34,20 @@ export default function CoachRegistrationPage() {
     mobile: "",
     address: "",
     pin_code: "",
-    academy_preference: "IRSSPL Central Banked Track",
     coach_experience_years: 3,
     coach_specialty: "Banked Track & Sprint Mechanics",
     coach_education: "RSFI / World Skate Level 1",
     coach_certifications: "",
-    coach_prior_academy: "",
-    coach_references: "",
     coach_background_consent: false,
     aadhaar_number: "",
     password: "",
   });
 
   const [googleAuth, setGoogleAuth] = useState<GoogleVerifiedIdentity | null>(null);
+  const [uploadedPhoto, setUploadedPhoto] = useState<UploadedPhotoFile | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadedCerts, setUploadedCerts] = useState<UploadedCertificateFile[]>([]);
+  const [uploadingCert, setUploadingCert] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [copiedCreds, setCopiedCreds] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,16 +67,27 @@ export default function CoachRegistrationPage() {
     }
     setSubmitting(true);
     try {
+      const certSummaryParts: string[] = [];
+      if (form.coach_certifications.trim()) {
+        certSummaryParts.push(form.coach_certifications.trim());
+      }
+      if (uploadedCerts.length > 0) {
+        certSummaryParts.push(
+          `Uploaded files: ${uploadedCerts.map((c) => `${c.file_name} (${c.file_id})`).join(", ")}`
+        );
+      }
+      const combinedCerts = certSummaryParts.join(" | ") || undefined;
+
       const response = await submitCoachRegistration({
         ...form,
+        coach_education: form.coach_education.trim() || undefined,
         aadhaar_number: digits,
         password: form.password.trim() || undefined,
         google_id_token: googleAuth?.idToken,
         google_subject: googleAuth?.googleSubject,
         issue_instant_credentials: true,
-        coach_certifications: form.coach_certifications.trim() || undefined,
-        coach_prior_academy: form.coach_prior_academy.trim() || undefined,
-        coach_references: form.coach_references.trim() || undefined,
+        photo_id: uploadedPhoto?.photo_id,
+        coach_certifications: combinedCerts,
       });
       setResult(response);
     } catch (err) {
@@ -83,9 +99,10 @@ export default function CoachRegistrationPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-REG · Coach Onboarding & Safeguarding"
-      title="Coach Accreditation Registration"
-      subtitle="Apply for IRSSPL coaching credentials. Assigned batch access is enabled only after background and safeguarding verification."
+      eyebrow=""
+      title="Coach Registration"
+      subtitle=""
+      hideNav
     >
       {result ? (
         <div style={{ display: "grid", gap: 20 }}>
@@ -293,6 +310,74 @@ export default function CoachRegistrationPage() {
 
           <div
             style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 16,
+              flexWrap: "wrap",
+              marginBottom: 18,
+              padding: "14px 16px",
+              borderRadius: 14,
+              background: "#FAF6F0",
+              border: "1px solid rgba(74, 20, 34, 0.14)",
+            }}
+          >
+            <div
+              style={{
+                width: 74,
+                height: 74,
+                borderRadius: 14,
+                overflow: "hidden",
+                background: "#EFE6D8",
+                border: "1px solid rgba(74, 20, 34, 0.2)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                color: "#5C1E2E",
+                flexShrink: 0,
+              }}
+            >
+              {uploadedPhoto ? (
+                <img
+                  src={uploadedPhoto.photo_url}
+                  alt="Profile preview"
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                "Photo"
+              )}
+            </div>
+            <div style={{ flex: "1 1 220px" }}>
+              <label style={labelStyle} htmlFor="coach-photo-upload">
+                Profile Photo (Optional — PNG, JPG, WEBP)
+              </label>
+              <input
+                id="coach-photo-upload"
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp"
+                disabled={uploadingPhoto}
+                style={{ ...inputStyle, padding: "7px 10px" }}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setError(null);
+                  setUploadingPhoto(true);
+                  try {
+                    const res = await uploadProfilePhoto(file);
+                    setUploadedPhoto(res);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Photo upload failed.");
+                  } finally {
+                    setUploadingPhoto(false);
+                    e.target.value = "";
+                  }
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
               gap: 16,
@@ -416,27 +501,13 @@ export default function CoachRegistrationPage() {
 
             <div>
               <label style={labelStyle} htmlFor="coach-edu">
-                Coaching Education / License *
+                Coaching Education / License (Optional)
               </label>
               <input
                 id="coach-edu"
-                required
                 style={inputStyle}
                 value={form.coach_education}
                 onChange={(e) => setForm({ ...form, coach_education: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="coach-academy">
-                Preferred Academy *
-              </label>
-              <input
-                id="coach-academy"
-                required
-                style={inputStyle}
-                value={form.academy_preference}
-                onChange={(e) => setForm({ ...form, academy_preference: e.target.value })}
               />
             </div>
 
@@ -450,18 +521,6 @@ export default function CoachRegistrationPage() {
                 style={inputStyle}
                 value={form.pin_code}
                 onChange={(e) => setForm({ ...form, pin_code: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="coach-prior">
-                Prior Academy (Optional)
-              </label>
-              <input
-                id="coach-prior"
-                style={inputStyle}
-                value={form.coach_prior_academy}
-                onChange={(e) => setForm({ ...form, coach_prior_academy: e.target.value })}
               />
             </div>
           </div>
@@ -486,21 +545,86 @@ export default function CoachRegistrationPage() {
             <input
               id="coach-certs"
               style={inputStyle}
+              placeholder="List achievements or notes, and/or upload certificate files below"
               value={form.coach_certifications}
               onChange={(e) => setForm({ ...form, coach_certifications: e.target.value })}
             />
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <label style={labelStyle} htmlFor="coach-refs">
-              References (Optional)
-            </label>
-            <input
-              id="coach-refs"
-              style={inputStyle}
-              value={form.coach_references}
-              onChange={(e) => setForm({ ...form, coach_references: e.target.value })}
-            />
+            <div style={{ marginTop: 10 }}>
+              <label style={labelStyle} htmlFor="coach-cert-files">
+                Upload Certificates (PDF, PNG, JPG, WEBP — max 10 MB each)
+              </label>
+              <input
+                id="coach-cert-files"
+                type="file"
+                multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                disabled={uploadingCert}
+                style={{ ...inputStyle, padding: "8px 10px" }}
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  if (files.length === 0) return;
+                  setError(null);
+                  setUploadingCert(true);
+                  try {
+                    const results = await Promise.all(files.map((f) => uploadCoachCertificate(f)));
+                    setUploadedCerts((prev) => [...prev, ...results]);
+                  } catch (err) {
+                    setError(
+                      err instanceof Error ? err.message : "Failed to upload certificate."
+                    );
+                  } finally {
+                    setUploadingCert(false);
+                    e.target.value = "";
+                  }
+                }}
+              />
+              {uploadingCert && (
+                <div style={{ fontSize: "0.82rem", color: "#6B2D3D", marginTop: 6 }}>
+                  Uploading certificate(s)...
+                </div>
+              )}
+              {uploadedCerts.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                  {uploadedCerts.map((cert) => (
+                    <span
+                      key={cert.file_id}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "5px 11px",
+                        borderRadius: 999,
+                        background: "#FAF6F0",
+                        border: "1px solid rgba(74, 20, 34, 0.2)",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {cert.file_name} ({Math.max(1, Math.round(cert.size_bytes / 1024))} KB)
+                      <button
+                        type="button"
+                        aria-label={`Remove ${cert.file_name}`}
+                        onClick={() =>
+                          setUploadedCerts((prev) =>
+                            prev.filter((item) => item.file_id !== cert.file_id)
+                          )
+                        }
+                        style={{
+                          border: "none",
+                          background: "transparent",
+                          color: "#7A1C24",
+                          fontWeight: 800,
+                          cursor: "pointer",
+                          padding: 0,
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <label

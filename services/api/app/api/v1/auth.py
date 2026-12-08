@@ -294,6 +294,36 @@ def setup_password(
     return {"status": account.status, "user_code": account.user_code}
 
 
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+@router.post("/password/change")
+def change_password(
+    payload: PasswordChangeRequest,
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    if not auth.account.password_hash or not verify_password(
+        payload.current_password, auth.account.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "INVALID_PASSWORD", "message": "Current password is incorrect"},
+        )
+    auth.account.password_hash = hash_password(payload.new_password)
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="PASSWORD_CHANGED",
+        entity_type="ACCOUNT",
+        entity_id=str(auth.account.account_id),
+    )
+    db.commit()
+    return {"status": "password_updated"}
+
+
 @router.post("/login", response_model=LoginResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
     account: Account | None = None
