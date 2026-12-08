@@ -32,7 +32,7 @@ jobs:
 
       - name: Run FastAPI, Security, DR & Worker Test Suite
         working-directory: services/api
-        run: pytest -v
+        run: python -m pytest -v
 
   frontend-typecheck-lint-build:
     runs-on: ubuntu-latest
