@@ -1,0 +1,160 @@
+IRSSPL SOFTWARE REVIEW — 10 December 2026
+
+VERDICT
+The project builds and its existing tests pass, but it is not ready for a
+production release. Authentication, authorization, payment completion and
+deployment defects need to be resolved first. No application source fixes were
+made during this review.
+
+SCOPE AND LIMITS
+Reviewed the five Next.js portals, Vite/Three.js landing implementation, shared
+API/UI/offline code, FastAPI identity and business workflows, worker, database
+migrations/tests, CI, Docker and proxy configuration. This was a source and
+automated-test review, not an exhaustive examination of every screen or device.
+Live Google, SMTP, payment-provider, PostgreSQL concurrency, production deployment,
+load capacity and browser accessibility were not validated. Existing tests use
+SQLite for their database-backed journeys.
+
+VALIDATION
+- API test suite: 18 passed; 7 warnings.
+- Workspace TypeScript checks: passed.
+- Lint: passed with warnings, including render purity and state-in-effect warnings.
+- All five Next.js production builds: passed.
+- Vite production build: passed; main JS chunk 996.23 kB, 284.86 kB gzip.
+- Additional isolated in-memory API checks reproduced findings 1–7 and 10 below.
+  The recovery and public-registration reproductions ran with ENVIRONMENT=production.
+  No saved application database or real account was used.
+- Next.js builds regenerated generated next-env.d.ts type-reference files.
+
+FINDINGS — P1 means resolve before production; P2 means functional defect.
+
+1. [P1] Account recovery trusts an identifier instead of verified identity.
+   services/api/app/api/v1/auth.py:565–592
+   /auth/recover accepts user_code and google_subject and returns a password-reset
+   token after a string comparison. There is no verified Google ID token or other
+   proof of account control. Knowing those identifiers permits a password reset
+   through /auth/password/setup. Reproduced through login with the replacement
+   password in production mode. Verify a fresh Google assertion and match its
+   subject to the account before issuing any recovery credential.
+
+2. [P1] A pending MFA session can replace an existing authenticator.
+   services/api/app/api/v1/auth.py:509–521
+   /mfa/enroll uses get_pending_mfa_auth and immediately overwrites mfa_secret.
+   A caller who passes the password step can enroll a new secret and verify its
+   code without possessing the existing authenticator. Reproduced: /me initially
+   returned 403, then returned 200 after replacement enrollment. Separate initial
+   enrollment from replacement, and require the existing factor or verified
+   recovery before replacing an enabled factor.
+
+3. [P1] Administrator MFA is explicitly bypassed.
+   services/api/app/api/v1/auth.py:387–391 and 473–476
+   services/api/app/core/deps.py:82–87
+   Both login paths force ADMIN/SUPER_ADMIN sessions to mfa_verified=True, even
+   when the account has MFA enabled. The request guard also exempts these roles.
+   Reproduced for an MFA-enabled admin. Existing tests explicitly expect this
+   bypass, while docs/IRSSPL-PRD-SRS-v1.1.md:109–112 require privileged MFA.
+   Resolve this security/requirements discrepancy and enforce the factor at both
+   session issuance and protected endpoints.
+
+4. [P1] Unapproved public coach registrations gain operational access.
+   services/api/app/api/v1/registration.py:118–141 and 552–562
+   services/api/app/core/deps.py:74–79
+   A public caller can request instant credentials, creating an ACTIVE_LIMITED
+   account and usable session while the application remains SUBMITTED. Google
+   verification is skipped when its optional fields are omitted. ACTIVE_LIMITED
+   passes the general authentication guard and coach operations do not require
+   approved/verified coach status. Reproduced in production mode: a registration
+   without a Google credential successfully wrote attendance immediately.
+   Restrict pending applicants to onboarding/self-service endpoints and check
+   approval before allowing coach operations.
+
+5. [P1] Coach attendance and training operations lack assignment scope.
+   services/api/app/api/v1/coach.py:149–176 and 210–246
+   Attendance/timing lists query global records, and writes accept arbitrary
+   athlete identifiers without checking batch or coaching assignments. An
+   authenticated coach can read or create records for another academy's athletes.
+   Reproduced with a coach who had no assignments. The offline attendance/timing
+   path in com_prv_off.py has the same omission. Apply server-side athlete and
+   assignment scope to reads and writes in both paths.
+
+6. [P1] Admin operations bypass delegated permission grants.
+   services/api/app/api/v1/admin_ops.py:586–590
+   Registration, invoices and other operations use require_roles rather than the
+   corresponding permission checks. An admin with no permission grants could
+   create an invoice in the isolated check. Revoking finance.routine or
+   registration.review therefore does not consistently revoke the related
+   capabilities, despite the separate permission-management system. Enforce the
+   relevant permission and record/task scope at each operation.
+
+7. [P1] Billing mutations do not verify account ownership.
+   services/api/app/api/v1/bil_fin_spn.py:449–462
+   request_refund checks the payment status and amount but does not verify that
+   its invoice belongs to the student/coach making the request. Reproduced a
+   refund request by student B against student A's payment. Payment-intent and
+   offline-proof creation similarly resolve an invoice without ownership checks.
+   Validate invoice ownership, verified guardian scope or delegated staff access
+   before exposing or mutating these records. A refund request alone does not
+   transfer funds, but it creates an unauthorized financial workflow.
+
+8. [P1] Approved refunds are marked successful without refund execution.
+   services/api/app/api/v1/bil_fin_spn.py:549–565
+   Approval immediately sets SUCCEEDED, stamps processed_at and posts ledger
+   entries. No provider refund call, provider confirmation or completed manual
+   payout is required. For gateway payments this reports money returned when no
+   return has been initiated. Keep approval distinct from settlement and record
+   success only after an actual, reconciled refund.
+
+9. [P2] The UPI payment button does not start a payment.
+   apps/student/src/app/page.tsx:1408–1423
+   apps/public/src/app/student/page.tsx:1408–1423
+   The handler creates a payment intent and displays a notice, but ignores the
+   gateway_order returned by the API. It neither launches checkout nor exposes a
+   UPI URI/QR. Users are told to complete payment without a payment action.
+   Connect the provider checkout/deep link and confirm settlement through the
+   server. This finding is based on source inspection; no live payment was made.
+
+10. [P1] Accepting an offline conflict does not apply the accepted record.
+    services/api/app/api/v1/com_prv_off.py:722–724
+    ACCEPT_OFFLINE only changes SyncOperation.status and review metadata; it
+    never updates AttendanceRecord or RaceTiming. Reproduced an ABSENT server
+    attendance conflicting with PRESENT offline attendance: resolution returned
+    ACCEPTED while the actual attendance remained ABSENT. Apply and validate the
+    chosen payload atomically with the conflict decision.
+
+11. [P2] Offline event check-ins are acknowledged without being performed.
+    services/api/app/api/v1/com_prv_off.py:554 and 650–680
+    The input schema accepts EVENT_CHECKIN, but the dispatcher implements only
+    ATTENDANCE, TIMING_SESSION and RACE_TIMING. EVENT_CHECKIN falls through to an
+    ACCEPTED SyncOperation without changing a check-in record. Implement the
+    scoped check-in handler, or reject unsupported operations explicitly so a
+    client cannot mistake the acknowledgement for completed synchronization.
+
+12. [P1] Production Docker builds embed localhost service URLs.
+    docker-compose.prod.yml:68–74 (and all other web build blocks)
+    apps/Dockerfile.web:6–18
+    Compose passes only APP_NAME to web builds. NEXT_PUBLIC_* URL build arguments
+    retain their 127.0.0.1 defaults even when the documented production env file
+    supplies real domain URLs. Browsers then call their own localhost API and
+    portal links. Forward the public URL and Google client configuration into
+    the build and verify the generated browser configuration. Runtime env alone
+    will not replace already built public values.
+
+13. [P1] Uploaded files are not durable in the production deployment.
+    services/api/app/api/v1/ops_extra.py:32–40 and 190–192
+    services/api/app/api/v1/registration.py:640 and 680
+    docker-compose.prod.yml:29–47
+    Documents, certificates and profile photos are written to local API container
+    directories. The production API service mounts no persistent upload volume,
+    and the configured S3 settings are not used by these handlers. Replacing the
+    container loses the bytes while database records continue to reference them.
+    Use durable object storage or mounted persistent directories, with backups
+    and a shared location if API replicas are introduced.
+
+RECOMMENDED ORDER
+First fix recovery, MFA and approval/record/permission boundaries (1–7), adding
+negative integration tests for each reproduced bypass. Then complete actual
+payment/refund execution and offline application (8–11). Correct deployment URL
+configuration and durable uploads (12–13) before a deployment rehearsal. Finally
+run real PostgreSQL concurrency checks, browser/mobile/accessibility and offline
+reload journeys, and provider sandbox end-to-end validation. The currently passing
+tests and builds do not demonstrate that these workflows are production-safe.

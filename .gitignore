@@ -37,3 +37,6 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+.vercel
+.env*
+services/api/.local_uploads/
