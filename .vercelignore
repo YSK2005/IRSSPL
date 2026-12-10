@@ -1,0 +1,8 @@
+node_modules
+.next
+.venv
+services/api/.venv
+services/api/*.db
+services/api/.env
+services/api/.local_uploads
+.git
