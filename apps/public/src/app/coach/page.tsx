@@ -36,15 +36,15 @@ type TabKey =
   | "offline";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: "overview", label: "Overview & Batches" },
+  { key: "overview", label: "Dashboard & Assigned Batches" },
   { key: "membership", label: "Membership & Digital ID" },
-  { key: "attendance", label: "Batch Attendance" },
-  { key: "stopwatch", label: "Stopwatch & Laps" },
-  { key: "assessments", label: "Assessments" },
+  { key: "attendance", label: "Batch Attendance & Leave" },
+  { key: "stopwatch", label: "Multi-athlete Stopwatch & Laps" },
+  { key: "assessments", label: "Performance, Goals & Feedback" },
   { key: "safety", label: "Safety & Checklists" },
-  { key: "league", label: "League Nominations" },
+  { key: "league", label: "Trials & League Nominations" },
   { key: "byoc", label: "BYOC & Event Coaching" },
-  { key: "offline", label: "Offline Sync & Earnings" },
+  { key: "offline", label: "Offline Sync & Own Payments" },
 ];
 
 const inputStyle: React.CSSProperties = {

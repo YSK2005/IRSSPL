@@ -35,15 +35,15 @@ type TabKey =
   | "audit";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: "overview", label: "Overview" },
-  { key: "academies", label: "Academies" },
-  { key: "admins", label: "Admin Accounts" },
-  { key: "fees", label: "Fee Rules" },
-  { key: "rulebooks", label: "Rulebooks" },
+  { key: "overview", label: "Executive Dashboard & Governance" },
+  { key: "academies", label: "Create Academies & Master Data" },
+  { key: "admins", label: "Admin Accounts & Permissions" },
+  { key: "fees", label: "Membership, Fees & Limits" },
+  { key: "rulebooks", label: "Rulebooks, Scoring & Eligibility" },
   { key: "settings", label: "Master Settings" },
   { key: "governance", label: "Templates, Events & Sponsors" },
-  { key: "approvals", label: "Critical Approvals" },
-  { key: "audit", label: "Audit Log" },
+  { key: "approvals", label: "Critical Results & Approvals" },
+  { key: "audit", label: "Audit & Launch Control" },
 ];
 
 const inputStyle: React.CSSProperties = {
@@ -119,8 +119,44 @@ function SuperAdminWorkspace({
   const [adminForm, setAdminForm] = useState({
     full_name: "",
     email: "",
-    permissions: ["registration:review", "competition:manage"],
+    permissions: ["registration.review", "admin.tasks.manage"],
   });
+
+  const ADMIN_TASK_PRESETS = [
+    {
+      label: "Admin 1 — Registration & Membership",
+      permissions: ["registration.review", "admin.tasks.manage"],
+    },
+    {
+      label: "Admin 2 — Academy & Training",
+      permissions: ["academy.ops", "admin.tasks.manage"],
+    },
+    {
+      label: "Admin 3 — Competition & Race",
+      permissions: ["events.manage", "results.verify", "admin.tasks.manage"],
+    },
+    {
+      label: "Admin 4 — Finance & Billing",
+      permissions: ["finance.routine", "admin.tasks.manage"],
+    },
+    {
+      label: "Admin 5 — Sponsorship & Reporting",
+      permissions: ["finance.routine", "events.manage", "admin.tasks.manage"],
+    },
+    {
+      label: "Admin N — Support, Safety & Other Duties",
+      permissions: ["admin.tasks.manage"],
+    },
+  ];
+
+  const PERMISSION_OPTIONS = [
+    { code: "registration.review", label: "Registration & Membership Review" },
+    { code: "admin.tasks.manage", label: "Central Admin Task Queue" },
+    { code: "academy.ops", label: "Academies, Batches & Transfers" },
+    { code: "events.manage", label: "Competitions & External QR" },
+    { code: "results.verify", label: "Race Timing & Results Verification" },
+    { code: "finance.routine", label: "Routine Finance, Invoices & Refunds" },
+  ];
 
   const [feeForm, setFeeForm] = useState({
     plan_code: "",
@@ -220,7 +256,7 @@ function SuperAdminWorkspace({
       setAdminForm({
         full_name: "",
         email: "",
-        permissions: ["registration:review", "competition:manage"],
+        permissions: ["registration.review", "admin.tasks.manage"],
       });
       await refreshAll();
     } catch (err) {
@@ -529,6 +565,64 @@ function SuperAdminWorkspace({
             <button type="submit" style={btnStyle}>
               Create Central Admin
             </button>
+            <div style={{ gridColumn: "1 / -1", display: "grid", gap: 8, marginTop: 4 }}>
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#4A1422" }}>
+                Quick-Assign Central Admin Task Allocation Presets (IRSSPL v1.1)
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {ADMIN_TASK_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setAdminForm({ ...adminForm, permissions: [...preset.permissions] })
+                    }
+                    style={{
+                      borderRadius: 999,
+                      border: "1px solid rgba(74, 20, 34, 0.28)",
+                      background: "#FFFFFF",
+                      color: "#4A1422",
+                      padding: "6px 12px",
+                      fontSize: "0.78rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 4 }}>
+                {PERMISSION_OPTIONS.map((opt) => {
+                  const checked = adminForm.permissions.includes(opt.code);
+                  return (
+                    <label
+                      key={opt.code}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: "0.8rem",
+                        color: "#4A1422",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? Array.from(new Set([...adminForm.permissions, opt.code]))
+                            : adminForm.permissions.filter((p) => p !== opt.code);
+                          setAdminForm({ ...adminForm, permissions: next });
+                        }}
+                      />
+                      {opt.label} ({opt.code})
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
           </form>
 
           <div style={{ display: "grid", gap: 8 }}>

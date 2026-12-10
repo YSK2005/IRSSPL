@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   bilFinSpnApi,
-  changePassword,
   comPrvOffApi,
   evtResApi,
   getApiBaseUrl,
@@ -51,15 +50,15 @@ type TabKey =
   | "consent";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: "profile", label: "Profile" },
+  { key: "profile", label: "Dashboard & My Profile" },
   { key: "membership", label: "Membership & Digital ID" },
-  { key: "academy", label: "Academy & Transfers" },
+  { key: "academy", label: "Academy, Transfers & Batch" },
   { key: "safety", label: "Safety & Medical" },
   { key: "league", label: "League & Teams" },
-  { key: "training", label: "Training & Leave" },
-  { key: "analytics", label: "Performance Analytics" },
+  { key: "training", label: "Training, Attendance & Leave" },
+  { key: "analytics", label: "Performance & Personal Bests" },
   { key: "competitions", label: "Competitions & BYOC" },
-  { key: "invoices", label: "Bills & Refunds" },
+  { key: "invoices", label: "Payments, Invoices & Refunds" },
   { key: "consent", label: "Notifications & Privacy" },
 ];
 
@@ -183,14 +182,6 @@ function StudentWorkspace({
     address: "",
     pin_code: "",
   });
-  const [savingProfile, setSavingProfile] = useState(false);
-
-  const [pwForm, setPwForm] = useState({
-    current_password: "",
-    new_password: "",
-    confirm_password: "",
-  });
-  const [savingPw, setSavingPw] = useState(false);
 
   const refreshData = useCallback(async () => {
     setLoading(true);
@@ -586,7 +577,7 @@ function StudentWorkspace({
             </div>
           </div>
 
-          {/* Right User Information & Password Card */}
+          {/* Right User Information Card (Read-Only) */}
           <div
             style={{
               background: "#FAF6F0",
@@ -594,169 +585,59 @@ function StudentWorkspace({
               borderRadius: 16,
               padding: 22,
               display: "grid",
-              gap: 22,
+              gap: 12,
             }}
           >
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setError(null);
-                setNotice(null);
-                setSavingProfile(true);
-                try {
-                  await studentApi.updateProfile(
-                    token,
-                    {
-                      full_name: profileForm.full_name,
-                      mobile: profileForm.mobile,
-                      address: profileForm.address || undefined,
-                      pin_code: profileForm.pin_code || undefined,
-                    },
-                    activeCode
-                  );
-                  setNotice("Profile information saved.");
-                  await refreshData();
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : "Failed to save profile.");
-                } finally {
-                  setSavingProfile(false);
-                }
-              }}
-              style={{ display: "grid", gap: 12 }}
-            >
-              <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#4A1422" }}>
-                User Information
-              </div>
+            <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#4A1422" }}>
+              User Information
+            </div>
+            <div>
+              <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Name</div>
+              <input
+                disabled
+                readOnly
+                style={{ ...inputStyle, opacity: 0.85 }}
+                value={profileForm.full_name}
+              />
+            </div>
+            <div>
+              <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Email</div>
+              <input
+                disabled
+                readOnly
+                style={{ ...inputStyle, opacity: 0.85 }}
+                value={profile.email || ""}
+              />
+            </div>
+            <div>
+              <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Phone</div>
+              <input
+                disabled
+                readOnly
+                style={{ ...inputStyle, opacity: 0.85 }}
+                value={profileForm.mobile}
+              />
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
               <div>
-                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Name</div>
-                <input
-                  required
-                  style={inputStyle}
-                  value={profileForm.full_name}
-                  onChange={(e) => setProfileForm({ ...profileForm, full_name: e.target.value })}
-                />
-              </div>
-              <div>
-                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Email</div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Address</div>
                 <input
                   disabled
-                  style={{ ...inputStyle, opacity: 0.72 }}
-                  value={profile.email || ""}
+                  readOnly
+                  style={{ ...inputStyle, opacity: 0.85 }}
+                  value={profileForm.address}
                 />
               </div>
               <div>
-                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Phone</div>
+                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>PIN Code</div>
                 <input
-                  required
-                  style={inputStyle}
-                  value={profileForm.mobile}
-                  onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
+                  disabled
+                  readOnly
+                  style={{ ...inputStyle, opacity: 0.85 }}
+                  value={profileForm.pin_code}
                 />
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Address</div>
-                  <input
-                    style={inputStyle}
-                    value={profileForm.address}
-                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>PIN Code</div>
-                  <input
-                    style={inputStyle}
-                    value={profileForm.pin_code}
-                    onChange={(e) => setProfileForm({ ...profileForm, pin_code: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div>
-                <button type="submit" disabled={savingProfile} style={btnStyle}>
-                  {savingProfile ? "Saving..." : "Save Now"}
-                </button>
-              </div>
-            </form>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setError(null);
-                setNotice(null);
-                if (pwForm.new_password.length < 8) {
-                  setError("New password must be at least 8 characters.");
-                  return;
-                }
-                if (pwForm.new_password !== pwForm.confirm_password) {
-                  setError("New password and confirmation do not match.");
-                  return;
-                }
-                setSavingPw(true);
-                try {
-                  await changePassword(token, {
-                    current_password: pwForm.current_password,
-                    new_password: pwForm.new_password,
-                  });
-                  setNotice("Password updated successfully.");
-                  setPwForm({ current_password: "", new_password: "", confirm_password: "" });
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : "Failed to update password.");
-                } finally {
-                  setSavingPw(false);
-                }
-              }}
-              style={{
-                borderTop: "1px solid rgba(74, 20, 34, 0.12)",
-                paddingTop: 18,
-                display: "grid",
-                gap: 12,
-              }}
-            >
-              <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#4A1422" }}>
-                Password
-              </div>
-              <div>
-                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>
-                  Current Password
-                </div>
-                <input
-                  type="password"
-                  required
-                  style={inputStyle}
-                  value={pwForm.current_password}
-                  onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
-                />
-              </div>
-              <div>
-                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>
-                  New Password
-                </div>
-                <input
-                  type="password"
-                  required
-                  style={inputStyle}
-                  value={pwForm.new_password}
-                  onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
-                />
-              </div>
-              <div>
-                <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>
-                  Confirm New Password
-                </div>
-                <input
-                  type="password"
-                  required
-                  style={inputStyle}
-                  value={pwForm.confirm_password}
-                  onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
-                />
-              </div>
-              <div>
-                <button type="submit" disabled={savingPw} style={btnStyle}>
-                  {savingPw ? "Updating..." : "Update Password"}
-                </button>
-              </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

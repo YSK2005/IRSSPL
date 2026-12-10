@@ -47,15 +47,15 @@ type TabKey =
   | "cms_prv_off";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: "overview", label: "Overview" },
+  { key: "overview", label: "Dashboard & Task Allocation" },
   { key: "tasks", label: "Task Queue" },
-  { key: "registrations", label: "Verifications" },
+  { key: "registrations", label: "Student / Coach Verification" },
   { key: "guardians", label: "Guardian Links" },
-  { key: "batches", label: "Batches & Transfers" },
+  { key: "batches", label: "Academies, Batches & Transfers" },
   { key: "safety_league", label: "Safety & League" },
-  { key: "events", label: "Events, QR & Results" },
-  { key: "finance", label: "Finance & Sponsors" },
-  { key: "cms_prv_off", label: "CMS, Privacy & Sync" },
+  { key: "events", label: "Events, External QR & Results" },
+  { key: "finance", label: "Finance, Refunds & Sponsors" },
+  { key: "cms_prv_off", label: "Reports, Privacy & Sync" },
 ];
 
 const inputStyle: React.CSSProperties = {

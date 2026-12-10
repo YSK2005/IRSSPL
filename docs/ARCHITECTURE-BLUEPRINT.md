@@ -81,3 +81,52 @@ FastAPI Modular Monolith (services/api)
           ▼
 Celery Worker (Outbox consumer: Notifications, PDF Cards/Certificates, Standings recalculation)
 ```
+
+---
+
+## 5. IRSSPL v1.1 — Complete Connected Portal Architecture
+
+### 5.1 Single-Link Unified Deployment & Five User Categories
+All five user categories are served from a unified single-link Next.js entrypoint (`apps/public` -> `/`, `/student`, `/coach`, `/admin`, `/superadmin`) while preserving the existing 3D landing page unchanged:
+
+| Category | Route | Core Portal Modules |
+| --- | --- | --- |
+| **Public Visitor** | `/` & public routes | Academies & training programmes; Public events & schedules; Member registration & login; External-only event QR registration; Published results & rankings; Sponsors, announcements & enquiries; Public ID / certificate verification |
+| **Student / Parent** | `/student` | Dashboard & My Profile; Membership & Digital ID; Academy, Transfers & Batch; Safety & Medical; League & Teams; Training, Attendance & Leave; Performance & Personal Bests; Competitions & BYOC; Payments, Invoices & Refunds; Notifications & Privacy |
+| **Coach** | `/coach` | Dashboard & Assigned Batches; Membership & Digital ID; Batch Attendance & Leave; Multi-athlete Stopwatch & Laps; Performance, Goals & Feedback; Safety & Checklists; Trials & League Nominations; BYOC & Event Coaching; Offline Sync & Own Payments |
+| **Central Admin Portal** | `/admin` | Dashboard & Task Allocation; Task Queue; Student / Coach Verification; Guardian Links; Academies, Batches & Transfers; Safety & League; Events, External QR & Results; Finance, Refunds & Sponsorships; Reports, Privacy & Sync |
+| **Super Admin** | `/superadmin` | Executive Dashboard & Governance; Create Academies & Master Data; Admin Accounts & Permissions (with 6 v1.1 task-allocation presets); Membership, Fees & Limits; Rulebooks, Scoring & Eligibility; Master Settings; Templates, Events & Sponsors; Critical Results & Approvals; Audit & Launch Control |
+
+### 5.2 Multiple Central Admins — Configurable Task Allocation Groups
+Super Admin creates individual Central Admin accounts with mandatory MFA, granular permissions, approval limits, task queues, concurrency protection, and audit history. One Admin may perform several task groups, or several Admins may share a group (no fixed headcount or separate academy-specific Admin portal):
+
+1. **Admin 1 — Registration & Membership** (`registration.review`, `admin.tasks.manage`): Student/coach application review, ID verification, duplicate detection, guardian consent, background checks, permanent ID issuance, membership renewals, digital ID reissue/revocation.
+2. **Admin 2 — Academy & Training** (`academy.ops`, `admin.tasks.manage`): Academy info maintenance, batches/capacity/schedules, coach/athlete assignments, preferred batch & primary academy transfers, cross-academy access, attendance/leave monitoring, safety restrictions.
+3. **Admin 3 — Competition & Race** (`events.manage`, `results.verify`, `admin.tasks.manage`): Routine competitions & categories, deadlines/schedules, external-only event QR, external entrant/coach verification, BYOC approvals, trials/rosters, bibs/heats/lanes, manual timing, provisional results/protests, rankings/awards/certificates.
+4. **Admin 4 — Finance & Billing** (`finance.routine`, `admin.tasks.manage`): Invoices & fee schedules within policy, offline payment verification, gateway reconciliation, payment reminders, approved discounts/waivers, routine refunds, expenses & academy-wise ledgers, escalating major financial exceptions.
+5. **Admin 5 — Sponsorship & Reporting** (`finance.routine`, `events.manage`, `admin.tasks.manage`): Sponsorship enquiries & packages, agreements for Super Admin approval, payments & in-kind tracking, exclusivity/branding checks, deliverables, announcements, operational & aggregate sponsor reports.
+6. **Admin N — Support, Safety & Other Duties** (`admin.tasks.manage`): Support tickets, privacy/correction requests, policy/consent records, confidential safeguarding reports, emergency notifications, incident/access log review, escalations (no unrestricted access by default).
+
+### 5.3 Central FastAPI Modular Monolith — Shared Domain Services
+1. **Identity & registration** (`Users`, `Guardians`, `Verification`)
+2. **Membership & credentials** (`Activation`, `Renewal`, `Signed QR`)
+3. **Academy & training** (`Batches`, `Transfers`, `Coaching`)
+4. **Attendance & performance** (`Sessions`, `Laps`, `Assessments`)
+5. **League & competition** (`Teams`, `Categories`, `External QR`, `BYOC`)
+6. **Race timing & results** (`Manual timing`, `Review`, `Rankings`, `Awards`)
+7. **Billing & finance** (`Fees`, `Webhooks`, `Refunds`, `Ledger`)
+8. **Sponsorship** (`Packages`, `Contracts`, `Deliverables`)
+9. **Safety & compliance** (`Medical`, `Consent`, `Privacy`, `Safeguarding`)
+10. **Communication & support** (`Notifications`, `Reports`, `Tickets`)
+
+Infrastructure backing: **PostgreSQL** (central relational schemas, transactions, versioned results/finance), **Private S3-compatible storage** (identity documents, photos, cards, certificates), **Redis & Celery** (cache, queues, background jobs, notifications), and **External integrations** (Google OAuth, payment gateway, email, push, QR).
+
+### 5.4 Key Cross-Portal Business Connections & Cross-Cutting Controls
+- **01:** Admin verifies registration -> Student / Coach pays -> Membership activated -> Digital ID issued
+- **02:** Super Admin creates academy -> Admin assigns batches / coaches -> Coach records training -> Student sees attendance & performance
+- **03:** Student selects own coach -> Coach confirms event association -> Admin checks eligibility & fees -> Race entry
+- **04:** External entrant / coach scans venue QR -> Admin verifies event-only registration -> No automatic annual membership
+- **05:** Authorized official records manual timing -> Admin verifies final results -> Rankings, medals, certificates & public results
+- **06:** Super Admin sets policy / thresholds -> Admin handles routine approvals -> Critical cases escalate to Super Admin
+- **07:** Verified payment -> Ledger & receipt -> Relevant portal updates and notifications
+- **Cross-Cutting Controls:** Client-side PWA / IndexedDB for permitted offline attendance, timing and check-in; server revalidates sync; private records remain scoped; external coaches receive event-only access; no coach financial administration; financial approvals and final result publication are online-only.
