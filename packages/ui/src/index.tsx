@@ -159,7 +159,7 @@ export function PortalShell({
   }, []);
 
   const portalLinks: Array<{ href: string; label: string; scope?: UserRole }> = [
-    { href: getPortalUrl("public"), label: "Public Home" },
+    { href: getPortalUrl("public") || "/", label: "Public Home" },
     { href: `${getPortalUrl("public")}/events`, label: "Events & Results" },
     { href: `${getPortalUrl("public")}/sponsors`, label: "Sponsors" },
     { href: `${getPortalUrl("public")}/register/student`, label: "Student Registration" },

@@ -334,7 +334,6 @@ export class ExistingMemberRedirectError extends Error {
 }
 
 export function getPortalUrl(portal: PortalKey): string {
-  const port = PORTAL_CONFIG[portal].defaultPort;
   if (typeof process !== "undefined") {
     const envMap: Record<PortalKey, string | undefined> = {
       public: process.env.NEXT_PUBLIC_PUBLIC_URL,
@@ -347,7 +346,14 @@ export function getPortalUrl(portal: PortalKey): string {
     const configured = envMap[portal];
     if (configured) return configured.replace(/\/+$/, "");
   }
-  return `http://localhost:${port}`;
+  const routeMap: Record<PortalKey, string> = {
+    public: "",
+    student: "/student",
+    coach: "/coach",
+    admin: "/admin",
+    superadmin: "/superadmin",
+  };
+  return routeMap[portal];
 }
 
 export async function submitStudentRegistration(

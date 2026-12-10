@@ -1,0 +1,1688 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  adminOpsApi,
+  bilFinSpnApi,
+  comPrvOffApi,
+  evtResApi,
+  membershipApi,
+  orgApi,
+  safeLeaApi,
+  type AcademyTransferItem,
+  type AdminGuardianLinkItem,
+  type AdminOverview,
+  type AdminRegistrationItem,
+  type AdminTaskItem,
+  type AuthUser,
+  type BatchItem,
+  type CompetitionItem,
+  type CompetitionResultItem,
+  type FinanceReconciliationData,
+  type InvoiceItem,
+  type LeagueTeamItem,
+  type PersonalCoachingItem,
+  type PrivacyRequestItem,
+  type ProtestItem,
+  type RefundItem,
+  type SafetyIncidentItem,
+  type SeasonItem,
+  type SponsorContractItem,
+  type SponsorItem,
+  type StudentMembershipDetail,
+  type SyncConflictItem,
+  type VenueQrItem,
+} from "@irsspl/shared";
+import { ProtectedPortalGate } from "@irsspl/ui";
+
+type TabKey =
+  | "overview"
+  | "tasks"
+  | "registrations"
+  | "guardians"
+  | "batches"
+  | "safety_league"
+  | "events"
+  | "finance"
+  | "cms_prv_off";
+
+const TABS: Array<{ key: TabKey; label: string }> = [
+  { key: "overview", label: "Overview" },
+  { key: "tasks", label: "Task Queue" },
+  { key: "registrations", label: "Verifications" },
+  { key: "guardians", label: "Guardian Links" },
+  { key: "batches", label: "Batches & Transfers" },
+  { key: "safety_league", label: "Safety & League" },
+  { key: "events", label: "Events, QR & Results" },
+  { key: "finance", label: "Finance & Sponsors" },
+  { key: "cms_prv_off", label: "CMS, Privacy & Sync" },
+];
+
+const inputStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "9px 11px",
+  borderRadius: 10,
+  border: "1px solid rgba(74, 20, 34, 0.24)",
+  background: "#FAF6F0",
+  color: "#4A1422",
+  fontSize: "0.9rem",
+  boxSizing: "border-box",
+};
+
+const btnStyle: React.CSSProperties = {
+  padding: "9px 15px",
+  borderRadius: 999,
+  border: "none",
+  background: "#5C1E2E",
+  color: "#EFE6D8",
+  fontWeight: 700,
+  fontSize: "0.84rem",
+  cursor: "pointer",
+};
+
+function AdminWorkspace({
+  user,
+  token,
+  activeTab,
+}: {
+  user: AuthUser;
+  token: string;
+  activeTab: TabKey;
+}) {
+  const tab = activeTab;
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [tasks, setTasks] = useState<AdminTaskItem[]>([]);
+  const [registrations, setRegistrations] = useState<AdminRegistrationItem[]>([]);
+  const [guardians, setGuardians] = useState<AdminGuardianLinkItem[]>([]);
+  const [academies, setAcademies] = useState<
+    Array<{ academy_id: string; code: string; name: string }>
+  >([]);
+  const [batches, setBatches] = useState<BatchItem[]>([]);
+  const [competitions, setCompetitions] = useState<CompetitionItem[]>([]);
+  const [venueQrs, setVenueQrs] = useState<VenueQrItem[]>([]);
+  const [results, setResults] = useState<CompetitionResultItem[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
+  const [transfers, setTransfers] = useState<AcademyTransferItem[]>([]);
+  const [personalCoaching, setPersonalCoaching] = useState<PersonalCoachingItem[]>([]);
+  const [memberships, setMemberships] = useState<StudentMembershipDetail[]>([]);
+  const [incidents, setIncidents] = useState<SafetyIncidentItem[]>([]);
+  const [seasons, setSeasons] = useState<SeasonItem[]>([]);
+  const [teams, setTeams] = useState<LeagueTeamItem[]>([]);
+  const [protests, setProtests] = useState<ProtestItem[]>([]);
+  const [refunds, setRefunds] = useState<RefundItem[]>([]);
+  const [reconcile, setReconcile] = useState<FinanceReconciliationData | null>(null);
+  const [sponsors, setSponsors] = useState<SponsorItem[]>([]);
+  const [contracts, setContracts] = useState<SponsorContractItem[]>([]);
+  const [privacyReqs, setPrivacyReqs] = useState<PrivacyRequestItem[]>([]);
+  const [syncConflicts, setSyncConflicts] = useState<SyncConflictItem[]>([]);
+
+  const [seasonForm, setSeasonForm] = useState({
+    season_code: "MH-2026",
+    name: "Maharashtra Season 2026",
+    start_date: "2026-10-01",
+    end_date: "2027-03-31",
+  });
+  const [teamForm, setTeamForm] = useState({
+    season_id: "",
+    academy_id: "",
+    name: "",
+    category: "Inline Junior",
+    coach_user_code: "",
+    max_size: 10,
+  });
+  const [annForm, setAnnForm] = useState({
+    slug: "",
+    title: "",
+    summary: "",
+    body: "",
+    category: "NEWS" as "NEWS" | "COMPETITION" | "RULEBOOK" | "SAFETY",
+  });
+  const [coachAssignForm, setCoachAssignForm] = useState({
+    batch_id: "",
+    coach_user_code: "",
+    is_substitute: false,
+  });
+
+  const [batchForm, setBatchForm] = useState({
+    academy_id: "",
+    name: "",
+    category: "Speed Track Junior",
+    schedule_summary: "Mon/Wed/Fri 17:00-18:30",
+    capacity: 30,
+    coach_user_code: "",
+  });
+
+  const [compForm, setCompForm] = useState({
+    event_code: "",
+    title: "",
+    venue: "",
+    starts_at: "2026-12-20T09:00:00Z",
+    ends_at: "2026-12-21T18:00:00Z",
+  });
+
+  const [qrForm, setQrForm] = useState({
+    event_code: "",
+    event_title: "",
+    participant_type: "EXTERNAL_ATHLETE" as "EXTERNAL_ATHLETE" | "EXTERNAL_COACH",
+    ttl_hours: 24,
+  });
+
+  const [invForm, setInvForm] = useState({
+    person_email: "",
+    user_code: "",
+    description: "Annual Student Membership",
+    amount_minor: 250000,
+  });
+
+  const refreshAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [
+        ov,
+        reg,
+        gl,
+        ac,
+        ba,
+        co,
+        qr,
+        res,
+        inv,
+        trns,
+        pcs,
+        mems,
+        incs,
+        seas,
+        tms,
+        prots,
+        refs,
+        rec,
+        sps,
+        ctrs,
+        preqs,
+        confs,
+      ] = await Promise.all([
+        adminOpsApi.overview(token),
+        adminOpsApi.listRegistrations(token),
+        adminOpsApi.listGuardianLinks(token),
+        adminOpsApi.listActiveAcademies(token),
+        adminOpsApi.listBatches(token),
+        adminOpsApi.listCompetitions(token),
+        adminOpsApi.listVenueQrs(token),
+        adminOpsApi.listResults(token),
+        adminOpsApi.listInvoices(token),
+        orgApi.listTransfers(token).catch(() => []),
+        orgApi.listPersonalCoaching(token).catch(() => []),
+        membershipApi.listMemberships(token).catch(() => []),
+        safeLeaApi.listIncidents(token).catch(() => []),
+        safeLeaApi.listSeasons(token).catch(() => []),
+        safeLeaApi.listTeams(token).catch(() => []),
+        evtResApi.listProtests(token).catch(() => []),
+        bilFinSpnApi.listRefunds(token).catch(() => []),
+        bilFinSpnApi.reconciliation(token).catch(() => null),
+        bilFinSpnApi.listSponsors(token).catch(() => []),
+        bilFinSpnApi.listSponsorContracts(token).catch(() => []),
+        comPrvOffApi.listPrivacyRequests(token).catch(() => []),
+        comPrvOffApi.listSyncConflicts(token).catch(() => []),
+      ]);
+      setOverview(ov);
+      setRegistrations(reg);
+      setGuardians(gl);
+      setAcademies(ac);
+      setBatches(ba);
+      setCompetitions(co);
+      setVenueQrs(qr);
+      setResults(res);
+      setInvoices(inv);
+      setTransfers(trns);
+      setPersonalCoaching(pcs);
+      setMemberships(mems);
+      setIncidents(incs);
+      setSeasons(seas);
+      setTeams(tms);
+      setProtests(prots);
+      setRefunds(refs);
+      setReconcile(rec);
+      setSponsors(sps);
+      setContracts(ctrs);
+      setPrivacyReqs(preqs);
+      setSyncConflicts(confs);
+
+      if (ac.length > 0 && !batchForm.academy_id) {
+        setBatchForm((prev) => ({ ...prev, academy_id: ac[0].academy_id }));
+        setTeamForm((prev) => ({ ...prev, academy_id: ac[0].academy_id }));
+      }
+      if (seas.length > 0 && !teamForm.season_id) {
+        setTeamForm((prev) => ({ ...prev, season_id: seas[0].season_id }));
+      }
+      if (ba.length > 0 && !coachAssignForm.batch_id) {
+        setCoachAssignForm((prev) => ({ ...prev, batch_id: ba[0].batch_id }));
+      }
+
+      try {
+        const taskList = await adminOpsApi.listTasks(token);
+        setTasks(taskList);
+      } catch {
+        setTasks([]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load Admin operations.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, batchForm.academy_id, coachAssignForm.batch_id, teamForm.season_id]);
+
+  useEffect(() => {
+    void refreshAll();
+  }, [refreshAll]);
+
+  async function handleVerifyRegistration(
+    applicationId: string,
+    decision: "APPROVED" | "REJECTED" | "CORRECTION_REQUIRED"
+  ) {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await adminOpsApi.verifyRegistration(
+        token,
+        applicationId,
+        decision,
+        `Admin review: ${decision}`
+      );
+      setNotice(
+        res.issued_user_code
+          ? `Approved! Issued permanent User ID ${res.issued_user_code}${
+              res.setup_token ? ` (setup token: ${res.setup_token})` : ""
+            }`
+          : `Application marked ${res.status}.`
+      );
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification action failed.");
+    }
+  }
+
+  async function handleCreateBatch(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const created = await adminOpsApi.createBatch(token, {
+        ...batchForm,
+        coach_user_code: batchForm.coach_user_code.trim() || undefined,
+      });
+      setNotice(`Batch "${created.name}" created.`);
+      setBatchForm((prev) => ({ ...prev, name: "", coach_user_code: "" }));
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create batch.");
+    }
+  }
+
+  async function handleCreateCompetition(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const created = await adminOpsApi.createCompetition(token, {
+        ...compForm,
+        event_tier: "ORDINARY",
+      });
+      setNotice(`Competition ${created.event_code} scheduled.`);
+      setCompForm({
+        event_code: "",
+        title: "",
+        venue: "",
+        starts_at: "2026-12-20T09:00:00Z",
+        ends_at: "2026-12-21T18:00:00Z",
+      });
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to schedule competition.");
+    }
+  }
+
+  async function handleCreateVenueQr(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const created = await adminOpsApi.createVenueQr(token, qrForm);
+      setNotice(`External-only Venue QR issued: ${created.spot_register_url}`);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create venue QR.");
+    }
+  }
+
+  async function handleCreateInvoice(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const created = await adminOpsApi.createInvoice(token, {
+        ...invForm,
+        user_code: invForm.user_code.trim() || undefined,
+      });
+      setNotice(`Invoice ${created.invoice_number} issued.`);
+      setInvForm({
+        person_email: "",
+        user_code: "",
+        description: "Annual Student Membership",
+        amount_minor: 250000,
+      });
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to issue invoice.");
+    }
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 18 }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 10,
+        }}
+      >
+        <div>
+          <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
+            Central Admin Operations · {user.full_name}
+          </h2>
+          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#6B2D3D" }}>
+            Permissions: <strong>{Object.keys(user.permissions).join(", ") || "Base Admin"}</strong>
+          </p>
+        </div>
+        <button type="button" onClick={() => void refreshAll()} style={btnStyle}>
+          {loading ? "Refreshing..." : "Refresh Data"}
+        </button>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          style={{
+            background: "#FDECEC",
+            color: "#7A1C24",
+            padding: "10px 14px",
+            borderRadius: 10,
+            fontWeight: 600,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {notice && (
+        <div
+          style={{
+            background: "#E6F4EA",
+            color: "#1E6B3A",
+            padding: "10px 14px",
+            borderRadius: 10,
+            fontWeight: 600,
+          }}
+        >
+          {notice}
+        </div>
+      )}
+
+      {tab === "overview" && overview && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+            gap: 12,
+          }}
+        >
+          {[
+            ["Pending Verifications", String(overview.pending_registrations)],
+            ["Guardian Links", String(overview.guardian_links)],
+            ["Active Batches", String(overview.active_batches)],
+            ["Competitions", String(overview.competitions)],
+            ["Pending Invoices", String(overview.pending_invoices)],
+            ["Open Admin Tasks", String(overview.open_tasks)],
+          ].map(([label, val]) => (
+            <div
+              key={label}
+              style={{
+                background: "#FAF6F0",
+                border: "1px solid rgba(74, 20, 34, 0.16)",
+                borderRadius: 14,
+                padding: 14,
+              }}
+            >
+              <div style={{ fontSize: "0.78rem", color: "#6B2D3D", fontWeight: 600 }}>
+                {label}
+              </div>
+              <div style={{ fontSize: "1.45rem", fontWeight: 800, marginTop: 4 }}>{val}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "tasks" && (
+        <div style={{ display: "grid", gap: 8 }}>
+          {tasks.length === 0 ? (
+            <p style={{ margin: 0, color: "#6B2D3D" }}>
+              No claimable tasks (or `admin.tasks.manage` permission not assigned).
+            </p>
+          ) : (
+            tasks.map((t) => (
+              <div
+                key={t.task_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    {t.task_type} ({t.object_id})
+                  </strong>
+                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    Status: <strong>{t.status}</strong> · Version {t.version}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {t.status === "OPEN" && (
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() =>
+                        void adminOpsApi
+                          .claimTask(token, t.task_id, t.version)
+                          .then(() => refreshAll())
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Claim failed")
+                          )
+                      }
+                    >
+                      Claim Task
+                    </button>
+                  )}
+                  {t.status === "CLAIMED" && (
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() =>
+                        void adminOpsApi
+                          .decideTask(
+                            token,
+                            t.task_id,
+                            t.version,
+                            "APPROVED",
+                            "Verified by Admin"
+                          )
+                          .then(() => refreshAll())
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Decision failed")
+                          )
+                      }
+                    >
+                      Approve
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === "registrations" && (
+        <div style={{ display: "grid", gap: 10 }}>
+          {registrations.length === 0 ? (
+            <p style={{ margin: 0, color: "#6B2D3D" }}>No registration applications yet.</p>
+          ) : (
+            registrations.map((r) => (
+              <div
+                key={r.application_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    [{r.application_type}] {r.full_name}
+                  </strong>{" "}
+                  <span style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    ({r.google_email} · {r.mobile})
+                  </span>
+                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    Status: <strong>{r.status}</strong> · Duplicate Flag:{" "}
+                    <strong>{r.duplicate_flag ? "YES" : "No"}</strong>
+                  </div>
+                </div>
+                {r.status !== "APPROVED" && (
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() => void handleVerifyRegistration(r.application_id, "APPROVED")}
+                    >
+                      Approve & Issue ID
+                    </button>
+                    <button
+                      type="button"
+                      style={{ ...btnStyle, background: "#8B5E34" }}
+                      onClick={() =>
+                        void handleVerifyRegistration(r.application_id, "CORRECTION_REQUIRED")
+                      }
+                    >
+                      Request Correction
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === "guardians" && (
+        <div style={{ display: "grid", gap: 8 }}>
+          {guardians.map((gl) => (
+            <div
+              key={gl.link_id}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "12px 14px",
+                borderRadius: 12,
+                background: "#FAF6F0",
+              }}
+            >
+              <div>
+                <strong>
+                  {gl.guardian_name} ({gl.relationship}) → {gl.athlete_name}
+                </strong>
+                <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                  {gl.guardian_email} · Status: <strong>{gl.verification_status}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                style={btnStyle}
+                onClick={() =>
+                  void adminOpsApi
+                    .updateGuardianLink(
+                      token,
+                      gl.link_id,
+                      gl.verification_status === "VERIFIED" ? "REVOKED" : "VERIFIED"
+                    )
+                    .then(() => refreshAll())
+                }
+              >
+                {gl.verification_status === "VERIFIED" ? "Revoke" : "Verify"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "batches" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <form
+            onSubmit={handleCreateBatch}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              required
+              style={inputStyle}
+              value={batchForm.academy_id}
+              onChange={(e) => setBatchForm({ ...batchForm, academy_id: e.target.value })}
+            >
+              <option value="">Select Academy</option>
+              {academies.map((a) => (
+                <option key={a.academy_id} value={a.academy_id}>
+                  {a.code} — {a.name}
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              placeholder="Batch Name"
+              style={inputStyle}
+              value={batchForm.name}
+              onChange={(e) => setBatchForm({ ...batchForm, name: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Category"
+              style={inputStyle}
+              value={batchForm.category}
+              onChange={(e) => setBatchForm({ ...batchForm, category: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Schedule Summary"
+              style={inputStyle}
+              value={batchForm.schedule_summary}
+              onChange={(e) =>
+                setBatchForm({ ...batchForm, schedule_summary: e.target.value })
+              }
+            />
+            <input
+              placeholder="Coach User ID (optional)"
+              style={inputStyle}
+              value={batchForm.coach_user_code}
+              onChange={(e) =>
+                setBatchForm({ ...batchForm, coach_user_code: e.target.value })
+              }
+            />
+            <button type="submit" style={btnStyle}>
+              Create Batch
+            </button>
+          </form>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            {batches.map((b) => (
+              <div
+                key={b.batch_id}
+                style={{ padding: "12px 14px", borderRadius: 12, background: "#FAF6F0" }}
+              >
+                <strong>
+                  {b.name} ({b.category})
+                </strong>
+                <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                  {b.schedule_summary} · Capacity {b.capacity} · Coach:{" "}
+                  <strong>{b.coach_user_code || "Unassigned"}</strong>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!coachAssignForm.batch_id) return;
+              setError(null);
+              setNotice(null);
+              void orgApi
+                .assignCoachToBatch(token, coachAssignForm)
+                .then(() => {
+                  setNotice(`Assigned coach ${coachAssignForm.coach_user_code} to batch.`);
+                  setCoachAssignForm((prev) => ({ ...prev, coach_user_code: "", is_substitute: false }));
+                  return refreshAll();
+                })
+                .catch((err) =>
+                  setError(err instanceof Error ? err.message : "Coach assignment failed.")
+                );
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              required
+              style={inputStyle}
+              value={coachAssignForm.batch_id}
+              onChange={(e) => setCoachAssignForm({ ...coachAssignForm, batch_id: e.target.value })}
+            >
+              <option value="">Select Batch for Coach Assignment</option>
+              {batches.map((b) => (
+                <option key={b.batch_id} value={b.batch_id}>
+                  {b.name} ({b.category})
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              placeholder="Coach User ID (IRSSPL-CO-...)"
+              style={inputStyle}
+              value={coachAssignForm.coach_user_code}
+              onChange={(e) =>
+                setCoachAssignForm({ ...coachAssignForm, coach_user_code: e.target.value })
+              }
+            />
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem" }}>
+              <input
+                type="checkbox"
+                checked={coachAssignForm.is_substitute}
+                onChange={(e) =>
+                  setCoachAssignForm({ ...coachAssignForm, is_substitute: e.target.checked })
+                }
+              />
+              Substitute Coach
+            </label>
+            <button type="submit" style={btnStyle}>
+              Assign Coach
+            </button>
+          </form>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>Academy Transfer Requests ({transfers.length})</strong>
+            {transfers.map((tr) => (
+              <div
+                key={tr.transfer_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    {tr.athlete_user_code}: {tr.from_academy_name || "Unassigned"} →{" "}
+                    {tr.to_academy_name || tr.to_academy_id}
+                  </strong>
+                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    Status: <strong>{tr.status}</strong> · Releasing: {tr.releasing_check_status} ·
+                    Receiving: {tr.receiving_check_status} · v{tr.version}
+                  </div>
+                </div>
+                {tr.status === "PENDING" && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {tr.releasing_check_status === "PENDING" && (
+                      <button
+                        type="button"
+                        style={btnStyle}
+                        onClick={() =>
+                          void orgApi
+                            .decideTransfer(token, tr.transfer_id, {
+                              check_side: "RELEASING",
+                              decision: "APPROVED",
+                              note: "Releasing academy cleared",
+                              expected_version: tr.version,
+                            })
+                            .then(() => refreshAll())
+                            .catch((err) =>
+                              setError(err instanceof Error ? err.message : "Transfer check failed.")
+                            )
+                        }
+                      >
+                        Approve Releasing
+                      </button>
+                    )}
+                    {tr.receiving_check_status === "PENDING" && (
+                      <button
+                        type="button"
+                        style={{ ...btnStyle, background: "#8B5E34" }}
+                        onClick={() =>
+                          void orgApi
+                            .decideTransfer(token, tr.transfer_id, {
+                              check_side: "RECEIVING",
+                              decision: "APPROVED",
+                              note: "Receiving academy capacity cleared",
+                              expected_version: tr.version,
+                            })
+                            .then(() => refreshAll())
+                            .catch((err) =>
+                              setError(err instanceof Error ? err.message : "Transfer check failed.")
+                            )
+                        }
+                      >
+                        Approve Receiving
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {personalCoaching.length > 0 && (
+              <>
+                <strong style={{ marginTop: 6 }}>
+                  Personal Coaching Requests ({personalCoaching.length})
+                </strong>
+                {personalCoaching.map((pc) => (
+                  <div
+                    key={pc.coaching_id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      padding: "10px 14px",
+                      borderRadius: 12,
+                      background: "#FAF6F0",
+                    }}
+                  >
+                    <div>
+                      <strong>
+                        {pc.athlete_user_code} ↔ {pc.coach_user_code}
+                      </strong>{" "}
+                      ({pc.academy_name}) · <strong>{pc.status}</strong>
+                    </div>
+                    {pc.status === "REQUESTED" && (
+                      <button
+                        type="button"
+                        style={btnStyle}
+                        onClick={() =>
+                          void orgApi
+                            .decidePersonalCoaching(token, pc.coaching_id, "ACTIVE")
+                            .then(() => refreshAll())
+                        }
+                      >
+                        Approve Assignment
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "safety_league" && (
+        <div style={{ display: "grid", gap: 18 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void safeLeaApi
+                .createSeason(token, seasonForm)
+                .then(() => {
+                  setNotice("League season created.");
+                  return refreshAll();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Season creation failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              placeholder="Season Code"
+              style={inputStyle}
+              value={seasonForm.season_code}
+              onChange={(e) => setSeasonForm({ ...seasonForm, season_code: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Season Name"
+              style={inputStyle}
+              value={seasonForm.name}
+              onChange={(e) => setSeasonForm({ ...seasonForm, name: e.target.value })}
+            />
+            <input
+              type="date"
+              required
+              style={inputStyle}
+              value={seasonForm.start_date}
+              onChange={(e) => setSeasonForm({ ...seasonForm, start_date: e.target.value })}
+            />
+            <input
+              type="date"
+              required
+              style={inputStyle}
+              value={seasonForm.end_date}
+              onChange={(e) => setSeasonForm({ ...seasonForm, end_date: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Create Season
+            </button>
+          </form>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!teamForm.season_id || !teamForm.academy_id) return;
+              void safeLeaApi
+                .createTeam(token, {
+                  ...teamForm,
+                  coach_user_code: teamForm.coach_user_code.trim() || undefined,
+                })
+                .then(() => {
+                  setNotice("Academy league team created.");
+                  setTeamForm((prev) => ({ ...prev, name: "", coach_user_code: "" }));
+                  return refreshAll();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Team creation failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <select
+              required
+              style={inputStyle}
+              value={teamForm.season_id}
+              onChange={(e) => setTeamForm({ ...teamForm, season_id: e.target.value })}
+            >
+              <option value="">Select Season</option>
+              {seasons.map((s) => (
+                <option key={s.season_id} value={s.season_id}>
+                  {s.season_code} — {s.name}
+                </option>
+              ))}
+            </select>
+            <select
+              required
+              style={inputStyle}
+              value={teamForm.academy_id}
+              onChange={(e) => setTeamForm({ ...teamForm, academy_id: e.target.value })}
+            >
+              <option value="">Select Academy</option>
+              {academies.map((a) => (
+                <option key={a.academy_id} value={a.academy_id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              placeholder="Team Name"
+              style={inputStyle}
+              value={teamForm.name}
+              onChange={(e) => setTeamForm({ ...teamForm, name: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Category"
+              style={inputStyle}
+              value={teamForm.category}
+              onChange={(e) => setTeamForm({ ...teamForm, category: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Create Academy Team
+            </button>
+          </form>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>League Teams ({teams.length})</strong>
+            {teams.map((tm) => (
+              <div
+                key={tm.team_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    {tm.name} ({tm.category})
+                  </strong>{" "}
+                  · {tm.academy_name} · <strong>{tm.status}</strong>
+                </div>
+                {tm.status !== "LOCKED" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void safeLeaApi
+                        .lockTeam(token, tm.team_id)
+                        .then(() => refreshAll())
+                        .catch((err) => setError(err instanceof Error ? err.message : "Lock failed."))
+                    }
+                  >
+                    Approve & Lock Roster
+                  </button>
+                )}
+              </div>
+            ))}
+
+            <strong style={{ marginTop: 6 }}>Safety & Safeguarding Incidents ({incidents.length})</strong>
+            {incidents.map((inc) => (
+              <div
+                key={inc.incident_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    [{inc.severity}] {inc.athlete_user_code} ({inc.scope_type})
+                  </strong>{" "}
+                  · {inc.description} · <strong>{inc.status}</strong>
+                </div>
+                {inc.status !== "RESOLVED" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void safeLeaApi
+                        .actionIncident(token, inc.incident_id, {
+                          status: inc.is_safeguarding && inc.severity === "CRITICAL" ? "ESCALATED_SUPER_ADMIN" : "RESOLVED",
+                          resolution_notes: "Triaged by Central Admin",
+                        })
+                        .then(() => refreshAll())
+                        .catch((err) => setError(err instanceof Error ? err.message : "Action failed."))
+                    }
+                  >
+                    {inc.is_safeguarding && inc.severity === "CRITICAL" ? "Escalate to Super Admin" : "Resolve"}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "events" && (
+        <div style={{ display: "grid", gap: 18 }}>
+          <form
+            onSubmit={handleCreateCompetition}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              placeholder="Event Code (e.g. IRSSPL-OPEN-26)"
+              style={inputStyle}
+              value={compForm.event_code}
+              onChange={(e) => setCompForm({ ...compForm, event_code: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Event Title"
+              style={inputStyle}
+              value={compForm.title}
+              onChange={(e) => setCompForm({ ...compForm, title: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Venue"
+              style={inputStyle}
+              value={compForm.venue}
+              onChange={(e) => setCompForm({ ...compForm, venue: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Schedule Competition
+            </button>
+          </form>
+
+          <form
+            onSubmit={handleCreateVenueQr}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              placeholder="Event Code for QR"
+              style={inputStyle}
+              value={qrForm.event_code}
+              onChange={(e) => setQrForm({ ...qrForm, event_code: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Event Title"
+              style={inputStyle}
+              value={qrForm.event_title}
+              onChange={(e) => setQrForm({ ...qrForm, event_title: e.target.value })}
+            />
+            <select
+              style={inputStyle}
+              value={qrForm.participant_type}
+              onChange={(e) =>
+                setQrForm({
+                  ...qrForm,
+                  participant_type: e.target.value as "EXTERNAL_ATHLETE" | "EXTERNAL_COACH",
+                })
+              }
+            >
+              <option value="EXTERNAL_ATHLETE">EXTERNAL_ATHLETE</option>
+              <option value="EXTERNAL_COACH">EXTERNAL_COACH</option>
+            </select>
+            <button type="submit" style={btnStyle}>
+              Issue External Venue QR
+            </button>
+          </form>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            {competitions.map((c) => (
+              <div
+                key={c.event_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    {c.event_code} — {c.title}
+                  </strong>
+                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    {c.venue} · Tier: {c.event_tier} · {c.status}
+                  </div>
+                </div>
+                {c.status !== "PUBLISHED" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void evtResApi
+                        .publishCompetition(token, c.event_id)
+                        .then(() => refreshAll())
+                        .catch((err) => setError(err instanceof Error ? err.message : "Publish failed."))
+                    }
+                  >
+                    Publish Event
+                  </button>
+                )}
+              </div>
+            ))}
+            {protests.map((pt) => (
+              <div
+                key={pt.protest_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>Protest by {pt.submitted_by_user_code}</strong>: {pt.reason} ·{" "}
+                  <strong>{pt.status}</strong>
+                </div>
+                {pt.status === "SUBMITTED" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void evtResApi
+                        .decideProtest(token, pt.protest_id, {
+                          status: "ACCEPTED",
+                          resolution_note: "Reviewed by Admin",
+                        })
+                        .then(() => refreshAll())
+                    }
+                  >
+                    Accept Protest
+                  </button>
+                )}
+              </div>
+            ))}
+            {venueQrs.map((q) => (
+              <div
+                key={q.qr_id}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#FAF6F0" }}
+              >
+                <strong>
+                  QR: {q.event_code} ({q.participant_type})
+                </strong>{" "}
+                · {q.status}
+              </div>
+            ))}
+            {results.map((r) => (
+              <div
+                key={r.result_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    #{r.position} {r.athlete_name} ({r.athlete_code})
+                  </strong>{" "}
+                  · {r.official_time_ms}ms · {r.result_status}
+                </div>
+                {!r.qualification_confirmed && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void adminOpsApi.confirmResult(token, r.result_id).then(() => refreshAll())
+                    }
+                  >
+                    Confirm Final Result
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "finance" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <form
+            onSubmit={handleCreateInvoice}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              type="email"
+              placeholder="Member Email"
+              style={inputStyle}
+              value={invForm.person_email}
+              onChange={(e) => setInvForm({ ...invForm, person_email: e.target.value })}
+            />
+            <input
+              placeholder="User ID (optional)"
+              style={inputStyle}
+              value={invForm.user_code}
+              onChange={(e) => setInvForm({ ...invForm, user_code: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Description"
+              style={inputStyle}
+              value={invForm.description}
+              onChange={(e) => setInvForm({ ...invForm, description: e.target.value })}
+            />
+            <input
+              type="number"
+              min={100}
+              required
+              placeholder="Amount (paise)"
+              style={inputStyle}
+              value={invForm.amount_minor}
+              onChange={(e) =>
+                setInvForm({ ...invForm, amount_minor: Number(e.target.value) || 100 })
+              }
+            />
+            <button type="submit" style={btnStyle}>
+              Issue Invoice
+            </button>
+          </form>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            {invoices.map((inv) => (
+              <div
+                key={inv.invoice_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    {inv.invoice_number} — {inv.description}
+                  </strong>
+                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    {inv.person_email} · {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
+                    <strong>{inv.status}</strong>
+                  </div>
+                </div>
+                {inv.status === "PENDING" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void adminOpsApi
+                        .markInvoicePaid(token, inv.invoice_id, `TXN-${Date.now()}`)
+                        .then(() => refreshAll())
+                    }
+                  >
+                    Record Paid
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>Memberships & Digital Credentials ({memberships.length})</strong>
+            {memberships.map((m) => (
+              <div
+                key={m.user_code}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    {m.full_name} ({m.user_code})
+                  </strong>
+                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                    {m.member_type} · Status: <strong>{m.status}</strong>
+                    {m.card_number ? ` · Card: ${m.card_number}` : ""}
+                    {m.academy_name ? ` · ${m.academy_name}` : ""}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {m.status === "PENDING_PAYMENT" && m.membership_id && (
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() =>
+                        void membershipApi
+                          .activateMembership(token, m.membership_id!)
+                          .then(() => refreshAll())
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Activation blocked.")
+                          )
+                      }
+                    >
+                      Verify & Activate
+                    </button>
+                  )}
+                  {m.status === "ACTIVE" && (
+                    <button
+                      type="button"
+                      style={{ ...btnStyle, background: "#7A1C24" }}
+                      onClick={() =>
+                        void membershipApi
+                          .revokeCredential(token, m.user_code, "Revoked by Central Admin")
+                          .then(() => refreshAll())
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Revocation failed.")
+                          )
+                      }
+                    >
+                      Revoke Credential
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {reconcile && (
+            <div style={{ padding: 14, borderRadius: 12, background: "#FAF6F0", fontSize: "0.86rem" }}>
+              <strong>Double-Entry Ledger Reconciliation:</strong>{" "}
+              {reconcile.ledger_balanced ? "BALANCED" : "UNBALANCED"} · Debits: INR{" "}
+              {(reconcile.ledger_debits_minor / 100).toFixed(2)} · Credits: INR{" "}
+              {(reconcile.ledger_credits_minor / 100).toFixed(2)} · Net Cash: INR{" "}
+              {(reconcile.net_cash_minor / 100).toFixed(2)}
+            </div>
+          )}
+
+          {refunds.length > 0 && (
+            <div style={{ display: "grid", gap: 8 }}>
+              <strong>Refund Queue ({refunds.length})</strong>
+              {refunds.map((rf) => (
+                <div
+                  key={rf.refund_id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "10px 14px",
+                    borderRadius: 12,
+                    background: "#FAF6F0",
+                  }}
+                >
+                  <div>
+                    <strong>{rf.requested_by_user_code}</strong> · INR{" "}
+                    {(rf.amount_minor / 100).toFixed(2)} · {rf.reason} ·{" "}
+                    <strong>{rf.status}</strong>
+                  </div>
+                  {rf.status === "REQUESTED" && (
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() =>
+                        void bilFinSpnApi
+                          .decideRefund(token, rf.refund_id, {
+                            decision: "APPROVED",
+                            expected_version: rf.version,
+                          })
+                          .then(() => refreshAll())
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Refund failed.")
+                          )
+                      }
+                    >
+                      Approve Refund
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>Sponsorships & Contracts ({sponsors.length} leads / {contracts.length} contracts)</strong>
+            {contracts.map((c) => (
+              <div
+                key={c.contract_id}
+                style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+              >
+                <strong>{c.contract_code}</strong> · {c.sponsor_name} ({c.industry}) ·{" "}
+                {c.exclusive ? "EXCLUSIVE" : "Non-Exclusive"} · <strong>{c.status}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "cms_prv_off" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void comPrvOffApi
+                .createAnnouncement(token, annForm)
+                .then((res) => comPrvOffApi.publishAnnouncement(token, res.announcement_id))
+                .then(() => {
+                  setNotice("Announcement created and published to Public Website.");
+                  setAnnForm({ slug: "", title: "", summary: "", body: "", category: "NEWS" });
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Publish failed."));
+            }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 10,
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <input
+              required
+              placeholder="Slug (e.g. pune-trials-26)"
+              style={inputStyle}
+              value={annForm.slug}
+              onChange={(e) => setAnnForm({ ...annForm, slug: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Title"
+              style={inputStyle}
+              value={annForm.title}
+              onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Summary"
+              style={inputStyle}
+              value={annForm.summary}
+              onChange={(e) => setAnnForm({ ...annForm, summary: e.target.value })}
+            />
+            <input
+              required
+              placeholder="Body"
+              style={inputStyle}
+              value={annForm.body}
+              onChange={(e) => setAnnForm({ ...annForm, body: e.target.value })}
+            />
+            <button type="submit" style={btnStyle}>
+              Publish Announcement
+            </button>
+          </form>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <strong>Privacy Requests ({privacyReqs.length})</strong>
+            {privacyReqs.map((pr) => (
+              <div
+                key={pr.request_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    [{pr.request_type}] {pr.user_code}
+                  </strong>{" "}
+                  · {pr.details} · <strong>{pr.status}</strong>
+                </div>
+                {pr.status === "SUBMITTED" && (
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void comPrvOffApi
+                        .decidePrivacyRequest(token, pr.request_id, {
+                          decision: "COMPLETED",
+                          decision_note: "Processed by Admin",
+                        })
+                        .then(() => refreshAll())
+                        .catch((err) => setError(err instanceof Error ? err.message : "Blocked."))
+                    }
+                  >
+                    Complete Request
+                  </button>
+                )}
+              </div>
+            ))}
+
+            <strong style={{ marginTop: 6 }}>Offline Sync Conflicts ({syncConflicts.length})</strong>
+            {syncConflicts.map((sc) => (
+              <div
+                key={sc.operation_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div>
+                  <strong>
+                    {sc.entity_type} ({sc.device_id})
+                  </strong>{" "}
+                  · {sc.conflict_reason}
+                </div>
+                <button
+                  type="button"
+                  style={btnStyle}
+                  onClick={() =>
+                    void comPrvOffApi
+                      .resolveSyncConflict(token, sc.operation_id, {
+                        resolution: "KEEP_SERVER",
+                        note: "Server record kept after review",
+                      })
+                      .then(() => refreshAll())
+                  }
+                >
+                  Keep Server Record
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AdminPortalPage() {
+  return (
+    <ProtectedPortalGate
+      portalName="IRSSPL Central Admin Portal"
+      roleLabel="CENTRAL ADMIN"
+      expectedRole="ADMIN"
+      subtitle="Sign in with your Central Admin email and password."
+      navItems={TABS}
+      defaultNavKey="overview"
+    >
+      {(user, token, activeTab) => (
+        <AdminWorkspace user={user} token={token} activeTab={activeTab as TabKey} />
+      )}
+    </ProtectedPortalGate>
+  );
+}
