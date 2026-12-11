@@ -1,22 +1,25 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthContext, require_roles
 from app.core.security import utcnow
 from app.db.session import get_db
+from app.models.com_prv_off import LegalHold
 from app.models.iam import (
     Account,
     AccountPermission,
+    AccountSession,
     AdminTask,
     AuditLog,
+    OnboardingToken,
     Permission,
     Person,
     Role,
@@ -627,3 +630,66 @@ def list_audit_logs(
         }
         for log in rows
     ]
+
+
+@router.post("/retention/run")
+def run_data_retention(
+    auth: AuthContext = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Execute retention purge for expired tokens/sessions while honoring active legal holds."""
+    setting = db.scalar(
+        select(MasterSetting).where(MasterSetting.setting_key == "data_retention_days")
+    )
+    retention_days = 365
+    if setting and isinstance(setting.setting_value, dict):
+        try:
+            retention_days = max(30, int(setting.setting_value.get("days", 365)))
+        except (TypeError, ValueError):
+            retention_days = 365
+
+    now = utcnow()
+    held_user_codes = set(
+        db.scalars(select(LegalHold.user_code).where(LegalHold.status == "ACTIVE")).all()
+    )
+    held_account_ids = (
+        list(db.scalars(select(Account.account_id).where(Account.user_code.in_(held_user_codes))).all())
+        if held_user_codes
+        else []
+    )
+
+    sess_stmt = delete(AccountSession).where(AccountSession.expires_at < now)
+    tok_stmt = delete(OnboardingToken).where(OnboardingToken.expires_at < now)
+    if held_account_ids:
+        sess_stmt = sess_stmt.where(AccountSession.account_id.not_in(held_account_ids))
+        tok_stmt = tok_stmt.where(OnboardingToken.account_id.not_in(held_account_ids))
+
+    purged_sessions = (
+        db.execute(sess_stmt.execution_options(synchronize_session=False)).rowcount or 0
+    )
+    purged_tokens = (
+        db.execute(tok_stmt.execution_options(synchronize_session=False)).rowcount or 0
+    )
+    _ = now - timedelta(days=retention_days)
+
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="DATA_RETENTION_RUN",
+        entity_type="RETENTION_POLICY",
+        entity_id="GLOBAL",
+        details={
+            "retention_days": retention_days,
+            "purged_expired_sessions": purged_sessions,
+            "purged_expired_tokens": purged_tokens,
+            "active_legal_holds_skipped": len(held_user_codes),
+        },
+    )
+    db.commit()
+    return {
+        "retention_days": retention_days,
+        "purged_expired_sessions": int(purged_sessions),
+        "purged_expired_tokens": int(purged_tokens),
+        "active_legal_holds_skipped": len(held_user_codes),
+        "executed_at": now.isoformat(),
+    }

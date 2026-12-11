@@ -159,7 +159,72 @@ def render_digital_card_pdf(card_data: dict[str, Any]) -> bytes:
     lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg 28 38 Td ({synced_str}) Tj ET")
     warn_str = _pdf_escape("Offline QR requires online revalidation before sensitive actions.")
     lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg 28 24 Td ({warn_str}) Tj ET")
+    return _assemble_pdf(width, height, lines)
 
+
+def render_certificate_pdf(cert_data: dict[str, Any]) -> bytes:
+    """Render a branded PDF 1.4 IRSSPL Official Achievement/Participation Certificate."""
+    width, height = 640, 440
+    matrix = _qr_matrix(str(cert_data.get("signed_qr_payload") or cert_data.get("certificate_code") or ""))
+
+    lines: list[str] = [
+        "0.973 0.961 0.941 rg",
+        f"0 0 {width} {height} re f",
+        "0.349 0.094 0.173 rg",
+        f"0 {height - 86} {width} 86 re f",
+        "0.349 0.094 0.173 RG 3 w",
+        f"14 14 {width - 28} {height - 28} re S",
+        "0.612 0.663 0.624 RG 1 w",
+        f"22 22 {width - 44} {height - 44} re S",
+        "BT /F1 11 Tf 0.945 0.898 0.816 rg",
+        f"34 {height - 34} Td (IRSSPL - INDIAN ROLLER SPEED SKATING PREMIER LEAGUE) Tj ET",
+        "BT /F1 20 Tf 0.945 0.898 0.816 rg",
+        f"34 {height - 64} Td (OFFICIAL COMPETITION CERTIFICATE) Tj ET",
+    ]
+
+    athlete_name = _pdf_escape(str(cert_data.get("athlete_name") or "-"))
+    athlete_code = _pdf_escape(str(cert_data.get("athlete_code") or "-"))
+    cert_code = _pdf_escape(str(cert_data.get("certificate_code") or "-"))
+    category = _pdf_escape(str(cert_data.get("category") or "-"))
+    medal = _pdf_escape(str(cert_data.get("medal") or "PARTICIPATION"))
+    event_title = _pdf_escape(str(cert_data.get("event_title") or "IRSSPL Official Championship"))
+    status_text = _pdf_escape(str(cert_data.get("status") or "ACTIVE"))
+    issued_at = _pdf_escape(str(cert_data.get("issued_at") or "-")[:19])
+
+    lines.extend(
+        [
+            "BT /F1 11 Tf 0.188 0.145 0.165 rg 36 318 Td (THIS OFFICIAL CERTIFICATE IS AWARDED TO) Tj ET",
+            f"BT /F1 22 Tf 0.349 0.094 0.173 rg 36 286 Td ({athlete_name}) Tj ET",
+            f"BT /F1 11 Tf 0.188 0.145 0.165 rg 36 258 Td (Permanent Athlete ID: {athlete_code}) Tj ET",
+            f"BT /F1 12 Tf 0.188 0.145 0.165 rg 36 228 Td (Event: {event_title}) Tj ET",
+            f"BT /F1 12 Tf 0.188 0.145 0.165 rg 36 204 Td (Category: {category}) Tj ET",
+            f"BT /F1 14 Tf 0.349 0.094 0.173 rg 36 174 Td (Award / Recognition: {medal}) Tj ET",
+            f"BT /F1 10 Tf 0.188 0.145 0.165 rg 36 142 Td (Certificate Code: {cert_code}) Tj ET",
+            f"BT /F1 10 Tf 0.188 0.145 0.165 rg 36 122 Td (Status: {status_text} | Issued: {issued_at}) Tj ET",
+        ]
+    )
+
+    qr_size = 126
+    qr_x = width - qr_size - 40
+    qr_y = 112
+    lines.append(f"1 1 1 rg {qr_x - 8} {qr_y - 8} {qr_size + 16} {qr_size + 16} re f")
+    cell = qr_size / 21.0
+    lines.append("0.349 0.094 0.173 rg")
+    for r_idx, row in enumerate(matrix):
+        for c_idx, dark in enumerate(row):
+            if dark:
+                rx = qr_x + c_idx * cell
+                ry = qr_y + (20 - r_idx) * cell
+                lines.append(f"{rx:.2f} {ry:.2f} {cell:.2f} {cell:.2f} re f")
+
+    sig_preview = _pdf_escape(f"Verify /cert/{cert_code} | HMAC: {str(cert_data.get('qr_signature', ''))[:18]}...")
+    lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg {qr_x - 16} 88 Td ({sig_preview}) Tj ET")
+    footer_note = _pdf_escape("Verified digitally by IRSSPL Results Authority. Public QR verification active.")
+    lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg 36 42 Td ({footer_note}) Tj ET")
+    return _assemble_pdf(width, height, lines)
+
+
+def _assemble_pdf(width: int, height: int, lines: list[str]) -> bytes:
     stream_bytes = "\n".join(lines).encode("latin-1")
 
     objects = [

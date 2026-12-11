@@ -11,9 +11,11 @@ from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models.admin_ops import Competition
+from app.models.admin_ops import Batch, Competition
 from app.models.evt_res import CategoryTemplate, EventCategory, Race, RaceTiming
 from app.models.iam import Account, AccountSession, Person, Role
+from app.models.org_mem import BatchEnrollment
+from app.models.superadmin import Academy
 from app.services.iam_service import ensure_roles_and_permissions
 
 
@@ -95,6 +97,47 @@ def test_step6_5_cms_notifications_privacy_legal_holds_and_offline_sync() -> Non
                 created_by_account_id=ad_acc.account_id,
             )
             db.add(comp)
+            db.flush()
+
+            acad = Academy(
+                code="ACAD-PUN-65",
+                name="IRSSPL Pune Sync Academy",
+                address="Balewadi Track",
+                city="Pune",
+                district="Pune",
+                state="Maharashtra",
+                pin_code="411045",
+                capacity=120,
+                status="ACTIVE",
+                created_by_account_id=sa_acc.account_id,
+            )
+            db.add(acad)
+            db.flush()
+
+            batch = Batch(
+                academy_id=acad.academy_id,
+                name="Pune Morning",
+                category="Speed",
+                schedule_summary="Daily 06:00-07:30",
+                capacity=30,
+                coach_user_code="IRSSPL-CO-650001",
+                status="ACTIVE",
+                created_by_account_id=ad_acc.account_id,
+            )
+            db.add(batch)
+            db.flush()
+
+            db.add(
+                BatchEnrollment(
+                    athlete_user_code="IRSSPL-ST-650001",
+                    academy_id=acad.academy_id,
+                    batch_id=batch.batch_id,
+                    enrollment_type="PRIMARY",
+                    starts_on=datetime.now(timezone.utc).date(),
+                    status="ACTIVE",
+                    approved_by_account_id=ad_acc.account_id,
+                )
+            )
             db.flush()
 
             tpl = CategoryTemplate(

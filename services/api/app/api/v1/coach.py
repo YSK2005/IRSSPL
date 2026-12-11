@@ -13,9 +13,20 @@ from app.core.deps import AuthContext, require_roles
 from app.db.session import get_db
 from app.models.admin_ops import Batch
 from app.models.coach_portal import CoachLap, PerformanceAssessment
-from app.models.org_mem import CoachAssignment
+from app.models.com_prv_off import Notification
+from app.models.iam import Account
+from app.models.org_mem import BatchEnrollment, CoachAssignment
 from app.models.registration import RegistrationApplication
+from app.models.safe_lea import ActivityRestriction, MedicalProfile
 from app.models.student_portal import AttendanceRecord, EventEntry, TimingRecord
+from app.services.coach_scope import (
+    assert_coach_can_access_athlete,
+    assert_coach_can_access_attendance,
+    ensure_approved_coach,
+    ensure_external_coach_event_scope,
+    get_coach_scope,
+    is_external_coach_context,
+)
 from app.services.iam_service import record_audit
 
 router = APIRouter(prefix="/coach", tags=["coach"])
@@ -54,11 +65,18 @@ class ByocRespondRequest(BaseModel):
     decision: Literal["COACH_CONFIRMED", "DECLINED"]
 
 
+class BatchScheduleNoticeRequest(BaseModel):
+    notice_type: Literal["RESCHEDULE", "CANCEL", "SUBSTITUTE_REQUEST"]
+    session_date: date
+    details: str = Field(min_length=3, max_length=300)
+
+
 @router.get("/overview")
 def get_coach_overview(
     auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    restricted_mode = is_external_coach_context(auth)
     reg = db.scalar(
         select(RegistrationApplication)
         .where(
@@ -67,22 +85,24 @@ def get_coach_overview(
         )
         .order_by(RegistrationApplication.created_at.desc())
     )
-    assigned_batch_ids = set(
-        db.scalars(
-            select(Batch.batch_id).where(
-                Batch.coach_user_code == auth.account.user_code,
-                Batch.status == "ACTIVE",
-            )
-        ).all()
-    ) | set(
-        db.scalars(
-            select(CoachAssignment.batch_id).where(
-                CoachAssignment.coach_user_code == auth.account.user_code,
-                CoachAssignment.status == "ACTIVE",
-            )
-        ).all()
-    )
-    assigned_batches = len(assigned_batch_ids)
+    assigned_batches = 0
+    if not restricted_mode:
+        assigned_batch_ids = set(
+            db.scalars(
+                select(Batch.batch_id).where(
+                    Batch.coach_user_code == auth.account.user_code,
+                    Batch.status == "ACTIVE",
+                )
+            ).all()
+        ) | set(
+            db.scalars(
+                select(CoachAssignment.batch_id).where(
+                    CoachAssignment.coach_user_code == auth.account.user_code,
+                    CoachAssignment.status == "ACTIVE",
+                )
+            ).all()
+        )
+        assigned_batches = len(assigned_batch_ids)
     pending_byoc = (
         db.scalar(
             select(func.count(EventEntry.entry_id)).where(
@@ -93,17 +113,26 @@ def get_coach_overview(
         or 0
     )
     assessments_count = (
-        db.scalar(
-            select(func.count(PerformanceAssessment.assessment_id)).where(
-                PerformanceAssessment.coach_user_code == auth.account.user_code
+        0
+        if restricted_mode
+        else (
+            db.scalar(
+                select(func.count(PerformanceAssessment.assessment_id)).where(
+                    PerformanceAssessment.coach_user_code == auth.account.user_code
+                )
             )
+            or 0
         )
-        or 0
     )
     return {
         "user_code": auth.account.user_code,
         "account_status": auth.account.status,
-        "verification_status": reg.status if reg else "VERIFIED",
+        "restricted_mode": restricted_mode,
+        "verification_status": (
+            "EXTERNAL_EVENT_VERIFIED"
+            if restricted_mode
+            else (reg.status if reg else "VERIFIED")
+        ),
         "assigned_batches": assigned_batches,
         "pending_byoc": pending_byoc,
         "assessments_count": assessments_count,
@@ -115,6 +144,7 @@ def list_assigned_batches(
     auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    ensure_approved_coach(auth, db)
     stmt = select(Batch).where(Batch.status == "ACTIVE").order_by(Batch.created_at.desc())
     if auth.role_code == "COACH":
         assigned_ids = db.scalars(
@@ -148,12 +178,20 @@ def list_assigned_batches(
 
 @router.get("/attendance")
 def list_coach_attendance(
-    _auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    rows = db.scalars(
-        select(AttendanceRecord).order_by(AttendanceRecord.session_date.desc()).limit(50)
-    ).all()
+    ensure_approved_coach(auth, db)
+    stmt = select(AttendanceRecord)
+    if auth.role_code == "COACH":
+        batch_names, athlete_codes = get_coach_scope(db, auth.account.user_code)
+        if not batch_names or not athlete_codes:
+            return []
+        stmt = stmt.where(
+            AttendanceRecord.batch_name.in_(batch_names),
+            AttendanceRecord.user_code.in_(athlete_codes),
+        )
+    rows = db.scalars(stmt.order_by(AttendanceRecord.session_date.desc()).limit(50)).all()
     return [
         {
             "attendance_id": str(a.attendance_id),
@@ -173,10 +211,18 @@ def mark_attendance(
     auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    target_user = payload.user_code.strip()
+    target_batch = payload.batch_name.strip()
+    assert_coach_can_access_attendance(
+        db,
+        auth,
+        athlete_user_code=target_user,
+        batch_name=target_batch,
+    )
     existing = db.scalar(
         select(AttendanceRecord).where(
-            AttendanceRecord.user_code == payload.user_code.strip(),
-            AttendanceRecord.batch_name == payload.batch_name.strip(),
+            AttendanceRecord.user_code == target_user,
+            AttendanceRecord.batch_name == target_batch,
             AttendanceRecord.session_date == payload.session_date,
         )
     )
@@ -209,15 +255,17 @@ def mark_attendance(
 
 @router.get("/timings")
 def list_coach_timings(
-    _auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    rows = db.scalars(
-        select(TimingRecord)
-        .where(TimingRecord.is_official.is_(False))
-        .order_by(TimingRecord.recorded_at.desc())
-        .limit(50)
-    ).all()
+    ensure_approved_coach(auth, db)
+    stmt = select(TimingRecord).where(TimingRecord.is_official.is_(False))
+    if auth.role_code == "COACH":
+        _, athlete_codes = get_coach_scope(db, auth.account.user_code)
+        if not athlete_codes:
+            return []
+        stmt = stmt.where(TimingRecord.user_code.in_(athlete_codes))
+    rows = db.scalars(stmt.order_by(TimingRecord.recorded_at.desc()).limit(50)).all()
     return [
         {
             "timing_id": str(t.timing_id),
@@ -237,6 +285,11 @@ def record_training_timing(
     auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_coach_can_access_athlete(
+        db,
+        auth,
+        athlete_user_code=payload.athlete_user_code.strip(),
+    )
     rec = TimingRecord(
         user_code=payload.athlete_user_code.strip(),
         session_label=payload.session_label.strip(),
@@ -278,6 +331,7 @@ def list_assessments(
     auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    ensure_approved_coach(auth, db)
     stmt = select(PerformanceAssessment).order_by(PerformanceAssessment.created_at.desc())
     if auth.role_code == "COACH":
         stmt = stmt.where(PerformanceAssessment.coach_user_code == auth.account.user_code)
@@ -302,6 +356,11 @@ def create_assessment(
     auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    assert_coach_can_access_athlete(
+        db,
+        auth,
+        athlete_user_code=payload.athlete_user_code.strip(),
+    )
     rec = PerformanceAssessment(
         athlete_user_code=payload.athlete_user_code.strip(),
         coach_user_code=auth.account.user_code,
@@ -352,6 +411,8 @@ def respond_byoc_request(
     auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if not is_external_coach_context(auth):
+        ensure_approved_coach(auth, db)
     try:
         eid = uuid.UUID(entry_id)
     except ValueError as exc:
@@ -359,6 +420,10 @@ def respond_byoc_request(
     entry = db.get(EventEntry, eid)
     if entry is None:
         raise HTTPException(status_code=404, detail="BYOC entry not found.")
+    if is_external_coach_context(auth):
+        ensure_external_coach_event_scope(
+            db, auth, event_id=entry.event_id, athlete_user_code=entry.athlete_user_code
+        )
 
     if auth.role_code == "COACH" and entry.coach_user_code != auth.account.user_code:
         raise HTTPException(
@@ -377,3 +442,120 @@ def respond_byoc_request(
     )
     db.commit()
     return {"entry_id": str(entry.entry_id), "byoc_status": entry.byoc_status}
+
+
+@router.get("/students/{athlete_user_code}/emergency-medical")
+def get_scoped_athlete_emergency_medical(
+    athlete_user_code: str,
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Need-to-know emergency & safety clearance view for assigned coach (excludes clinical notes)."""
+    code = athlete_user_code.strip()
+    if auth.role_code == "COACH":
+        assert_coach_can_access_athlete(db, auth, athlete_user_code=code)
+
+    med = db.scalar(select(MedicalProfile).where(MedicalProfile.athlete_user_code == code))
+    restriction = db.scalar(
+        select(ActivityRestriction)
+        .where(
+            ActivityRestriction.athlete_user_code == code,
+            ActivityRestriction.status == "ACTIVE",
+        )
+        .order_by(ActivityRestriction.created_at.desc())
+    )
+    return {
+        "athlete_user_code": code,
+        "blood_group": med.blood_group if med else None,
+        "allergies": med.allergies if med else None,
+        "emergency_contact_name": med.emergency_contact_name if med else "Not on file",
+        "emergency_contact_phone": med.emergency_contact_phone if med else "-",
+        "fitness_declared": med.fitness_declared if med else False,
+        "clearance_status": med.clearance_status if med else "PENDING_REVIEW",
+        "active_restriction_reason": restriction.reason if restriction else None,
+    }
+
+
+@router.post("/batches/{batch_id}/schedule-notice", status_code=status.HTTP_201_CREATED)
+def send_batch_schedule_notice(
+    batch_id: str,
+    payload: BatchScheduleNoticeRequest,
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    if not is_external_coach_context(auth):
+        ensure_approved_coach(auth, db)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="External coaches cannot manage internal academy batch schedules.",
+        )
+    try:
+        bid = uuid.UUID(batch_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Batch not found.") from exc
+    batch = db.get(Batch, bid)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Batch not found.")
+
+    if auth.role_code == "COACH":
+        has_assignment = (
+            batch.coach_user_code == auth.account.user_code
+            or db.scalar(
+                select(CoachAssignment).where(
+                    CoachAssignment.batch_id == batch.batch_id,
+                    CoachAssignment.coach_user_code == auth.account.user_code,
+                    CoachAssignment.status == "ACTIVE",
+                )
+            )
+            is not None
+        )
+        if not has_assignment:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not assigned to this batch.",
+            )
+
+    enrollments = db.scalars(
+        select(BatchEnrollment).where(
+            BatchEnrollment.batch_id == batch.batch_id,
+            BatchEnrollment.status == "ACTIVE",
+        )
+    ).all()
+    notified_count = 0
+    for p in enrollments:
+        athlete_acc = db.scalar(select(Account).where(Account.user_code == p.athlete_user_code))
+        if athlete_acc is None:
+            continue
+        db.add(
+            Notification(
+                account_id=athlete_acc.account_id,
+                user_code=athlete_acc.user_code,
+                channel="IN_APP",
+                event_key=f"batch_notice:{batch.batch_id}:{uuid.uuid4().hex[:8]}",
+                title=f"{batch.name}: {payload.notice_type.replace('_', ' ')} ({payload.session_date.isoformat()})",
+                message=payload.details.strip(),
+                status="DELIVERED",
+            )
+        )
+        notified_count += 1
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="BATCH_SCHEDULE_NOTICE",
+        entity_type="BATCH",
+        entity_id=str(batch.batch_id),
+        details={
+            "notice_type": payload.notice_type,
+            "session_date": payload.session_date.isoformat(),
+            "notified_athletes": notified_count,
+        },
+    )
+    db.commit()
+    return {
+        "batch_id": str(batch.batch_id),
+        "batch_name": batch.name,
+        "notice_type": payload.notice_type,
+        "session_date": payload.session_date.isoformat(),
+        "notified_athletes_count": notified_count,
+    }

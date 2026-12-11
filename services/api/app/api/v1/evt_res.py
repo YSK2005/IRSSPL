@@ -5,9 +5,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthContext, get_current_auth, require_roles
@@ -31,10 +31,14 @@ from app.models.evt_res import (
 )
 from app.models.iam import Account, Person
 from app.models.org_mem import AthleteAcademyProfile
-from app.models.registration import ExternalRegistration
+from app.models.registration import ExternalRegistration, GuardianLink
 from app.models.student_portal import EventEntry, Membership
 from app.models.superadmin import Academy
-from app.services.card_export_service import sign_card_payload
+from app.services.card_export_service import render_certificate_pdf, sign_card_payload
+from app.services.coach_scope import (
+    ensure_external_coach_event_scope,
+    is_external_coach_context,
+)
 from app.services.iam_service import record_audit
 
 router = APIRouter(tags=["events-race-results"])
@@ -908,6 +912,18 @@ def record_event_checkin(
             return {"checkin_id": str(dup.checkin_id), "status": dup.status, "deduplicated": True}
 
     ref = payload.participant_ref.strip()
+    if is_external_coach_context(auth):
+        ensure_external_coach_event_scope(
+            db,
+            auth,
+            event_id=eid,
+            athlete_user_code=ref if payload.participant_type == "ATHLETE" else None,
+        )
+        if payload.participant_type == "COACH" and ref != auth.account.user_code:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="External coaches can only check in themselves or their associated athletes.",
+            )
     if payload.participant_type == "COACH":
         ec = db.scalar(
             select(EventCoach).where(EventCoach.event_id == eid, EventCoach.coach_code == ref)
@@ -954,6 +970,11 @@ def record_official_race_timing(
         raise HTTPException(status_code=404, detail="Race not found.")
 
     if auth.role_code == "COACH":
+        if is_external_coach_context(auth):
+            raise HTTPException(
+                status_code=403,
+                detail="External coaches cannot record official competition timings.",
+            )
         appointed = db.scalar(
             select(OfficialAssignment).where(
                 OfficialAssignment.event_id == race.event_id,
@@ -1387,3 +1408,99 @@ def public_verify_certificate(
         "revoked_reason": cert.revoked_reason,
         "issued_at": cert.issued_at.isoformat(),
     }
+
+
+def _guardian_linked_athlete_codes(db: Session, auth: AuthContext) -> set[str]:
+    person = db.get(Person, auth.account.person_id)
+    email = (person.email if person and person.email else "").strip().lower()
+    links = db.scalars(
+        select(GuardianLink).where(
+            GuardianLink.verification_status == "VERIFIED",
+            or_(
+                GuardianLink.guardian_account_id == auth.account.account_id,
+                GuardianLink.guardian_email == email,
+            ),
+        )
+    ).all()
+    codes: set[str] = set()
+    for link in links:
+        child = db.scalar(
+            select(Account).where(Account.person_id == link.athlete_person_id)
+        )
+        if child is not None:
+            codes.add(child.user_code)
+    return codes
+
+
+@router.get("/certificates/me")
+def list_my_certificates(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    stmt = select(Certificate).order_by(Certificate.issued_at.desc())
+    if auth.role_code not in {"ADMIN", "SUPER_ADMIN"}:
+        allowed_codes = {auth.account.user_code} | _guardian_linked_athlete_codes(db, auth)
+        stmt = stmt.where(Certificate.athlete_code.in_(sorted(allowed_codes)))
+    certs = db.scalars(stmt.limit(100)).all()
+    return [
+        {
+            "certificate_id": str(c.certificate_id),
+            "certificate_code": c.certificate_code,
+            "event_id": str(c.event_id),
+            "athlete_code": c.athlete_code,
+            "athlete_name": c.athlete_name,
+            "category": c.category,
+            "medal": c.medal,
+            "status": c.status,
+            "revoked_reason": c.revoked_reason,
+            "issued_at": c.issued_at.isoformat(),
+            "download_pdf_url": f"/api/v1/certificates/{c.certificate_code}/export?format=pdf",
+        }
+        for c in certs
+    ]
+
+
+@router.get("/certificates/{certificate_code}/export")
+def export_certificate_pdf(
+    certificate_code: str,
+    format: Literal["pdf"] = Query(default="pdf"),
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> Response:
+    _ = format
+    cert = db.scalar(
+        select(Certificate).where(Certificate.certificate_code == certificate_code.strip().upper())
+    )
+    if cert is None:
+        raise HTTPException(status_code=404, detail="Certificate not found.")
+    if auth.role_code not in {"ADMIN", "SUPER_ADMIN"}:
+        allowed_codes = {auth.account.user_code} | _guardian_linked_athlete_codes(db, auth)
+        if cert.athlete_code not in allowed_codes:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not authorized to export this certificate.",
+            )
+    comp = db.get(Competition, cert.event_id)
+    pdf_bytes = render_certificate_pdf(
+        {
+            "certificate_code": cert.certificate_code,
+            "athlete_code": cert.athlete_code,
+            "athlete_name": cert.athlete_name,
+            "event_title": comp.title if comp else "IRSSPL Official Competition",
+            "category": cert.category,
+            "medal": cert.medal,
+            "status": cert.status,
+            "issued_at": cert.issued_at.isoformat(),
+            "signed_qr_payload": cert.signed_qr_payload,
+            "qr_signature": cert.qr_signature,
+        }
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{cert.certificate_code}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )

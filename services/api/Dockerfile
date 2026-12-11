@@ -15,7 +15,7 @@ COPY services/api/alembic.ini ./alembic.ini
 COPY services/api/alembic ./alembic
 COPY services/api/app ./app
 
-RUN chown -R irsspl:irsspl /app
+RUN mkdir -p /app/_object_store /app/.local_uploads && chown -R irsspl:irsspl /app
 USER irsspl
 
 EXPOSE 8000

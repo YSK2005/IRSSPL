@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import uuid
 from pathlib import Path
 from typing import Any, Literal
@@ -17,6 +16,7 @@ from app.core.security import utcnow
 from app.db.session import get_db
 from app.models.ops_extra import OutboxEvent, StoredFile, SupportTicket
 from app.services.iam_service import record_audit
+from app.services.object_storage import get_object, put_object
 
 router = APIRouter(tags=["files-and-support"])
 
@@ -28,15 +28,6 @@ _ALLOWED_MIME_TYPES = {
     "image/webp",
 }
 _MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
-
-_DEFAULT_STORE_DIR = Path(__file__).resolve().parents[3] / "_object_store"
-
-
-def _get_object_store_dir() -> Path:
-    configured = os.getenv("IRSSPL_OBJECT_STORE_DIR")
-    target = Path(configured) if configured else _DEFAULT_STORE_DIR
-    target.mkdir(parents=True, exist_ok=True)
-    return target
 
 
 def _try_optional_auth(
@@ -187,9 +178,7 @@ async def upload_file_content(
             detail=f"File binary signature does not match declared {rec.content_type}.",
         )
 
-    target_path = _get_object_store_dir() / rec.storage_key
-    target_path.parent.mkdir(parents=True, exist_ok=True)
-    target_path.write_bytes(raw)
+    storage_backend = put_object(rec.storage_key, raw, content_type=rec.content_type)
 
     digest = hashlib.sha256(raw).hexdigest()
     rec.size_bytes = len(raw)
@@ -202,7 +191,7 @@ async def upload_file_content(
         action="FILE_UPLOADED",
         entity_type="STORED_FILE",
         entity_id=str(rec.file_id),
-        details={"category": rec.category, "size_bytes": len(raw)},
+        details={"category": rec.category, "size_bytes": len(raw), "storage_backend": storage_backend},
     )
     db.commit()
 
@@ -239,12 +228,12 @@ def download_stored_file(
         if not (is_owner or is_staff):
             raise HTTPException(status_code=403, detail="Insufficient permissions for this private file.")
 
-    file_path = _get_object_store_dir() / rec.storage_key
-    if not file_path.exists():
+    content = get_object(rec.storage_key)
+    if content is None:
         raise HTTPException(status_code=404, detail="File object missing from storage.")
 
     return Response(
-        content=file_path.read_bytes(),
+        content=content,
         media_type=rec.content_type,
         headers={
             "Content-Disposition": f'attachment; filename="{rec.original_filename}"',

@@ -10,14 +10,16 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.deps import AuthContext, require_roles
+from app.core.deps import AuthContext, require_permission, require_roles
 from app.core.security import utcnow
 from app.db.session import get_db
 from app.models.admin_ops import Invoice
+from app.models.iam import Account, Person
+from app.models.registration import GuardianLink
 from app.models.bil_fin_spn import (
     ExpenseRecord,
     FinancialPeriod,
@@ -62,6 +64,11 @@ class RefundCreateRequest(BaseModel):
 class RefundDecisionRequest(BaseModel):
     decision: Literal["APPROVED", "REJECTED"]
     expected_version: int = Field(ge=1)
+
+
+class RefundExecuteRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+    settlement_ref: str = Field(min_length=3, max_length=120)
 
 
 class PeriodCreateRequest(BaseModel):
@@ -127,6 +134,60 @@ def _assert_period_open(db: Session, period_code: str) -> None:
                 "message": f"Financial period {period_code} is closed; postings require Super Admin reopen.",
             },
         )
+
+
+def _assert_invoice_access(db: Session, auth: AuthContext, inv: Invoice) -> None:
+    if auth.role_code == "SUPER_ADMIN":
+        return
+    if auth.role_code == "ADMIN":
+        if "finance.routine" in auth.permissions or inv.user_code == auth.account.user_code:
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "PERMISSION_DENIED", "message": "Missing required permission: finance.routine"},
+        )
+    if inv.user_code and inv.user_code == auth.account.user_code:
+        return
+    auth_email = (
+        auth.account.person.email.strip().lower()
+        if auth.account.person and auth.account.person.email
+        else ""
+    )
+    if auth_email and inv.person_email and inv.person_email.strip().lower() == auth_email:
+        return
+    guardian_links = db.scalars(
+        select(GuardianLink).where(
+            GuardianLink.verification_status == "VERIFIED",
+            or_(
+                GuardianLink.guardian_account_id == auth.account.account_id,
+                GuardianLink.guardian_email == auth_email,
+            )
+            if auth_email
+            else GuardianLink.guardian_account_id == auth.account.account_id,
+        )
+    ).all()
+    if guardian_links:
+        ward_person_ids = [g.athlete_person_id for g in guardian_links]
+        ward_emails = {
+            e.strip().lower()
+            for e in db.scalars(
+                select(Person.email).where(Person.person_id.in_(ward_person_ids))
+            ).all()
+            if e
+        }
+        ward_codes = set(
+            db.scalars(
+                select(Account.user_code).where(Account.person_id.in_(ward_person_ids))
+            ).all()
+        )
+        if (inv.user_code and inv.user_code in ward_codes) or (
+            inv.person_email and inv.person_email.strip().lower() in ward_emails
+        ):
+            return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={"code": "INVOICE_ACCESS_DENIED", "message": "You are not authorized to act on this invoice."},
+    )
 
 
 def _post_balanced_journal(
@@ -196,6 +257,7 @@ def create_payment_intent(
     inv = db.get(Invoice, iid)
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found.")
+    _assert_invoice_access(db, auth, inv)
     if inv.status == "PAID":
         raise HTTPException(status_code=409, detail="Invoice is already paid.")
 
@@ -340,6 +402,7 @@ def submit_offline_payment_proof(
     inv = db.get(Invoice, iid)
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found.")
+    _assert_invoice_access(db, auth, inv)
 
     ref = payload.transaction_ref.strip()
     if db.scalar(select(PaymentTransaction).where(PaymentTransaction.transaction_ref == ref)):
@@ -371,7 +434,7 @@ def submit_offline_payment_proof(
 @router.post("/payments/{payment_id}/verify")
 def verify_offline_payment(
     payment_id: str,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -459,6 +522,10 @@ def request_refund(
     txn = db.get(PaymentTransaction, pid)
     if txn is None or txn.status != "SUCCEEDED":
         raise HTTPException(status_code=409, detail="Refunds apply only to succeeded payments.")
+    inv = db.get(Invoice, txn.invoice_id)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    _assert_invoice_access(db, auth, inv)
 
     existing_refunded = (
         db.scalar(
@@ -505,7 +572,7 @@ def request_refund(
 def decide_refund(
     refund_id: str,
     payload: RefundDecisionRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -520,7 +587,7 @@ def decide_refund(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "STALE_REFUND_VERSION", "message": "Refund modified concurrently."},
         )
-    if ref.status in ("SUCCEEDED", "REJECTED"):
+    if ref.status in ("APPROVED", "SUCCEEDED", "REJECTED"):
         raise HTTPException(status_code=409, detail=f"Refund already {ref.status}.")
 
     if payload.decision == "APPROVED":
@@ -546,20 +613,8 @@ def decide_refund(
                     "message": "Cumulative refunds cannot exceed captured payment amount.",
                 },
             )
-        ref.status = "SUCCEEDED"
+        ref.status = "APPROVED"
         ref.approved_by_account_id = auth.account.account_id
-        ref.processed_at = utcnow()
-        _post_balanced_journal(
-            db,
-            period_code=utcnow().strftime("%Y-%m"),
-            debit_account="REFUND_LIABILITY",
-            credit_account="CASH_GATEWAY",
-            amount_minor=ref.amount_minor,
-            description=f"Approved refund {ref.refund_id}",
-            actor_account_id=auth.account.account_id,
-            payment_id=txn.payment_id,
-            refund_id=ref.refund_id,
-        )
     else:
         ref.status = "REJECTED"
         ref.approved_by_account_id = auth.account.account_id
@@ -578,10 +633,74 @@ def decide_refund(
     return {"refund_id": str(ref.refund_id), "status": ref.status, "version": ref.version}
 
 
+@router.post("/refunds/{refund_id}/execute")
+def execute_refund_settlement(
+    refund_id: str,
+    payload: RefundExecuteRequest,
+    auth: AuthContext = Depends(require_permission("finance.routine")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        rid = uuid.UUID(refund_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Refund request not found.") from exc
+    ref = db.get(RefundRequest, rid)
+    if ref is None:
+        raise HTTPException(status_code=404, detail="Refund request not found.")
+    if ref.version != payload.expected_version:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "STALE_REFUND_VERSION", "message": "Refund modified concurrently."},
+        )
+    if ref.status != "APPROVED":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "REFUND_NOT_APPROVED",
+                "message": f"Refund must be APPROVED before settlement execution (current: {ref.status}).",
+            },
+        )
+
+    settlement_ref = payload.settlement_ref.strip()
+    ref.status = "SUCCEEDED"
+    ref.processed_at = utcnow()
+    ref.version += 1
+    _post_balanced_journal(
+        db,
+        period_code=utcnow().strftime("%Y-%m"),
+        debit_account="REFUND_LIABILITY",
+        credit_account="CASH_GATEWAY",
+        amount_minor=ref.amount_minor,
+        description=f"Settled refund {ref.refund_id} ({settlement_ref})",
+        actor_account_id=auth.account.account_id,
+        payment_id=ref.payment_id,
+        refund_id=ref.refund_id,
+    )
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="REFUND_EXECUTED",
+        entity_type="REFUND_REQUEST",
+        entity_id=str(ref.refund_id),
+        details={
+            "status": ref.status,
+            "amount_minor": ref.amount_minor,
+            "settlement_ref": settlement_ref,
+        },
+    )
+    db.commit()
+    return {
+        "refund_id": str(ref.refund_id),
+        "status": ref.status,
+        "version": ref.version,
+        "settlement_ref": settlement_ref,
+    }
+
+
 @router.post("/finance/periods", status_code=status.HTTP_201_CREATED)
 def create_financial_period(
     payload: PeriodCreateRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     code = payload.period_code.strip()
@@ -598,7 +717,7 @@ def create_financial_period(
 @router.post("/finance/periods/{period_code}/close")
 def close_financial_period(
     period_code: str,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     fp = db.scalar(select(FinancialPeriod).where(FinancialPeriod.period_code == period_code.strip()))
@@ -651,7 +770,7 @@ def reopen_financial_period(
 @router.post("/expenses", status_code=status.HTTP_201_CREATED)
 def record_expense(
     payload: ExpenseCreateRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     _assert_period_open(db, payload.period_code.strip())

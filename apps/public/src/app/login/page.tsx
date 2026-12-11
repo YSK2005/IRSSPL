@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  accountSecurityApi,
   getPortalUrl,
   loginWithUserCode,
   verifyMfaCode,
@@ -54,6 +55,9 @@ const pillBtnStyle: React.CSSProperties = {
 export default function PublicLoginPage() {
   const [userCode, setUserCode] = useState("");
   const [password, setPassword] = useState("");
+  const [loginMode, setLoginMode] = useState<"member" | "external_coach">("member");
+  const [extCode, setExtCode] = useState("");
+  const [extEmail, setExtEmail] = useState("");
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [verifiedRole, setVerifiedRole] = useState<UserRole | null>(null);
@@ -190,9 +194,51 @@ export default function PublicLoginPage() {
           }}
         >
           <h1 style={{ margin: "0 0 6px", fontSize: "1.55rem", fontWeight: 800 }}>Hello!</h1>
-          <p style={{ margin: "0 0 22px", fontSize: "0.9rem", color: "#6B2D3D" }}>
-            Sign in with your IRSSPL User ID or Google account.
+          <p style={{ margin: "0 0 14px", fontSize: "0.9rem", color: "#6B2D3D" }}>
+            Sign in with your IRSSPL User ID, Google account, or verified External Coach pass.
           </p>
+          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode("member");
+                setError(null);
+              }}
+              style={{
+                flex: 1,
+                padding: "8px 10px",
+                borderRadius: 9999,
+                border: "1px solid rgba(92,30,46,0.22)",
+                background: loginMode === "member" ? "#5C1E2E" : "#FAF6F0",
+                color: loginMode === "member" ? "#EFE6D8" : "#5C1E2E",
+                fontWeight: 700,
+                fontSize: "0.8rem",
+                cursor: "pointer",
+              }}
+            >
+              Student / Coach
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode("external_coach");
+                setError(null);
+              }}
+              style={{
+                flex: 1,
+                padding: "8px 10px",
+                borderRadius: 9999,
+                border: "1px solid rgba(92,30,46,0.22)",
+                background: loginMode === "external_coach" ? "#5C1E2E" : "#FAF6F0",
+                color: loginMode === "external_coach" ? "#EFE6D8" : "#5C1E2E",
+                fontWeight: 700,
+                fontSize: "0.8rem",
+                cursor: "pointer",
+              }}
+            >
+              External Coach Pass
+            </button>
+          </div>
 
           {error && (
             <div
@@ -241,6 +287,47 @@ export default function PublicLoginPage() {
               />
               <button type="submit" disabled={loading} style={pillBtnStyle}>
                 {loading ? "Verifying..." : "Verify MFA"}
+              </button>
+            </form>
+          ) : loginMode === "external_coach" ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError(null);
+                setLoading(true);
+                try {
+                  const res = await accountSecurityApi.loginExternalCoach({
+                    accreditation_code: extCode.trim(),
+                    email: extEmail.trim(),
+                  });
+                  setVerifiedRole(res.role);
+                  setVerifiedCode(res.user_code);
+                  setVerifiedToken(res.access_token);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "External coach sign-in failed.");
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              style={{ display: "grid", gap: 12 }}
+            >
+              <input
+                required
+                style={pillInputStyle}
+                placeholder="Accreditation Code (e.g. EXT-CO-XXXXXX)"
+                value={extCode}
+                onChange={(e) => setExtCode(e.target.value)}
+              />
+              <input
+                type="email"
+                required
+                style={pillInputStyle}
+                placeholder="Registered Email"
+                value={extEmail}
+                onChange={(e) => setExtEmail(e.target.value)}
+              />
+              <button type="submit" disabled={loading} style={pillBtnStyle}>
+                {loading ? "Verifying Accreditation..." : "Open Restricted Coach Portal"}
               </button>
             </form>
           ) : (
@@ -294,15 +381,26 @@ export default function PublicLoginPage() {
                   }}
                   onError={(msg) => setError(msg)}
                 />
-                <div style={{ fontSize: "0.82rem", color: "#6B2D3D", textAlign: "center" }}>
-                  New here?{" "}
-                  <Link href="/register/student" style={{ color: "#5C1E2E", fontWeight: 700 }}>
-                    Register Student
-                  </Link>{" "}
-                  ·{" "}
-                  <Link href="/register/coach" style={{ color: "#5C1E2E", fontWeight: 700 }}>
-                    Register Coach
-                  </Link>
+                <div style={{ fontSize: "0.82rem", color: "#6B2D3D", textAlign: "center", display: "grid", gap: 4 }}>
+                  <div>
+                    New here?{" "}
+                    <Link href="/register/student" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                      Register Student
+                    </Link>{" "}
+                    ·{" "}
+                    <Link href="/register/coach" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                      Register Coach
+                    </Link>
+                  </div>
+                  <div>
+                    <Link href="/recover" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                      Forgot Password?
+                    </Link>{" "}
+                    ·{" "}
+                    <Link href="/register/status" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                      Application Status
+                    </Link>
+                  </div>
                 </div>
               </div>
             </form>

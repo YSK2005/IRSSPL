@@ -1,5 +1,6 @@
 from datetime import timedelta
 from typing import Any
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from google.auth.transport import requests as google_requests
@@ -35,6 +36,8 @@ from app.services.iam_service import (
     generate_user_code,
     record_audit,
 )
+from app.models.evt_res import EventCoach
+from app.models.registration import ExternalRegistration
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -84,6 +87,11 @@ class LoginResponse(BaseModel):
     mfa_required: bool
 
 
+class MfaEnrollRequest(BaseModel):
+    current_code: str | None = None
+    recovery_token: str | None = None
+
+
 class MfaEnrollResponse(BaseModel):
     secret: str
     provisioning_uri: str
@@ -95,7 +103,24 @@ class MfaVerifyRequest(BaseModel):
 
 class RecoverRequest(BaseModel):
     user_code: str
-    google_subject: str
+    id_token: str | None = None
+    google_subject: str | None = None
+    email: str | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class MfaDisableRequest(BaseModel):
+    current_code: str | None = None
+    password: str | None = None
+
+
+class ExternalCoachLoginRequest(BaseModel):
+    accreditation_code: str = Field(min_length=4, max_length=32)
+    email: str = Field(min_length=5, max_length=255)
 
 
 def verify_google_assertion(
@@ -508,14 +533,47 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> 
 
 @router.post("/mfa/enroll", response_model=MfaEnrollResponse)
 def enroll_mfa(
+    payload: MfaEnrollRequest | None = None,
     auth: AuthContext = Depends(get_pending_mfa_auth),
     db: Session = Depends(get_db),
 ) -> MfaEnrollResponse:
+    if auth.account.mfa_enabled:
+        authorized = False
+        if payload and payload.current_code and auth.account.mfa_secret:
+            authorized = verify_totp_code(auth.account.mfa_secret, payload.current_code)
+        elif payload and payload.recovery_token:
+            tok = db.scalar(
+                select(OnboardingToken).where(
+                    OnboardingToken.account_id == auth.account.account_id,
+                    OnboardingToken.purpose == "RECOVERY",
+                    OnboardingToken.token_hash == hash_token(payload.recovery_token),
+                    OnboardingToken.used_at.is_(None),
+                )
+            )
+            if tok is not None and tok.expires_at.replace(tzinfo=tok.expires_at.tzinfo or utcnow().tzinfo) > utcnow():
+                tok.used_at = utcnow()
+                authorized = True
+        if not authorized:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "MFA_REPLACEMENT_FORBIDDEN",
+                    "message": "Active MFA cannot be overwritten without verifying current TOTP or a recovery token",
+                },
+            )
+
     secret = generate_totp_secret()
     auth.account.mfa_secret = secret
     uri = pyotp.TOTP(secret).provisioning_uri(
         name=auth.account.user_code,
         issuer_name="IRSSPL",
+    )
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="MFA_ENROLLMENT_STARTED",
+        entity_type="ACCOUNT",
+        entity_id=str(auth.account.account_id),
     )
     db.commit()
     return MfaEnrollResponse(secret=secret, provisioning_uri=uri)
@@ -564,8 +622,23 @@ def verify_mfa(
 
 @router.post("/recover")
 def recover_account(payload: RecoverRequest, db: Session = Depends(get_db)) -> dict[str, str]:
+    verified_sub, verified_email = verify_google_assertion(
+        id_token=payload.id_token,
+        google_subject=payload.google_subject,
+        email=payload.email,
+    )
     account = db.scalar(select(Account).where(Account.user_code == payload.user_code))
-    if account is None or account.google_subject != payload.google_subject:
+    if (
+        account is None
+        or account.status == "EXTERNAL_EVENT"
+        or not account.google_subject
+        or account.google_subject != verified_sub
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "RECOVERY_DENIED", "message": "Verified Google identity mismatch"},
+        )
+    if verified_email and account.person and account.person.email.strip().lower() != verified_email:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "RECOVERY_DENIED", "message": "Verified Google identity mismatch"},
@@ -589,6 +662,228 @@ def recover_account(payload: RecoverRequest, db: Session = Depends(get_db)) -> d
     )
     db.commit()
     return {"recovery_token": raw_token}
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    if auth.account.status == "EXTERNAL_EVENT":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "EXTERNAL_COACH_RESTRICTED", "message": "External event accounts do not manage persistent passwords."},
+        )
+    if not auth.account.password_hash or not verify_password(
+        payload.current_password, auth.account.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "INVALID_CURRENT_PASSWORD", "message": "Current password is incorrect"},
+        )
+    auth.account.password_hash = hash_password(payload.new_password)
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="PASSWORD_CHANGED",
+        entity_type="ACCOUNT",
+        entity_id=str(auth.account.account_id),
+    )
+    db.commit()
+    return {"status": "password_updated"}
+
+
+@router.get("/sessions")
+def list_active_sessions(
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    now = utcnow()
+    rows = db.scalars(
+        select(AccountSession)
+        .where(
+            AccountSession.account_id == auth.account.account_id,
+            AccountSession.revoked_at.is_(None),
+        )
+        .order_by(AccountSession.created_at.desc())
+    ).all()
+    items: list[dict[str, Any]] = []
+    for s in rows:
+        exp = s.expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=now.tzinfo)
+        if exp <= now:
+            continue
+        items.append(
+            {
+                "session_id": str(s.session_id),
+                "created_at": s.created_at.isoformat(),
+                "expires_at": exp.isoformat(),
+                "mfa_verified": s.mfa_verified,
+                "is_current": s.session_id == auth.session.session_id,
+            }
+        )
+    return items
+
+
+@router.post("/sessions/{session_id}/revoke")
+def revoke_session(
+    session_id: str,
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    try:
+        sid = uuid.UUID(session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Session not found") from exc
+    sess = db.get(AccountSession, sid)
+    if sess is None or sess.account_id != auth.account.account_id:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if sess.revoked_at is None:
+        sess.revoked_at = utcnow()
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="SESSION_REVOKED",
+        entity_type="ACCOUNT_SESSION",
+        entity_id=str(sess.session_id),
+    )
+    db.commit()
+    return {"status": "session_revoked"}
+
+
+@router.post("/mfa/disable")
+def disable_optional_mfa(
+    payload: MfaDisableRequest,
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    if auth.role_code in {"ADMIN", "SUPER_ADMIN"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "MFA_POLICY_MANAGED", "message": "Admin MFA settings are governed separately"},
+        )
+    if auth.account.mfa_enabled:
+        ok = False
+        if payload.current_code and auth.account.mfa_secret:
+            ok = verify_totp_code(auth.account.mfa_secret, payload.current_code)
+        elif payload.password and auth.account.password_hash:
+            ok = verify_password(payload.password, auth.account.password_hash)
+        if not ok:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={"code": "VERIFICATION_REQUIRED", "message": "Provide a valid MFA code or password"},
+            )
+    auth.account.mfa_enabled = False
+    auth.account.mfa_secret = None
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="MFA_DISABLED",
+        entity_type="ACCOUNT",
+        entity_id=str(auth.account.account_id),
+    )
+    db.commit()
+    return {"status": "mfa_disabled"}
+
+
+@router.post("/external-coach/login", response_model=LoginResponse)
+def login_external_coach(
+    payload: ExternalCoachLoginRequest,
+    db: Session = Depends(get_db),
+) -> LoginResponse:
+    code = payload.accreditation_code.strip()
+    email = payload.email.strip().lower()
+    ext_reg = db.scalar(
+        select(ExternalRegistration).where(
+            ExternalRegistration.accreditation_code == code,
+            ExternalRegistration.participant_type == "EXTERNAL_COACH",
+            ExternalRegistration.email == email,
+        )
+    )
+    if ext_reg is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "INVALID_EXTERNAL_CREDENTIALS",
+                "message": "External coach accreditation code or email not found.",
+            },
+        )
+    now = utcnow()
+    active_ec = db.scalar(
+        select(EventCoach).where(
+            EventCoach.coach_code == code,
+            EventCoach.coach_source == "EXTERNAL",
+            EventCoach.credential_status == "ACTIVE",
+        )
+    )
+    if active_ec is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "EXTERNAL_COACH_NOT_VERIFIED",
+                "message": "External coach access requires Admin competition verification first.",
+            },
+        )
+    if active_ec.expires_at is not None:
+        exp_at = active_ec.expires_at
+        if exp_at.tzinfo is None:
+            exp_at = exp_at.replace(tzinfo=now.tzinfo)
+        if exp_at <= now:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "EXTERNAL_CREDENTIAL_EXPIRED",
+                    "message": "Event-scoped external coach access has expired.",
+                },
+            )
+
+    ensure_roles_and_permissions(db)
+    coach_role = db.scalar(select(Role).where(Role.role_code == "COACH"))
+    assert coach_role is not None
+    account = db.scalar(select(Account).where(Account.user_code == code))
+    if account is None:
+        account = Account(
+            person_id=ext_reg.person_id,
+            role_id=coach_role.role_id,
+            user_code=code,
+            status="EXTERNAL_EVENT",
+            mfa_enabled=False,
+        )
+        db.add(account)
+        db.flush()
+
+    session = AccountSession(
+        account_id=account.account_id,
+        mfa_verified=False,
+        expires_at=now + timedelta(hours=8),
+    )
+    db.add(session)
+    db.flush()
+    token = create_access_token(
+        subject_account_id=str(account.account_id),
+        user_code=account.user_code,
+        role_code="COACH",
+        session_id=str(session.session_id),
+        mfa_verified=False,
+    )
+    record_audit(
+        db,
+        actor_account_id=account.account_id,
+        action="EXTERNAL_COACH_LOGIN_SUCCEEDED",
+        entity_type="ACCOUNT_SESSION",
+        entity_id=str(session.session_id),
+        details={"event_code": ext_reg.event_code},
+    )
+    db.commit()
+    return LoginResponse(
+        access_token=token,
+        user_code=account.user_code,
+        role="COACH",
+        status=account.status,
+        mfa_required=False,
+    )
 
 
 @router.post("/logout")
@@ -628,5 +923,8 @@ def get_me(auth: AuthContext = Depends(get_current_auth)) -> dict[str, Any]:
         "role": auth.role_code,
         "status": auth.account.status,
         "mfa_verified": auth.session.mfa_verified,
+        "mfa_enabled": auth.account.mfa_enabled,
+        "restricted_mode": auth.account.status == "EXTERNAL_EVENT"
+        or auth.account.user_code.startswith("EXT-CO-"),
         "permissions": auth.permissions,
     }

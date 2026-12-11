@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
+import json
 import uuid
 from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,9 +27,13 @@ from app.models.com_prv_off import (
     PublicAnnouncement,
     SyncOperation,
 )
-from app.models.evt_res import OfficialAssignment, RaceTiming
+from app.models.evt_res import EventCheckin, OfficialAssignment, RaceTiming
 from app.models.iam import Account
 from app.models.student_portal import AttendanceRecord, Membership, TimingRecord
+from app.services.coach_scope import (
+    assert_coach_can_access_athlete,
+    assert_coach_can_access_attendance,
+)
 from app.services.iam_service import record_audit
 
 router = APIRouter(tags=["communication-privacy-offline"])
@@ -559,6 +566,12 @@ def submit_offline_sync_operation(
             raise HTTPException(status_code=403, detail="Not permitted to sync attendance.")
         user_code = str(payload.payload.get("user_code") or "").strip()
         batch_name = str(payload.payload.get("batch_name") or "").strip()
+        assert_coach_can_access_attendance(
+            db,
+            auth,
+            athlete_user_code=user_code,
+            batch_name=batch_name,
+        )
         sess_date_str = str(payload.payload.get("session_date") or date.today().isoformat())
         sess_date = date.fromisoformat(sess_date_str)
         dup_att = db.scalar(
@@ -584,15 +597,89 @@ def submit_offline_sync_operation(
     elif payload.entity_type == "TIMING_SESSION":
         if auth.role_code not in ("COACH", "ADMIN", "SUPER_ADMIN"):
             raise HTTPException(status_code=403, detail="Not permitted to sync training timing.")
+        athlete_code_val = str(payload.payload.get("athlete_user_code") or "").strip()
+        assert_coach_can_access_athlete(
+            db,
+            auth,
+            athlete_user_code=athlete_code_val,
+        )
         db.add(
             TimingRecord(
-                user_code=str(payload.payload.get("athlete_user_code") or ""),
+                user_code=athlete_code_val,
                 session_label=str(payload.payload.get("session_label") or "Offline Session"),
                 distance_m=int(payload.payload.get("distance_m") or 300),
                 elapsed_ms=int(payload.payload.get("elapsed_ms") or 1000),
                 is_official=False,
             )
         )
+
+    elif payload.entity_type == "EVENT_CHECKIN":
+        if auth.role_code not in ("COACH", "ADMIN", "SUPER_ADMIN"):
+            raise HTTPException(status_code=403, detail="Not permitted to sync event check-in.")
+        event_id_str = str(payload.payload.get("event_id") or payload.entity_id or "").strip()
+        participant_ref = str(
+            payload.payload.get("participant_ref") or payload.payload.get("athlete_code") or ""
+        ).strip()
+        participant_type = str(payload.payload.get("participant_type") or "ATHLETE").strip().upper()
+        if not event_id_str or not participant_ref:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="event_id and participant_ref are required for EVENT_CHECKIN sync.",
+            )
+        try:
+            eid = uuid.UUID(event_id_str)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid event_id UUID.") from exc
+
+        if auth.role_code == "COACH":
+            appointed = db.scalar(
+                select(OfficialAssignment).where(
+                    OfficialAssignment.event_id == eid,
+                    OfficialAssignment.user_code == auth.account.user_code,
+                    OfficialAssignment.status == "ACTIVE",
+                )
+            )
+            if appointed is None:
+                op = SyncOperation(
+                    account_id=auth.account.account_id,
+                    device_id=payload.device_id.strip(),
+                    idempotency_key=payload.idempotency_key.strip(),
+                    entity_type=payload.entity_type,
+                    entity_id=payload.entity_id,
+                    expected_version=payload.expected_version,
+                    payload=payload.payload,
+                    status="REJECTED",
+                    conflict_reason="Official assignment revoked or missing on reconnect.",
+                )
+                db.add(op)
+                db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Official permission revoked; offline event check-in rejected.",
+                )
+
+        existing_ck = db.scalar(
+            select(EventCheckin).where(
+                EventCheckin.event_id == eid,
+                EventCheckin.participant_ref == participant_ref,
+                EventCheckin.participant_type == participant_type,
+            )
+        )
+        if existing_ck is not None:
+            op_status = "CONFLICT"
+            conflict_reason = "Event check-in already recorded on server; routed to conflict queue."
+        else:
+            db.add(
+                EventCheckin(
+                    event_id=eid,
+                    participant_type=participant_type,
+                    participant_ref=participant_ref,
+                    equipment_ok=bool(payload.payload.get("equipment_ok", True)),
+                    status=str(payload.payload.get("status") or "PRESENT"),
+                    sync_key=payload.idempotency_key.strip(),
+                    checked_by_user_code=auth.account.user_code,
+                )
+            )
 
     elif payload.entity_type == "RACE_TIMING":
         race_id_str = str(payload.payload.get("race_id") or payload.entity_id or "")
@@ -719,6 +806,120 @@ def resolve_sync_conflict(
     op = db.get(SyncOperation, oid)
     if op is None:
         raise HTTPException(status_code=404, detail="Sync operation not found.")
+    if op.status != "CONFLICT":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Sync operation is already resolved.",
+        )
+
+    applied_entity: str | None = None
+    if payload.resolution == "ACCEPT_OFFLINE":
+        data = op.payload or {}
+        if op.entity_type == "ATTENDANCE":
+            user_code = str(data.get("user_code") or "").strip()
+            batch_name = str(data.get("batch_name") or "").strip()
+            sess_date = date.fromisoformat(str(data.get("session_date") or date.today().isoformat()))
+            rec = db.scalar(
+                select(AttendanceRecord).where(
+                    AttendanceRecord.user_code == user_code,
+                    AttendanceRecord.batch_name == batch_name,
+                    AttendanceRecord.session_date == sess_date,
+                )
+            )
+            new_status = str(data.get("status") or "PRESENT")
+            if rec is not None:
+                rec.status = new_status
+                rec.notes = f"Synced conflict override: {payload.note.strip()}"[:240]
+            else:
+                rec = AttendanceRecord(
+                    user_code=user_code,
+                    batch_name=batch_name,
+                    session_date=sess_date,
+                    status=new_status,
+                )
+                db.add(rec)
+            applied_entity = "ATTENDANCE"
+        elif op.entity_type == "TIMING_SESSION":
+            db.add(
+                TimingRecord(
+                    user_code=str(data.get("athlete_user_code") or "").strip(),
+                    session_label=str(data.get("session_label") or "Offline Session"),
+                    distance_m=int(data.get("distance_m") or 300),
+                    elapsed_ms=int(data.get("elapsed_ms") or 1000),
+                    is_official=False,
+                )
+            )
+            applied_entity = "TIMING_SESSION"
+        elif op.entity_type == "RACE_TIMING":
+            race_id_str = str(data.get("race_id") or op.entity_id or "").strip()
+            event_id_str = str(data.get("event_id") or "").strip()
+            athlete_code = str(data.get("athlete_code") or "").strip()
+            if not race_id_str or not event_id_str or not athlete_code:
+                raise HTTPException(status_code=422, detail="Incomplete RACE_TIMING conflict payload.")
+            rid = uuid.UUID(race_id_str)
+            eid = uuid.UUID(event_id_str)
+            rt = db.scalar(
+                select(RaceTiming).where(
+                    RaceTiming.race_id == rid, RaceTiming.athlete_code == athlete_code
+                )
+            )
+            actor_acct = db.get(Account, op.account_id)
+            actor_code = actor_acct.user_code if actor_acct else auth.account.user_code
+            if rt is not None:
+                rt.elapsed_ms = int(data.get("elapsed_ms") or rt.elapsed_ms)
+                rt.outcome_status = str(data.get("outcome_status") or rt.outcome_status)
+                rt.official_user_code = actor_code
+                rt.sync_key = op.idempotency_key
+            else:
+                db.add(
+                    RaceTiming(
+                        race_id=rid,
+                        event_id=eid,
+                        athlete_code=athlete_code,
+                        official_user_code=actor_code,
+                        elapsed_ms=int(data.get("elapsed_ms") or 1000),
+                        outcome_status=str(data.get("outcome_status") or "FINISHED"),
+                        sync_key=op.idempotency_key,
+                    )
+                )
+            applied_entity = "RACE_TIMING"
+        elif op.entity_type == "EVENT_CHECKIN":
+            event_id_str = str(data.get("event_id") or op.entity_id or "").strip()
+            participant_ref = str(
+                data.get("participant_ref") or data.get("athlete_code") or ""
+            ).strip()
+            participant_type = str(data.get("participant_type") or "ATHLETE").strip().upper()
+            if not event_id_str or not participant_ref:
+                raise HTTPException(status_code=422, detail="Incomplete EVENT_CHECKIN conflict payload.")
+            eid = uuid.UUID(event_id_str)
+            ck = db.scalar(
+                select(EventCheckin).where(
+                    EventCheckin.event_id == eid,
+                    EventCheckin.participant_ref == participant_ref,
+                    EventCheckin.participant_type == participant_type,
+                )
+            )
+            actor_acct = db.get(Account, op.account_id)
+            actor_code = actor_acct.user_code if actor_acct else auth.account.user_code
+            if ck is not None:
+                ck.equipment_ok = bool(data.get("equipment_ok", ck.equipment_ok))
+                ck.status = str(data.get("status") or ck.status)
+                ck.checked_by_user_code = actor_code
+                ck.sync_key = op.idempotency_key
+            else:
+                db.add(
+                    EventCheckin(
+                        event_id=eid,
+                        participant_type=participant_type,
+                        participant_ref=participant_ref,
+                        equipment_ok=bool(data.get("equipment_ok", True)),
+                        status=str(data.get("status") or "PRESENT"),
+                        sync_key=op.idempotency_key,
+                        checked_by_user_code=actor_code,
+                    )
+                )
+            applied_entity = "EVENT_CHECKIN"
+
     op.status = "ACCEPTED" if payload.resolution == "ACCEPT_OFFLINE" else "REJECTED"
     op.conflict_reason = payload.note.strip()
     op.resolved_by_account_id = auth.account.account_id
@@ -728,7 +929,62 @@ def resolve_sync_conflict(
         action="SYNC_CONFLICT_RESOLVED",
         entity_type="SYNC_OPERATION",
         entity_id=str(op.operation_id),
-        details={"resolution": payload.resolution},
+        details={"resolution": payload.resolution, "applied_entity": applied_entity},
     )
     db.commit()
-    return {"operation_id": str(op.operation_id), "status": op.status}
+    return {"operation_id": str(op.operation_id), "status": op.status, "applied_entity": applied_entity}
+
+
+@router.get("/stream/events")
+async def stream_realtime_events(
+    once: bool = Query(default=False),
+    auth: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Server-Sent Events stream delivering real-time unread notifications & server heartbeat."""
+
+    def _build_snapshot_payload() -> str:
+        unread = db.scalars(
+            select(Notification)
+            .where(
+                Notification.account_id == auth.account.account_id,
+                Notification.status != "READ",
+            )
+            .order_by(Notification.created_at.desc())
+            .limit(10)
+        ).all()
+        payload = {
+            "user_code": auth.account.user_code,
+            "role_code": auth.role_code,
+            "unread_count": len(unread),
+            "latest": [
+                {
+                    "notification_id": str(n.notification_id),
+                    "channel": n.channel,
+                    "title": n.title,
+                    "status": n.status,
+                    "created_at": n.created_at.isoformat(),
+                }
+                for n in unread
+            ],
+            "server_time": utcnow().isoformat(),
+        }
+        return f"event: snapshot\ndata: {json.dumps(payload)}\n\n"
+
+    async def event_generator():
+        yield _build_snapshot_payload()
+        if once:
+            return
+        for _ in range(3):
+            await asyncio.sleep(2.0)
+            yield f"event: heartbeat\ndata: {json.dumps({'server_time': utcnow().isoformat()})}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

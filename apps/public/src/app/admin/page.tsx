@@ -6,6 +6,8 @@ import {
   bilFinSpnApi,
   comPrvOffApi,
   evtResApi,
+  filesApi,
+  getApiBaseUrl,
   membershipApi,
   orgApi,
   safeLeaApi,
@@ -29,11 +31,16 @@ import {
   type SeasonItem,
   type SponsorContractItem,
   type SponsorItem,
+  type StoredFileItem,
   type StudentMembershipDetail,
   type SyncConflictItem,
   type VenueQrItem,
 } from "@irsspl/shared";
-import { ProtectedPortalGate } from "@irsspl/ui";
+import {
+  AccountSecurityPanel,
+  ProtectedPortalGate,
+  SupportTicketPanel,
+} from "@irsspl/ui";
 
 type TabKey =
   | "overview"
@@ -44,18 +51,22 @@ type TabKey =
   | "safety_league"
   | "events"
   | "finance"
-  | "cms_prv_off";
+  | "cms_prv_off"
+  | "support"
+  | "security";
 
-const TABS: Array<{ key: TabKey; label: string }> = [
+const TABS: Array<{ key: TabKey; label: string; requiredPerm?: string[] }> = [
   { key: "overview", label: "Dashboard & Task Allocation" },
-  { key: "tasks", label: "Task Queue" },
-  { key: "registrations", label: "Student / Coach Verification" },
-  { key: "guardians", label: "Guardian Links" },
-  { key: "batches", label: "Academies, Batches & Transfers" },
-  { key: "safety_league", label: "Safety & League" },
-  { key: "events", label: "Events, External QR & Results" },
-  { key: "finance", label: "Finance, Refunds & Sponsors" },
+  { key: "tasks", label: "Task Queue", requiredPerm: ["admin.tasks.manage"] },
+  { key: "registrations", label: "Student / Coach Verification", requiredPerm: ["registration.review"] },
+  { key: "guardians", label: "Guardian Links", requiredPerm: ["registration.review"] },
+  { key: "batches", label: "Academies, Batches & Transfers", requiredPerm: ["academy.ops"] },
+  { key: "safety_league", label: "Safety & League", requiredPerm: ["academy.ops", "events.manage"] },
+  { key: "events", label: "Events, External QR & Results", requiredPerm: ["events.manage", "results.verify"] },
+  { key: "finance", label: "Finance, Refunds & Sponsors", requiredPerm: ["finance.routine"] },
   { key: "cms_prv_off", label: "Reports, Privacy & Sync" },
+  { key: "support", label: "Support Ticket Queue" },
+  { key: "security", label: "Account Security & Sessions" },
 ];
 
 const inputStyle: React.CSSProperties = {
@@ -119,6 +130,7 @@ function AdminWorkspace({
   const [contracts, setContracts] = useState<SponsorContractItem[]>([]);
   const [privacyReqs, setPrivacyReqs] = useState<PrivacyRequestItem[]>([]);
   const [syncConflicts, setSyncConflicts] = useState<SyncConflictItem[]>([]);
+  const [storedFiles, setStoredFiles] = useState<StoredFileItem[]>([]);
 
   const [seasonForm, setSeasonForm] = useState({
     season_code: "MH-2026",
@@ -205,16 +217,17 @@ function AdminWorkspace({
         ctrs,
         preqs,
         confs,
+        filesList,
       ] = await Promise.all([
         adminOpsApi.overview(token),
-        adminOpsApi.listRegistrations(token),
-        adminOpsApi.listGuardianLinks(token),
-        adminOpsApi.listActiveAcademies(token),
-        adminOpsApi.listBatches(token),
-        adminOpsApi.listCompetitions(token),
-        adminOpsApi.listVenueQrs(token),
-        adminOpsApi.listResults(token),
-        adminOpsApi.listInvoices(token),
+        adminOpsApi.listRegistrations(token).catch(() => []),
+        adminOpsApi.listGuardianLinks(token).catch(() => []),
+        adminOpsApi.listActiveAcademies(token).catch(() => []),
+        adminOpsApi.listBatches(token).catch(() => []),
+        adminOpsApi.listCompetitions(token).catch(() => []),
+        adminOpsApi.listVenueQrs(token).catch(() => []),
+        adminOpsApi.listResults(token).catch(() => []),
+        adminOpsApi.listInvoices(token).catch(() => []),
         orgApi.listTransfers(token).catch(() => []),
         orgApi.listPersonalCoaching(token).catch(() => []),
         membershipApi.listMemberships(token).catch(() => []),
@@ -228,6 +241,7 @@ function AdminWorkspace({
         bilFinSpnApi.listSponsorContracts(token).catch(() => []),
         comPrvOffApi.listPrivacyRequests(token).catch(() => []),
         comPrvOffApi.listSyncConflicts(token).catch(() => []),
+        filesApi.listMyFiles(token).catch(() => []),
       ]);
       setOverview(ov);
       setRegistrations(reg);
@@ -251,6 +265,7 @@ function AdminWorkspace({
       setContracts(ctrs);
       setPrivacyReqs(preqs);
       setSyncConflicts(confs);
+      setStoredFiles(filesList);
 
       if (ac.length > 0 && !batchForm.academy_id) {
         setBatchForm((prev) => ({ ...prev, academy_id: ac[0].academy_id }));
@@ -534,6 +549,35 @@ function AdminWorkspace({
                       }
                     >
                       Approve
+                    </button>
+                  )}
+                  {(t.status === "OPEN" || t.status === "CLAIMED") && (
+                    <button
+                      type="button"
+                      style={{
+                        ...btnStyle,
+                        background: "#FAF6F0",
+                        color: "#5C1E2E",
+                        border: "1px solid rgba(92,30,46,0.3)",
+                      }}
+                      onClick={() =>
+                        void adminOpsApi
+                          .escalateTask(
+                            token,
+                            t.task_id,
+                            t.version,
+                            "Escalated by Central Admin for Super Admin review"
+                          )
+                          .then(() => {
+                            setNotice(`Task ${t.object_id} escalated to Super Admin.`);
+                            return refreshAll();
+                          })
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Escalation failed")
+                          )
+                      }
+                    >
+                      Escalate
                     </button>
                   )}
                 </div>
@@ -1512,6 +1556,25 @@ function AdminWorkspace({
                       Approve Refund
                     </button>
                   )}
+                  {rf.status === "APPROVED" && (
+                    <button
+                      type="button"
+                      style={btnStyle}
+                      onClick={() =>
+                        void bilFinSpnApi
+                          .executeRefund(token, rf.refund_id, {
+                            expected_version: rf.version,
+                            settlement_ref: `UTR-${rf.refund_id.slice(0, 8).toUpperCase()}`,
+                          })
+                          .then(() => refreshAll())
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Refund settlement failed.")
+                          )
+                      }
+                    >
+                      Execute Settlement
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -1647,25 +1710,94 @@ function AdminWorkspace({
                   </strong>{" "}
                   · {sc.conflict_reason}
                 </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() =>
+                      void comPrvOffApi
+                        .resolveSyncConflict(token, sc.operation_id, {
+                          resolution: "ACCEPT_OFFLINE",
+                          note: "Offline payload applied after Admin review",
+                        })
+                        .then(() => refreshAll())
+                    }
+                  >
+                    Accept Offline
+                  </button>
+                  <button
+                    type="button"
+                    style={{ ...btnStyle, background: "#FAF6F0", color: "#5C1E2E", border: "1px solid rgba(92,30,46,0.3)" }}
+                    onClick={() =>
+                      void comPrvOffApi
+                        .resolveSyncConflict(token, sc.operation_id, {
+                          resolution: "KEEP_SERVER",
+                          note: "Server record kept after review",
+                        })
+                        .then(() => refreshAll())
+                    }
+                  >
+                    Keep Server Record
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            <strong style={{ marginTop: 6 }}>
+              Uploaded Evidence & Member Files ({storedFiles.length})
+            </strong>
+            {storedFiles.map((f) => (
+              <div
+                key={f.file_id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#FAF6F0",
+                }}
+              >
+                <div style={{ fontSize: "0.86rem" }}>
+                  <strong>[{f.category}]</strong> {f.original_filename} ·{" "}
+                  {f.user_code || "Public"} · {f.status} ({f.size_bytes} bytes)
+                </div>
                 <button
                   type="button"
                   style={btnStyle}
-                  onClick={() =>
-                    void comPrvOffApi
-                      .resolveSyncConflict(token, sc.operation_id, {
-                        resolution: "KEEP_SERVER",
-                        note: "Server record kept after review",
+                  onClick={() => {
+                    void fetch(`${getApiBaseUrl()}${f.download_url}`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    })
+                      .then(async (r) => {
+                        if (!r.ok) throw new Error("Unable to download evidence file.");
+                        return r.blob();
                       })
-                      .then(() => refreshAll())
-                  }
+                      .then((blob) => {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = f.original_filename || "evidence-file";
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      })
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : "Download failed.")
+                      );
+                  }}
                 >
-                  Keep Server Record
+                  Preview / Download
                 </button>
               </div>
             ))}
           </div>
         </div>
       )}
+
+      {tab === "support" && <SupportTicketPanel token={token} role={user.role} />}
+      {tab === "security" && <AccountSecurityPanel user={user} token={token} />}
     </div>
   );
 }
@@ -1678,6 +1810,16 @@ export default function AdminPortalPage() {
       expectedRole="ADMIN"
       subtitle="Sign in with your Central Admin email and password."
       navItems={TABS}
+      getNavItems={(me) => {
+        if (me.role === "SUPER_ADMIN") return TABS;
+        const permKeys = Object.keys(me.permissions || {});
+        if (permKeys.length === 0) {
+          return TABS.filter((t) => !t.requiredPerm);
+        }
+        return TABS.filter(
+          (t) => !t.requiredPerm || t.requiredPerm.some((p) => permKeys.includes(p))
+        );
+      }}
       defaultNavKey="overview"
     >
       {(user, token, activeTab) => (

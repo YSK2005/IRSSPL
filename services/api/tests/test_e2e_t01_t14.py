@@ -19,7 +19,7 @@ from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models.iam import Account, AccountSession, Person, Role
+from app.models.iam import Account, AccountPermission, AccountSession, Permission, Person, Role
 from app.services.iam_service import ensure_roles_and_permissions
 
 
@@ -111,6 +111,14 @@ def test_e2e_cross_portal_t01_to_t12_journey() -> None:
                 status="ACTIVE",
             )
             db.add_all([sa_acc, ad_acc])
+            db.flush()
+            for perm in db.scalars(select(Permission)).all():
+                db.add(
+                    AccountPermission(
+                        account_id=ad_acc.account_id,
+                        permission_id=perm.permission_id,
+                    )
+                )
             db.flush()
             db.commit()
 

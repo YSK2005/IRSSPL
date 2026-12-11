@@ -1,0 +1,9 @@
+# IRSSPL Product Requirements Document (PRD Index)
+
+- **Primary Specification**: See [IRSSPL-PRD-SRS-v1.1.md](./IRSSPL-PRD-SRS-v1.1.md) (Q01–Q96 + amendments `CR-01`, `CR-02`, `CR-03`).
+- **Portals Covered**:
+  1. Public Website (`apps/public`) — Preserved 3D landing page, academies, competitions/results/rankings, rulebooks, certificate & ID QR verification, sponsor CRM enquiry, support tickets, `/register/student`, `/register/coach`, `/register/status`, `/recover`, `/login`, and `/spot-register`.
+  2. Student / Parent Portal (`apps/student` & `apps/public/src/app/student`) — Overview KPIs, profile + guardian multi-ward switcher, payment-gated membership + signed QR digital card (PDF/PNG + offline cache), academy transfers, batch/personal coaching, attendance & leave, SVG performance trend charts, competitions & BYOC, league rosters, bills/UPI/Razorpay/refunds, encrypted medical/safety profiles, notifications/privacy, support tickets, and account security.
+  3. Coach Portal (`apps/coach` & `apps/public/src/app/coach`) — Assigned batches, attendance, crash-recoverable multi-athlete stopwatch with simultaneous lanes, CSV analytics export + trend chart, safety checklists, league nominations, BYOC confirmations, offline IndexedDB sync, and External Coach Restricted Mode (`7.17`).
+  4. Multiple Central Admins Portal (`apps/admin` & `apps/public/src/app/admin`) — Permission-filtered navigation, atomic `AdminTask` queue, registration/guardian/batch/transfer/safety/league/event/result/finance/refund/sponsorship/CMS/privacy/sync-conflict queues, and support ticket queue.
+  5. Super Admin Portal (`apps/superadmin` & `apps/public/src/app/superadmin`) — Executive KPIs, academy creation, Admin provisioning + 6-group permission presets, fee & master config, versioned rulebooks & category templates, critical approval inbox, retention runs, and audit logs.

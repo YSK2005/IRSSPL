@@ -50,6 +50,17 @@ class TaskDecisionRequest(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
+class TaskEscalateRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class TaskReassignRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+    target_admin_user_code: str = Field(min_length=4, max_length=32)
+    reason: str | None = Field(default=None, max_length=300)
+
+
 @router.post("/accounts", status_code=201)
 def create_admin_account(
     payload: CreateAdminAccountRequest,
@@ -322,3 +333,106 @@ def decide_task(
     if setup_token is not None:
         out["password_setup_token"] = setup_token
     return out
+
+
+@router.post("/tasks/{task_id}/escalate")
+def escalate_task_to_super_admin(
+    task_id: uuid.UUID,
+    payload: TaskEscalateRequest,
+    auth: AuthContext = Depends(require_permission("admin.tasks.manage")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    res = db.execute(
+        update(AdminTask)
+        .where(
+            AdminTask.task_id == task_id,
+            AdminTask.version == payload.expected_version,
+            AdminTask.status.in_(["OPEN", "CLAIMED"]),
+        )
+        .values(
+            decided_by=auth.account.account_id,
+            decision_reason=payload.reason.strip(),
+            status="ESCALATED_SUPER_ADMIN",
+            version=AdminTask.version + 1,
+            updated_at=utcnow(),
+        )
+    )
+    if res.rowcount != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "TASK_ESCALATE_CONFLICT",
+                "message": "Concurrent task modification or stale task version",
+            },
+        )
+    task = db.get(AdminTask, task_id)
+    assert task is not None
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="TASK_ESCALATED",
+        entity_type="ADMIN_TASK",
+        entity_id=str(task_id),
+        details={"reason": payload.reason.strip()},
+    )
+    db.commit()
+    return {"task_id": str(task.task_id), "status": task.status, "version": task.version}
+
+
+@router.post("/tasks/{task_id}/reassign")
+def reassign_task(
+    task_id: uuid.UUID,
+    payload: TaskReassignRequest,
+    auth: AuthContext = Depends(require_permission("admin.tasks.manage")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    target = db.scalar(
+        select(Account).where(Account.user_code == payload.target_admin_user_code.strip())
+    )
+    if target is None or target.role.role_code not in {"ADMIN", "SUPER_ADMIN"}:
+        raise HTTPException(status_code=404, detail="Target Admin account not found.")
+
+    res = db.execute(
+        update(AdminTask)
+        .where(
+            AdminTask.task_id == task_id,
+            AdminTask.version == payload.expected_version,
+            AdminTask.status.in_(["OPEN", "CLAIMED"]),
+        )
+        .values(
+            assigned_admin_id=target.account_id,
+            status="CLAIMED",
+            version=AdminTask.version + 1,
+            updated_at=utcnow(),
+        )
+    )
+    if res.rowcount != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "TASK_REASSIGN_CONFLICT",
+                "message": "Concurrent task modification or stale task version",
+            },
+        )
+    task = db.get(AdminTask, task_id)
+    assert task is not None
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="TASK_REASSIGNED",
+        entity_type="ADMIN_TASK",
+        entity_id=str(task_id),
+        details={
+            "target_admin_user_code": target.user_code,
+            "reason": payload.reason.strip() if payload.reason else None,
+        },
+    )
+    db.commit()
+    return {
+        "task_id": str(task.task_id),
+        "status": task.status,
+        "version": task.version,
+        "assigned_admin_user_code": target.user_code,
+    }

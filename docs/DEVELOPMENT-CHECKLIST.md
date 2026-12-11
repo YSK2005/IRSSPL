@@ -1,6 +1,6 @@
 # IRSSPL Platform Development Checklist
 
-Last updated: Step 6 Complete (FR-REG through FR-OFF) & Step 7 Automated Suite / Alembic Ready
+Last updated: Milestone D Portal & Public Closure Verified (`22 passed` in `pytest`, full lint/typecheck/Next.js builds passing)
 
 ---
 
@@ -73,7 +73,11 @@ Last updated: Step 6 Complete (FR-REG through FR-OFF) & Step 7 Automated Suite /
 ---
 
 ## Step 7 — Testing and Deployment (`M7–M8`)
-- [x] Unit, API contract, Alembic schema & cross-portal E2E tests (`18 passed` in `pytest`)
+- [x] Unit, API contract, Alembic schema & cross-portal E2E tests (`22 passed` in `pytest` including `test_milestone_a_security.py`, `test_milestone_b_flows.py`, `test_milestone_c_infra.py` & `test_milestone_d_remaining.py`)
+- [x] Branded Certificate PDF export, SSE event stream (`/api/v1/stream/events`), public `/about`/`/coaches`/`/contact` + `/public/coaches`, Admin task escalation/reassignment & evidence file viewer, Super Admin health telemetry + retention purge + audit CSV export, and Coach scoped emergency medical + batch schedule notice (`Milestone D` verified)
+- [x] Public `/recover` & `/register/status`, Student overview/analytics/support/security, Coach multi-athlete crash-recovering stopwatch & External Coach Restricted Mode (`7.17`), Admin permission-filtered nav & support queue (`Milestone B` verified)
+- [x] Distributed Redis rate-limiter fallback, S3 object storage adapter, PostgreSQL `SKIP LOCKED` outbox worker, and complete Section 19 documentation suite (`Milestone C` verified)
+- [x] Security headers, default-deny RBAC, granular `admin_ops`/`bil_fin_spn` permissions, coach batch/athlete scope, Google recovery token verification, MFA secret overwrite guard, split refund approval/execution, offline `EVENT_CHECKIN`/conflict mutation, Docker `NEXT_PUBLIC_*` build args & persistent upload volumes (`Milestone A` verified)
 - [x] Security headers, default-deny RBAC, sliding-window rate limits, concurrency/load burst (`T13`) & webhook HMAC replay tests
 - [x] RPO/RTO backup & restore verification drill (`scripts/backup_restore_drill.py` / `T14`)
 - [x] PWA manifests + service workers, IndexedDB offline persistence, light/dark + EN/HI/MR UI, public catalog routes (`/academies`, `/rulebook`, `/certificates`, `/policies`, `/support`), file uploads (`/files/upload-intent`) & support ticketing

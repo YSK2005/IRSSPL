@@ -14,10 +14,11 @@ from app.core.security import hash_token
 from app.db.session import get_db
 from app.models.admin_ops import Batch
 from app.models.evt_res import CategoryTemplate
-from app.models.iam import Account, Person
+from app.models.iam import Account, Person, Role
 from app.models.registration import (
     ExternalRegistration,
     PublicVerifyToken,
+    RegistrationApplication,
     RegistrationQr,
 )
 from app.models.superadmin import Academy, RulebookVersion
@@ -447,3 +448,56 @@ def list_public_rulebooks(db: Session = Depends(get_db)) -> dict[str, object]:
             for c in categories
         ],
     }
+
+
+@router.get("/coaches")
+def list_public_coaches(db: Session = Depends(get_db)) -> list[dict[str, object]]:
+    """Public accredited IRSSPL coach directory without PII, email, mobile, or Aadhaar data."""
+    coach_role = db.scalar(select(Role).where(Role.role_code == "COACH"))
+    if coach_role is None:
+        return []
+    accounts = db.scalars(
+        select(Account)
+        .where(
+            Account.role_id == coach_role.role_id,
+            Account.status == "ACTIVE",
+        )
+        .order_by(Account.user_code.asc())
+    ).all()
+    out: list[dict[str, object]] = []
+    for acc in accounts:
+        person = db.get(Person, acc.person_id)
+        if person is None:
+            continue
+        reg = db.scalar(
+            select(RegistrationApplication)
+            .where(
+                RegistrationApplication.person_id == person.person_id,
+                RegistrationApplication.application_type == "COACH",
+            )
+            .order_by(RegistrationApplication.created_at.desc())
+        )
+        if reg is not None and reg.status not in {"APPROVED", "SUBMITTED", "UNDER_REVIEW"}:
+            continue
+        batch_count = (
+            db.scalar(
+                select(func.count(Batch.batch_id)).where(
+                    Batch.coach_user_code == acc.user_code,
+                    Batch.status == "ACTIVE",
+                )
+            )
+            or 0
+        )
+        out.append(
+            {
+                "user_code": acc.user_code,
+                "full_name": person.full_name,
+                "specialty": (reg.coach_specialty if reg and reg.coach_specialty else "Inline & Quad Speed"),
+                "experience_years": reg.coach_experience_years if reg else None,
+                "education": reg.coach_education if reg else None,
+                "certifications": reg.coach_certifications if reg else None,
+                "academy_preference": reg.academy_preference if reg else None,
+                "active_batches_count": int(batch_count),
+            }
+        )
+    return out

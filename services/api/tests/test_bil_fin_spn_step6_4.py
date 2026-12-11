@@ -15,7 +15,7 @@ from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models.iam import Account, AccountSession, Person, Role
+from app.models.iam import Account, AccountPermission, AccountSession, Permission, Person, Role
 from app.services.iam_service import ensure_roles_and_permissions
 
 
@@ -76,6 +76,14 @@ def test_step6_4_billing_webhooks_refunds_ledger_period_close_and_sponsors() -> 
                 status="ACTIVE",
             )
             db.add_all([sa_acc, ad_acc, st_acc])
+            db.flush()
+            for perm in db.scalars(select(Permission)).all():
+                db.add(
+                    AccountPermission(
+                        account_id=ad_acc.account_id,
+                        permission_id=perm.permission_id,
+                    )
+                )
             db.flush()
 
             exp = datetime.now(timezone.utc) + timedelta(hours=2)
@@ -193,13 +201,14 @@ def test_step6_4_billing_webhooks_refunds_ledger_period_close_and_sponsors() -> 
         assert r_ref2.status_code == 201
         ref2_id = r_ref2.json()["refund_id"]
 
-        # Approve first 1500.00 INR
+        # Approve first 1500.00 INR (approved, not yet settled)
         r_dec1 = client.post(
             f"/api/v1/refunds/{ref1_id}/decision",
             headers=ad_hdr,
             json={"decision": "APPROVED", "expected_version": 1},
         )
         assert r_dec1.status_code == 200
+        assert r_dec1.json()["status"] == "APPROVED"
 
         # Approving second 1500.00 INR would total 3000.00 > 2500.00 captured -> 409
         r_dec2 = client.post(
@@ -209,6 +218,15 @@ def test_step6_4_billing_webhooks_refunds_ledger_period_close_and_sponsors() -> 
         )
         assert r_dec2.status_code == 409
         assert r_dec2.json()["detail"]["code"] == "REFUND_EXCEEDS_PAYMENT"
+
+        # Execute settlement on approved refund 1 -> transitions to SUCCEEDED & posts ledger
+        r_exec1 = client.post(
+            f"/api/v1/refunds/{ref1_id}/execute",
+            headers=ad_hdr,
+            json={"expected_version": r_dec1.json()["version"], "settlement_ref": "UTR-REF-64001"},
+        )
+        assert r_exec1.status_code == 200
+        assert r_exec1.json()["status"] == "SUCCEEDED"
 
         # 4. Financial period close blocks unauthorized postings until Super Admin reopens
         r_close = client.post("/api/v1/finance/periods/2026-11/close", headers=ad_hdr)

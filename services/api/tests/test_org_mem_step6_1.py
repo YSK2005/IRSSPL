@@ -12,7 +12,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
 from app.models.admin_ops import Batch
-from app.models.iam import Account, AccountSession, Person, Role
+from app.models.iam import Account, AccountPermission, AccountSession, Permission, Person, Role
 from app.models.org_mem import MembershipPeriod
 from app.models.registration import RegistrationApplication
 from app.models.student_portal import AttendanceRecord, TimingRecord
@@ -92,6 +92,14 @@ def test_step6_1_org_transfers_and_payment_gated_membership_cards() -> None:
                 status="ACTIVE",
             )
             db.add_all([admin_acc, st1_acc, st2_acc, co1_acc, co2_acc])
+            db.flush()
+            for perm in db.scalars(select(Permission)).all():
+                db.add(
+                    AccountPermission(
+                        account_id=admin_acc.account_id,
+                        permission_id=perm.permission_id,
+                    )
+                )
             db.flush()
 
             # Registration record for st1 (contains DOB + blood_group that must stay hidden on public verify)

@@ -43,6 +43,10 @@ services:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003,http://127.0.0.1:3004}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      IRSSPL_OBJECT_STORE_DIR: /app/_object_store
+    volumes:
+      - irsspl_object_store_prod:/app/_object_store
+      - irsspl_local_uploads_prod:/app/.local_uploads
     ports:
       - "8000:8000"
 
@@ -71,6 +75,13 @@ services:
       dockerfile: apps/Dockerfile.web
       args:
         APP_NAME: public
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}
+        NEXT_PUBLIC_PUBLIC_URL: ${NEXT_PUBLIC_PUBLIC_URL:-http://127.0.0.1:3000}
+        NEXT_PUBLIC_STUDENT_URL: ${NEXT_PUBLIC_STUDENT_URL:-http://127.0.0.1:3001}
+        NEXT_PUBLIC_COACH_URL: ${NEXT_PUBLIC_COACH_URL:-http://127.0.0.1:3002}
+        NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://127.0.0.1:3003}
+        NEXT_PUBLIC_SUPERADMIN_URL: ${NEXT_PUBLIC_SUPERADMIN_URL:-http://127.0.0.1:3004}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     depends_on:
       - api
@@ -83,6 +94,13 @@ services:
       dockerfile: apps/Dockerfile.web
       args:
         APP_NAME: student
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}
+        NEXT_PUBLIC_PUBLIC_URL: ${NEXT_PUBLIC_PUBLIC_URL:-http://127.0.0.1:3000}
+        NEXT_PUBLIC_STUDENT_URL: ${NEXT_PUBLIC_STUDENT_URL:-http://127.0.0.1:3001}
+        NEXT_PUBLIC_COACH_URL: ${NEXT_PUBLIC_COACH_URL:-http://127.0.0.1:3002}
+        NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://127.0.0.1:3003}
+        NEXT_PUBLIC_SUPERADMIN_URL: ${NEXT_PUBLIC_SUPERADMIN_URL:-http://127.0.0.1:3004}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     depends_on:
       - api
@@ -95,6 +113,13 @@ services:
       dockerfile: apps/Dockerfile.web
       args:
         APP_NAME: coach
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}
+        NEXT_PUBLIC_PUBLIC_URL: ${NEXT_PUBLIC_PUBLIC_URL:-http://127.0.0.1:3000}
+        NEXT_PUBLIC_STUDENT_URL: ${NEXT_PUBLIC_STUDENT_URL:-http://127.0.0.1:3001}
+        NEXT_PUBLIC_COACH_URL: ${NEXT_PUBLIC_COACH_URL:-http://127.0.0.1:3002}
+        NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://127.0.0.1:3003}
+        NEXT_PUBLIC_SUPERADMIN_URL: ${NEXT_PUBLIC_SUPERADMIN_URL:-http://127.0.0.1:3004}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     depends_on:
       - api
@@ -107,6 +132,13 @@ services:
       dockerfile: apps/Dockerfile.web
       args:
         APP_NAME: admin
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}
+        NEXT_PUBLIC_PUBLIC_URL: ${NEXT_PUBLIC_PUBLIC_URL:-http://127.0.0.1:3000}
+        NEXT_PUBLIC_STUDENT_URL: ${NEXT_PUBLIC_STUDENT_URL:-http://127.0.0.1:3001}
+        NEXT_PUBLIC_COACH_URL: ${NEXT_PUBLIC_COACH_URL:-http://127.0.0.1:3002}
+        NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://127.0.0.1:3003}
+        NEXT_PUBLIC_SUPERADMIN_URL: ${NEXT_PUBLIC_SUPERADMIN_URL:-http://127.0.0.1:3004}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     depends_on:
       - api
@@ -119,6 +151,13 @@ services:
       dockerfile: apps/Dockerfile.web
       args:
         APP_NAME: superadmin
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000}
+        NEXT_PUBLIC_PUBLIC_URL: ${NEXT_PUBLIC_PUBLIC_URL:-http://127.0.0.1:3000}
+        NEXT_PUBLIC_STUDENT_URL: ${NEXT_PUBLIC_STUDENT_URL:-http://127.0.0.1:3001}
+        NEXT_PUBLIC_COACH_URL: ${NEXT_PUBLIC_COACH_URL:-http://127.0.0.1:3002}
+        NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-http://127.0.0.1:3003}
+        NEXT_PUBLIC_SUPERADMIN_URL: ${NEXT_PUBLIC_SUPERADMIN_URL:-http://127.0.0.1:3004}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     depends_on:
       - api
@@ -128,3 +167,5 @@ services:
 volumes:
   irsspl_pgdata_prod:
   irsspl_redis_prod:
+  irsspl_object_store_prod:
+  irsspl_local_uploads_prod:

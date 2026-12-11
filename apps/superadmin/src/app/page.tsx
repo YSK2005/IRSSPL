@@ -5,6 +5,8 @@ import {
   adminOpsApi,
   bilFinSpnApi,
   evtResApi,
+  fetchApiHealth,
+  getApiBaseUrl,
   safeLeaApi,
   superAdminApi,
   type AcademyItem,
@@ -15,6 +17,7 @@ import {
   type CompetitionItem,
   type CriticalApprovalItem,
   type FeePlanItem,
+  type HealthResponse,
   type MasterSettingItem,
   type RulebookItem,
   type SafetyIncidentItem,
@@ -94,6 +97,7 @@ function SuperAdminWorkspace({
   const [competitions, setCompetitions] = useState<CompetitionItem[]>([]);
   const [contracts, setContracts] = useState<SponsorContractItem[]>([]);
   const [incidents, setIncidents] = useState<SafetyIncidentItem[]>([]);
+  const [sysHealth, setSysHealth] = useState<HealthResponse | null>(null);
   const [tplForm, setTplForm] = useState({
     template_code: "",
     name: "",
@@ -184,7 +188,7 @@ function SuperAdminWorkspace({
     setLoading(true);
     setError(null);
     try {
-      const [ov, ac, ad, fp, rb, st, ap, al, tpls, comps, ctrs, incs] = await Promise.all([
+      const [ov, ac, ad, fp, rb, st, ap, al, tpls, comps, ctrs, incs, hlth] = await Promise.all([
         superAdminApi.overview(token),
         superAdminApi.listAcademies(token),
         superAdminApi.listAdmins(token),
@@ -197,6 +201,7 @@ function SuperAdminWorkspace({
         adminOpsApi.listCompetitions(token).catch(() => []),
         bilFinSpnApi.listSponsorContracts(token).catch(() => []),
         safeLeaApi.listIncidents(token).catch(() => []),
+        fetchApiHealth(getApiBaseUrl()).catch(() => null),
       ]);
       setOverview(ov);
       setAcademies(ac);
@@ -210,6 +215,7 @@ function SuperAdminWorkspace({
       setCompetitions(comps);
       setContracts(ctrs);
       setIncidents(incs);
+      setSysHealth(hlth);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load Super Admin data.");
     } finally {
@@ -1163,7 +1169,86 @@ function SuperAdminWorkspace({
       )}
 
       {tab === "audit" && (
-        <div style={{ display: "grid", gap: 8 }}>
+        <div style={{ display: "grid", gap: 12 }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              padding: "12px 16px",
+              borderRadius: 14,
+              background: "#FAF6F0",
+              border: "1px solid rgba(74, 20, 34, 0.16)",
+            }}
+          >
+            <div style={{ fontSize: "0.86rem" }}>
+              <strong>Infrastructure Health:</strong>{" "}
+              DB <strong>{sysHealth?.database ?? "checking"}</strong> · Rate Limiter{" "}
+              <strong>{sysHealth?.rate_limiter_backend ?? "memory"}</strong> · Storage{" "}
+              <strong>{sysHealth?.object_storage_backend ?? "local_volume"}</strong> (
+              {sysHealth?.environment ?? "development"})
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                style={btnStyle}
+                onClick={() => {
+                  setError(null);
+                  void superAdminApi
+                    .runRetention(token)
+                    .then((res) => {
+                      setNotice(
+                        `Retention run completed (${res.retention_days}d): purged ${res.purged_expired_sessions} expired sessions, ${res.purged_expired_tokens} tokens (${res.active_legal_holds_skipped} legal hold(s) protected).`
+                      );
+                      return refreshAll();
+                    })
+                    .catch((err) =>
+                      setError(err instanceof Error ? err.message : "Retention run failed.")
+                    );
+                }}
+              >
+                Run Data Retention Purge
+              </button>
+              <button
+                type="button"
+                style={{
+                  ...btnStyle,
+                  background: "#FAF6F0",
+                  color: "#5C1E2E",
+                  border: "1px solid rgba(92,30,46,0.3)",
+                }}
+                onClick={() => {
+                  const rows = [
+                    ["audit_id", "action", "entity_type", "entity_id", "created_at", "details"],
+                    ...auditLogs.map((l) => [
+                      l.audit_id,
+                      l.action,
+                      l.entity_type,
+                      l.entity_id,
+                      l.created_at,
+                      JSON.stringify(l.details),
+                    ]),
+                  ];
+                  const csv = rows
+                    .map((r) =>
+                      r.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")
+                    )
+                    .join("\n");
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `irsspl-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Export Audit CSV
+              </button>
+            </div>
+          </div>
           {auditLogs.map((log) => (
             <div
               key={log.audit_id}

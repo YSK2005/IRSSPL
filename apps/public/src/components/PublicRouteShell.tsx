@@ -14,15 +14,19 @@ interface PublicRouteShellProps {
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
+  { href: "/about", label: "About" },
   { href: "/academies", label: "Academies" },
+  { href: "/coaches", label: "Coaches" },
   { href: "/events", label: "Events & Results" },
   { href: "/rulebook", label: "Rulebook" },
   { href: "/certificates", label: "Verify Certificate" },
   { href: "/sponsors", label: "Sponsors" },
   { href: "/register/student", label: "Student Registration" },
   { href: "/register/coach", label: "Coach Registration" },
+  { href: "/register/status", label: "Application Status" },
   { href: "/membership", label: "Memberships" },
   { href: "/policies", label: "Policies" },
+  { href: "/contact", label: "Contact" },
   { href: "/support", label: "Support" },
   { href: "/login", label: "Member Login" },
 ];
@@ -175,4 +179,19 @@ export const primaryBtnStyle: React.CSSProperties = {
   fontWeight: 700,
   fontSize: "0.94rem",
   cursor: "pointer",
+  textDecoration: "none",
+  display: "inline-block",
+};
+
+export const secondaryBtnStyle: React.CSSProperties = {
+  padding: "11px 20px",
+  borderRadius: 999,
+  border: "1px solid rgba(92, 30, 46, 0.3)",
+  background: "#FAF6F0",
+  color: "#5C1E2E",
+  fontWeight: 700,
+  fontSize: "0.94rem",
+  cursor: "pointer",
+  textDecoration: "none",
+  display: "inline-block",
 };

@@ -72,7 +72,7 @@ def _load_auth_context(
         )
 
     account = db.get(Account, account_id)
-    if account is None or account.status not in {"ACTIVE", "ACTIVE_LIMITED"}:
+    if account is None or account.status not in {"ACTIVE", "ACTIVE_LIMITED", "EXTERNAL_EVENT"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "ACCOUNT_INACTIVE", "message": "Account is not active"},

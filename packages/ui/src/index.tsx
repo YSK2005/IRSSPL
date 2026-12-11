@@ -2,16 +2,22 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
+  accountSecurityApi,
   fetchCurrentUser,
+  filesApi,
   getPortalUrl,
   loginWithGoogle,
   loginWithUserCode,
+  logoutAllSessions,
   logoutSession,
   membershipApi,
+  supportApi,
   verifyMfaCode,
+  type ActiveSessionItem,
   type AuthUser,
   type LoginResponse,
   type StudentMembershipDetail,
+  type SupportTicketItem,
   type UserRole,
 } from "@irsspl/shared";
 
@@ -633,6 +639,7 @@ export interface ProtectedPortalGateProps {
   expectedRole: UserRole;
   subtitle: string;
   navItems?: SidebarNavItem[];
+  getNavItems?: (user: AuthUser) => SidebarNavItem[];
   defaultNavKey?: string;
   children: (
     user: AuthUser,
@@ -648,6 +655,7 @@ export function ProtectedPortalGate({
   expectedRole,
   subtitle,
   navItems,
+  getNavItems,
   defaultNavKey,
   children,
 }: ProtectedPortalGateProps) {
@@ -1016,14 +1024,31 @@ export function ProtectedPortalGate({
                       }}
                       onError={(msg) => setError(msg)}
                     />
-                    <div style={{ fontSize: "0.82rem", color: "#6B2D3D", textAlign: "center" }}>
-                      Need an account?{" "}
-                      <a
-                        href={`${getPortalUrl("public")}/register/${expectedRole.toLowerCase()}`}
-                        style={{ color: "#5C1E2E", fontWeight: 700 }}
-                      >
-                        Register as {expectedRole === "STUDENT" ? "Student" : "Coach"}
-                      </a>
+                    <div style={{ fontSize: "0.82rem", color: "#6B2D3D", textAlign: "center", display: "grid", gap: 4 }}>
+                      <div>
+                        Need an account?{" "}
+                        <a
+                          href={`${getPortalUrl("public")}/register/${expectedRole.toLowerCase()}`}
+                          style={{ color: "#5C1E2E", fontWeight: 700 }}
+                        >
+                          Register as {expectedRole === "STUDENT" ? "Student" : "Coach"}
+                        </a>
+                      </div>
+                      <div>
+                        <a
+                          href={`${getPortalUrl("public")}/recover`}
+                          style={{ color: "#5C1E2E", fontWeight: 700 }}
+                        >
+                          Forgot Password?
+                        </a>{" "}
+                        ·{" "}
+                        <a
+                          href={`${getPortalUrl("public")}/register/status`}
+                          style={{ color: "#5C1E2E", fontWeight: 700 }}
+                        >
+                          Application Status
+                        </a>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1035,6 +1060,12 @@ export function ProtectedPortalGate({
     );
   }
 
+  const resolvedNavItems = getNavItems ? getNavItems(user) : navItems;
+  const effectiveNavKey =
+    resolvedNavItems && resolvedNavItems.length > 0 && !resolvedNavItems.some((n) => n.key === activeNavKey)
+      ? resolvedNavItems[0].key
+      : activeNavKey;
+
   return (
     <PortalShell
       portalName={portalName}
@@ -1042,8 +1073,8 @@ export function ProtectedPortalGate({
       userName={user.full_name}
       portalScope={expectedRole}
       subtitle={subtitle}
-      navItems={navItems}
-      activeNavKey={activeNavKey}
+      navItems={resolvedNavItems}
+      activeNavKey={effectiveNavKey}
       onSelectNav={setActiveNavKey}
       actionSlot={
         <button
@@ -1065,7 +1096,7 @@ export function ProtectedPortalGate({
         </button>
       }
     >
-      {children(user, token, activeNavKey, setActiveNavKey)}
+      {children(user, token, effectiveNavKey, setActiveNavKey)}
     </PortalShell>
   );
 }
@@ -1310,6 +1341,641 @@ export function DigitalIdCardView({
               {downloading === "png" ? "Exporting PNG..." : "Download PNG"}
             </button>
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const panelInputStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "9px 11px",
+  borderRadius: 10,
+  border: "1px solid rgba(74, 20, 34, 0.24)",
+  background: "#FAF6F0",
+  color: "#4A1422",
+  fontSize: "0.88rem",
+  boxSizing: "border-box",
+};
+
+const panelBtnStyle: React.CSSProperties = {
+  padding: "9px 15px",
+  borderRadius: 999,
+  border: "none",
+  background: "#5C1E2E",
+  color: "#EFE6D8",
+  fontWeight: 700,
+  fontSize: "0.84rem",
+  cursor: "pointer",
+};
+
+export function PerformanceTrendChart({
+  title,
+  points,
+  unit = "ms",
+}: {
+  title: string;
+  points: Array<{ label: string; value: number; subtitle?: string }>;
+  unit?: string;
+}) {
+  if (points.length === 0) {
+    return (
+      <div
+        style={{
+          padding: 16,
+          borderRadius: 14,
+          background: "#FAF6F0",
+          border: "1px dashed rgba(74,20,34,0.22)",
+          color: "#6B2D3D",
+          fontSize: "0.86rem",
+        }}
+      >
+        {title}: Record training or lap sessions to visualize performance trends.
+      </div>
+    );
+  }
+  const maxVal = Math.max(...points.map((p) => p.value), 1);
+  return (
+    <div
+      style={{
+        padding: 16,
+        borderRadius: 14,
+        background: "#FAF6F0",
+        border: "1px solid rgba(74,20,34,0.14)",
+        display: "grid",
+        gap: 12,
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <strong style={{ color: "#4A1422" }}>{title}</strong>
+        <span style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>
+          Latest {points.length} entries ({unit})
+        </span>
+      </div>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${points.length}, minmax(36px, 1fr))`,
+          gap: 8,
+          alignItems: "end",
+          height: 148,
+          paddingTop: 12,
+        }}
+      >
+        {points.map((pt, idx) => {
+          const pct = Math.max(12, Math.round((pt.value / maxVal) * 100));
+          return (
+            <div
+              key={`${pt.label}-${idx}`}
+              title={`${pt.label}: ${pt.value} ${unit}${pt.subtitle ? ` (${pt.subtitle})` : ""}`}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                height: "100%",
+                gap: 4,
+              }}
+            >
+              <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#5C1E2E" }}>
+                {pt.value}
+              </span>
+              <div
+                style={{
+                  width: "100%",
+                  maxWidth: 38,
+                  height: `${pct}%`,
+                  borderRadius: "8px 8px 3px 3px",
+                  background: "linear-gradient(180deg, #5C1E2E 0%, #9E3B52 100%)",
+                }}
+              />
+              <span
+                style={{
+                  fontSize: "0.68rem",
+                  color: "#6B2D3D",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  maxWidth: 56,
+                }}
+              >
+                {pt.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function AccountSecurityPanel({
+  user,
+  token,
+}: {
+  user: AuthUser;
+  token: string;
+}) {
+  const [sessions, setSessions] = useState<ActiveSessionItem[]>([]);
+  const [loadingSess, setLoadingSess] = useState(true);
+  const [pwForm, setPwForm] = useState({ current_password: "", new_password: "", confirm: "" });
+  const [mfaEnabled, setMfaEnabled] = useState(Boolean(user.mfa_enabled));
+  const [enrollSecret, setEnrollSecret] = useState<{ secret: string; provisioning_uri: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [disablePw, setDisablePw] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadSessions = () => {
+    setLoadingSess(true);
+    void accountSecurityApi
+      .listSessions(token)
+      .then((rows) => setSessions(rows))
+      .catch(() => setSessions([]))
+      .finally(() => setLoadingSess(false));
+  };
+
+  useEffect(() => {
+    loadSessions();
+  }, [token]);
+
+  const supportsOptionalMfa = user.role === "STUDENT" || user.role === "COACH";
+
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      {notice && (
+        <div
+          style={{
+            background: "#E7F4EC",
+            color: "#22543D",
+            padding: "10px 14px",
+            borderRadius: 12,
+            fontSize: "0.86rem",
+            fontWeight: 600,
+          }}
+        >
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div
+          role="alert"
+          style={{
+            background: "#FDECEC",
+            color: "#7A1C24",
+            padding: "10px 14px",
+            borderRadius: 12,
+            fontSize: "0.86rem",
+            fontWeight: 600,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {!user.restricted_mode && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError(null);
+            setNotice(null);
+            if (pwForm.new_password !== pwForm.confirm) {
+              setError("New passwords do not match.");
+              return;
+            }
+            void accountSecurityApi
+              .changePassword(token, {
+                current_password: pwForm.current_password,
+                new_password: pwForm.new_password,
+              })
+              .then(() => {
+                setNotice("Password updated successfully.");
+                setPwForm({ current_password: "", new_password: "", confirm: "" });
+              })
+              .catch((err) => setError(err instanceof Error ? err.message : "Password change failed."));
+          }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gap: 10,
+            padding: 16,
+            borderRadius: 14,
+            background: "#FAF6F0",
+          }}
+        >
+          <input
+            type="password"
+            required
+            placeholder="Current Password"
+            style={panelInputStyle}
+            value={pwForm.current_password}
+            onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
+          />
+          <input
+            type="password"
+            required
+            minLength={10}
+            placeholder="New Password (10+ chars)"
+            style={panelInputStyle}
+            value={pwForm.new_password}
+            onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+          />
+          <input
+            type="password"
+            required
+            minLength={10}
+            placeholder="Confirm New Password"
+            style={panelInputStyle}
+            value={pwForm.confirm}
+            onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })}
+          />
+          <button type="submit" style={panelBtnStyle}>
+            Change Password
+          </button>
+        </form>
+      )}
+
+      {supportsOptionalMfa && !user.restricted_mode && (
+        <div
+          style={{
+            padding: 16,
+            borderRadius: 14,
+            background: "#FAF6F0",
+            display: "grid",
+            gap: 10,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <div>
+              <strong>Optional Two-Factor Authentication (TOTP)</strong>
+              <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                Status: <strong>{mfaEnabled ? "Enabled" : "Disabled"}</strong>
+              </div>
+            </div>
+            {!mfaEnabled ? (
+              <button
+                type="button"
+                style={panelBtnStyle}
+                onClick={() => {
+                  setError(null);
+                  void accountSecurityApi
+                    .enrollMfa(token)
+                    .then((res) => setEnrollSecret(res))
+                    .catch((err) => setError(err instanceof Error ? err.message : "MFA setup failed."));
+                }}
+              >
+                Enable Optional MFA
+              </button>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setError(null);
+                  void accountSecurityApi
+                    .disableMfa(token, { password: disablePw })
+                    .then(() => {
+                      setMfaEnabled(false);
+                      setDisablePw("");
+                      setNotice("Optional MFA disabled.");
+                    })
+                    .catch((err) => setError(err instanceof Error ? err.message : "Could not disable MFA."));
+                }}
+                style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+              >
+                <input
+                  type="password"
+                  required
+                  placeholder="Confirm Password"
+                  style={{ ...panelInputStyle, width: 170 }}
+                  value={disablePw}
+                  onChange={(e) => setDisablePw(e.target.value)}
+                />
+                <button type="submit" style={panelBtnStyle}>
+                  Disable MFA
+                </button>
+              </form>
+            )}
+          </div>
+          {enrollSecret && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setError(null);
+                void accountSecurityApi
+                  .verifyMfa(token, mfaCode)
+                  .then(() => {
+                    setMfaEnabled(true);
+                    setEnrollSecret(null);
+                    setMfaCode("");
+                    setNotice("Optional TOTP MFA enabled on your account.");
+                  })
+                  .catch((err) => setError(err instanceof Error ? err.message : "Invalid TOTP code."));
+              }}
+              style={{ display: "grid", gap: 8, paddingTop: 6 }}
+            >
+              <div style={{ fontSize: "0.82rem", color: "#4A1422" }}>
+                Authenticator Secret: <code>{enrollSecret.secret}</code>
+              </div>
+              <div style={{ fontSize: "0.75rem", color: "#6B2D3D", wordBreak: "break-all" }}>
+                URI: <code>{enrollSecret.provisioning_uri}</code>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  required
+                  placeholder="Enter 6-digit TOTP code"
+                  style={{ ...panelInputStyle, maxWidth: 220 }}
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                />
+                <button type="submit" style={panelBtnStyle}>
+                  Confirm & Activate
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+
+      <div style={{ display: "grid", gap: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <strong>Active Sessions ({sessions.length})</strong>
+          <button
+            type="button"
+            style={{
+              ...panelBtnStyle,
+              background: "#FAF6F0",
+              color: "#5C1E2E",
+              border: "1px solid rgba(92,30,46,0.3)",
+            }}
+            onClick={() => {
+              void logoutAllSessions(token)
+                .then(() => loadSessions())
+                .catch((err) => setError(err instanceof Error ? err.message : "Revocation failed."));
+            }}
+          >
+            Sign Out All Sessions
+          </button>
+        </div>
+        {loadingSess ? (
+          <div style={{ fontSize: "0.84rem", color: "#6B2D3D" }}>Loading sessions...</div>
+        ) : (
+          sessions.map((s) => (
+            <div
+              key={s.session_id}
+              style={{
+                padding: "10px 14px",
+                borderRadius: 12,
+                background: "#FAF6F0",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ fontSize: "0.82rem" }}>
+                <strong>{s.is_current ? "Current Browser Session" : "Session"}</strong> ·{" "}
+                <code>{s.session_id.slice(0, 8)}</code> · Expires{" "}
+                {new Date(s.expires_at).toLocaleString()}
+              </div>
+              {!s.is_current && (
+                <button
+                  type="button"
+                  style={panelBtnStyle}
+                  onClick={() => {
+                    void accountSecurityApi
+                      .revokeSession(token, s.session_id)
+                      .then(() => {
+                        setNotice("Session revoked.");
+                        loadSessions();
+                      })
+                      .catch((err) => setError(err instanceof Error ? err.message : "Revoke failed."));
+                  }}
+                >
+                  Revoke
+                </button>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function SupportTicketPanel({
+  token,
+  role,
+}: {
+  token: string;
+  role: UserRole;
+}) {
+  const isStaff = role === "ADMIN" || role === "SUPER_ADMIN";
+  const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    category: "GENERAL" as
+      | "GENERAL"
+      | "REGISTRATION"
+      | "MEMBERSHIP"
+      | "BILLING"
+      | "TRAINING"
+      | "COMPETITION"
+      | "TECHNICAL"
+      | "PRIVACY",
+    subject: "",
+    description: "",
+    priority: "MEDIUM" as "LOW" | "MEDIUM" | "HIGH",
+  });
+  const [attachmentRef, setAttachmentRef] = useState<string | null>(null);
+  const [replyNotes, setReplyNotes] = useState<Record<string, string>>({});
+
+  const refreshTickets = () => {
+    setLoading(true);
+    void supportApi
+      .listTickets(token)
+      .then((rows) => setTickets(rows))
+      .catch(() => setTickets([]))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    refreshTickets();
+  }, [token]);
+
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      {notice && (
+        <div style={{ background: "#E7F4EC", color: "#22543D", padding: "10px 14px", borderRadius: 12, fontSize: "0.86rem", fontWeight: 600 }}>
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div role="alert" style={{ background: "#FDECEC", color: "#7A1C24", padding: "10px 14px", borderRadius: 12, fontSize: "0.86rem", fontWeight: 600 }}>
+          {error}
+        </div>
+      )}
+
+      {!isStaff && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setError(null);
+            setNotice(null);
+            const fullDesc = attachmentRef
+              ? `${form.description.trim()}\n\n[Attached File Ref: ${attachmentRef}]`
+              : form.description.trim();
+            void supportApi
+              .createTicket({ ...form, description: fullDesc }, token)
+              .then(() => {
+                setNotice("Support ticket submitted.");
+                setForm({ category: "GENERAL", subject: "", description: "", priority: "MEDIUM" });
+                setAttachmentRef(null);
+                refreshTickets();
+              })
+              .catch((err) => setError(err instanceof Error ? err.message : "Could not submit ticket."));
+          }}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+            gap: 10,
+            padding: 16,
+            borderRadius: 14,
+            background: "#FAF6F0",
+          }}
+        >
+          <select
+            style={panelInputStyle}
+            value={form.category}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                category: e.target.value as typeof form.category,
+              })
+            }
+          >
+            <option value="GENERAL">General</option>
+            <option value="REGISTRATION">Registration</option>
+            <option value="MEMBERSHIP">Membership</option>
+            <option value="BILLING">Billing</option>
+            <option value="TRAINING">Training</option>
+            <option value="COMPETITION">Competition</option>
+            <option value="TECHNICAL">Technical</option>
+            <option value="PRIVACY">Privacy</option>
+          </select>
+          <select
+            style={panelInputStyle}
+            value={form.priority}
+            onChange={(e) => setForm({ ...form, priority: e.target.value as "LOW" | "MEDIUM" | "HIGH" })}
+          >
+            <option value="LOW">Low Priority</option>
+            <option value="MEDIUM">Medium Priority</option>
+            <option value="HIGH">High Priority</option>
+          </select>
+          <input
+            required
+            placeholder="Ticket Subject"
+            style={panelInputStyle}
+            value={form.subject}
+            onChange={(e) => setForm({ ...form, subject: e.target.value })}
+          />
+          <input
+            required
+            placeholder="Describe your question or issue"
+            style={panelInputStyle}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+          <input
+            type="file"
+            accept=".png,.jpg,.jpeg,.pdf"
+            style={{ ...panelInputStyle, padding: "7px 10px" }}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              try {
+                const uploaded = await filesApi.uploadFile(file, "OTHER", token, "PRIVATE");
+                setAttachmentRef(`${uploaded.file_id} (${file.name})`);
+                setNotice(`Uploaded attachment: ${file.name}`);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "File upload failed.");
+              }
+            }}
+          />
+          <button type="submit" style={panelBtnStyle}>
+            Submit Support Ticket
+          </button>
+        </form>
+      )}
+
+      <div style={{ display: "grid", gap: 8 }}>
+        <strong>Support Tickets ({tickets.length})</strong>
+        {loading ? (
+          <div style={{ fontSize: "0.84rem", color: "#6B2D3D" }}>Loading tickets...</div>
+        ) : tickets.length === 0 ? (
+          <div style={{ fontSize: "0.84rem", color: "#6B2D3D" }}>No support tickets found.</div>
+        ) : (
+          tickets.map((t) => (
+            <div
+              key={t.ticket_id}
+              style={{
+                padding: "12px 14px",
+                borderRadius: 12,
+                background: "#FAF6F0",
+                display: "grid",
+                gap: 8,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                <strong>
+                  [{t.category}] {t.subject}
+                </strong>
+                <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#5C1E2E" }}>
+                  {t.priority} · {t.status}
+                </span>
+              </div>
+              {t.description && (
+                <div style={{ fontSize: "0.84rem", color: "#4A1422", whiteSpace: "pre-wrap" }}>
+                  {t.description}
+                </div>
+              )}
+              {t.resolution_note && (
+                <div style={{ fontSize: "0.82rem", color: "#22543D" }}>
+                  <strong>Resolution:</strong> {t.resolution_note}
+                </div>
+              )}
+              {isStaff && t.status !== "CLOSED" && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input
+                    placeholder="Admin resolution note"
+                    style={{ ...panelInputStyle, flex: "1 1 220px" }}
+                    value={replyNotes[t.ticket_id] ?? ""}
+                    onChange={(e) =>
+                      setReplyNotes((prev) => ({ ...prev, [t.ticket_id]: e.target.value }))
+                    }
+                  />
+                  <button
+                    type="button"
+                    style={panelBtnStyle}
+                    onClick={() => {
+                      const note = (replyNotes[t.ticket_id] || "Resolved by IRSSPL Support").trim();
+                      void supportApi
+                        .decideTicket(token, t.ticket_id, { status: "RESOLVED", resolution_note: note })
+                        .then(() => {
+                          setNotice(`Ticket ${t.subject} marked RESOLVED.`);
+                          refreshTickets();
+                        })
+                        .catch((err) => setError(err instanceof Error ? err.message : "Reply failed."));
+                    }}
+                  >
+                    Resolve Ticket
+                  </button>
+                </div>
+              )}
+            </div>
+          ))
         )}
       </div>
     </div>

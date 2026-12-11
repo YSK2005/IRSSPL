@@ -15,6 +15,10 @@ export interface HealthResponse {
   version: string;
   database: "connected" | "unavailable";
   environment: string;
+  rate_limiter_backend?: string;
+  object_storage_backend?: string;
+  redis_configured?: boolean;
+  s3_configured?: boolean;
 }
 
 export interface AuthUser {
@@ -25,6 +29,8 @@ export interface AuthUser {
   role: UserRole;
   status: string;
   mfa_verified: boolean;
+  mfa_enabled?: boolean;
+  restricted_mode?: boolean;
   permissions: Record<string, Record<string, unknown>>;
 }
 
@@ -195,6 +201,92 @@ export async function logoutSession(
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+
+export async function logoutAllSessions(
+  token: string,
+  apiBaseUrl = getApiBaseUrl()
+): Promise<void> {
+  const res = await fetch(`${apiBaseUrl}/api/v1/auth/logout-all`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
+export interface ActiveSessionItem {
+  session_id: string;
+  created_at: string;
+  expires_at: string;
+  mfa_verified: boolean;
+  is_current: boolean;
+}
+
+export const accountSecurityApi = {
+  changePassword: (
+    token: string,
+    payload: { current_password: string; new_password: string }
+  ) =>
+    authedJson<{ status: string }>("/api/v1/auth/change-password", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listSessions: (token: string) => authedJson<ActiveSessionItem[]>("/api/v1/auth/sessions", token),
+  revokeSession: (token: string, sessionId: string) =>
+    authedJson<{ status: string }>(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}/revoke`, token, {
+      method: "POST",
+    }),
+  enrollMfa: (token: string, payload?: { current_code?: string; recovery_token?: string }) =>
+    authedJson<{ secret: string; provisioning_uri: string }>("/api/v1/auth/mfa/enroll", token, {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    }),
+  verifyMfa: (token: string, code: string) =>
+    authedJson<LoginResponse>("/api/v1/auth/mfa/verify", token, {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
+  disableMfa: (token: string, payload: { current_code?: string; password?: string }) =>
+    authedJson<{ status: string }>("/api/v1/auth/mfa/disable", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  recoverAccount: async (
+    payload: { user_code: string; id_token?: string; google_subject?: string; email?: string },
+    apiBaseUrl = getApiBaseUrl()
+  ): Promise<{ recovery_token: string }> => {
+    const res = await fetch(`${apiBaseUrl}/api/v1/auth/recover`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res));
+    return (await res.json()) as { recovery_token: string };
+  },
+  setupPassword: async (
+    payload: { token: string; password: string },
+    apiBaseUrl = getApiBaseUrl()
+  ): Promise<{ status: string }> => {
+    const res = await fetch(`${apiBaseUrl}/api/v1/auth/password/setup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res));
+    return (await res.json()) as { status: string };
+  },
+  loginExternalCoach: async (
+    payload: { accreditation_code: string; email: string },
+    apiBaseUrl = getApiBaseUrl()
+  ): Promise<LoginResponse> => {
+    const res = await fetch(`${apiBaseUrl}/api/v1/auth/external-coach/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await parseError(res));
+    return (await res.json()) as LoginResponse;
+  },
+};
 
 export interface StudentRegistrationPayload {
   google_email: string;
@@ -722,6 +814,14 @@ export const superAdminApi = {
     ),
   listAuditLogs: (token: string) =>
     authedJson<AuditLogItem[]>("/api/v1/superadmin/audit-logs?limit=50", token),
+  runRetention: (token: string) =>
+    authedJson<{
+      retention_days: number;
+      purged_expired_sessions: number;
+      purged_expired_tokens: number;
+      active_legal_holds_skipped: number;
+      executed_at: string;
+    }>("/api/v1/superadmin/retention/run", token, { method: "POST" }),
 };
 
 export interface AdminOverview {
@@ -847,6 +947,31 @@ export const adminOpsApi = {
       {
         method: "POST",
         body: JSON.stringify({ expected_version: expectedVersion, decision, reason }),
+      }
+    ),
+  escalateTask: (token: string, taskId: string, expectedVersion: number, reason: string) =>
+    authedJson<{ task_id: string; status: string; version: number }>(
+      `/api/v1/admin/tasks/${encodeURIComponent(taskId)}/escalate`,
+      token,
+      { method: "POST", body: JSON.stringify({ expected_version: expectedVersion, reason }) }
+    ),
+  reassignTask: (
+    token: string,
+    taskId: string,
+    expectedVersion: number,
+    targetAdminUserCode: string,
+    reason?: string
+  ) =>
+    authedJson<{ task_id: string; status: string; version: number; assigned_admin_user_code: string }>(
+      `/api/v1/admin/tasks/${encodeURIComponent(taskId)}/reassign`,
+      token,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          expected_version: expectedVersion,
+          target_admin_user_code: targetAdminUserCode,
+          reason,
+        }),
       }
     ),
   listRegistrations: (token: string) =>
@@ -1178,6 +1303,7 @@ export const studentApi = {
 export interface CoachOverview {
   user_code: string;
   account_status: string;
+  restricted_mode?: boolean;
   verification_status: string;
   assigned_batches: number;
   pending_byoc: number;
@@ -1297,6 +1423,36 @@ export const coachApi = {
       token,
       { method: "POST", body: JSON.stringify({ decision }) }
     ),
+  getEmergencyMedical: (token: string, athleteUserCode: string) =>
+    authedJson<{
+      athlete_user_code: string;
+      blood_group: string | null;
+      allergies: string | null;
+      emergency_contact_name: string;
+      emergency_contact_phone: string;
+      fitness_declared: boolean;
+      clearance_status: string;
+      active_restriction_reason: string | null;
+    }>(`/api/v1/coach/students/${encodeURIComponent(athleteUserCode)}/emergency-medical`, token),
+  sendBatchScheduleNotice: (
+    token: string,
+    batchId: string,
+    payload: {
+      notice_type: "RESCHEDULE" | "CANCEL" | "SUBSTITUTE_REQUEST";
+      session_date: string;
+      details: string;
+    }
+  ) =>
+    authedJson<{
+      batch_id: string;
+      batch_name: string;
+      notice_type: string;
+      session_date: string;
+      notified_athletes_count: number;
+    }>(`/api/v1/coach/batches/${encodeURIComponent(batchId)}/schedule-notice`, token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export interface OrgAcademyItem {
@@ -2090,6 +2246,34 @@ export const evtResApi = {
       token,
       { method: "POST", body: JSON.stringify(payload) }
     ),
+  listMyCertificates: (token: string) =>
+    authedJson<
+      Array<{
+        certificate_id: string;
+        certificate_code: string;
+        event_id: string;
+        athlete_code: string;
+        athlete_name: string;
+        category: string;
+        medal: string;
+        status: string;
+        revoked_reason: string | null;
+        issued_at: string;
+        download_pdf_url: string;
+      }>
+    >("/api/v1/certificates/me", token),
+  certificateExportUrl: (certificateCode: string, apiBaseUrl = getApiBaseUrl()) =>
+    `${apiBaseUrl}/api/v1/certificates/${encodeURIComponent(certificateCode)}/export?format=pdf`,
+};
+
+export type GatewayOrderPayload = {
+  provider: string;
+  order_id?: string | null;
+  key_id?: string;
+  upi_uri?: string;
+  amount_minor: number;
+  currency: string;
+  method: string;
 };
 
 export const bilFinSpnApi = {
@@ -2097,7 +2281,14 @@ export const bilFinSpnApi = {
     token: string,
     payload: { invoice_id: string; method: "UPI" | "CARD" | "NETBANKING"; idempotency_key: string }
   ) =>
-    authedJson<{ payment_id: string; transaction_ref: string; status: string }>(
+    authedJson<{
+      payment_id: string;
+      transaction_ref: string;
+      amount_minor?: number;
+      currency?: string;
+      status: string;
+      gateway_order?: GatewayOrderPayload;
+    }>(
       "/api/v1/payments/intents",
       token,
       { method: "POST", body: JSON.stringify(payload) }
@@ -2130,8 +2321,18 @@ export const bilFinSpnApi = {
     refundId: string,
     payload: { decision: "APPROVED" | "REJECTED"; expected_version: number }
   ) =>
-    authedJson<{ refund_id: string; status: string }>(
+    authedJson<{ refund_id: string; status: string; version: number }>(
       `/api/v1/refunds/${encodeURIComponent(refundId)}/decision`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  executeRefund: (
+    token: string,
+    refundId: string,
+    payload: { expected_version: number; settlement_ref: string }
+  ) =>
+    authedJson<{ refund_id: string; status: string; version: number; settlement_ref: string }>(
+      `/api/v1/refunds/${encodeURIComponent(refundId)}/execute`,
       token,
       { method: "POST", body: JSON.stringify(payload) }
     ),
@@ -2349,11 +2550,27 @@ export interface PublicPolicyItem {
   effective_at: string;
 }
 
+export interface PublicCoachDirectoryItem {
+  user_code: string;
+  full_name: string;
+  specialty: string;
+  experience_years: number | null;
+  education: string | null;
+  certifications: string | null;
+  academy_preference: string | null;
+  active_batches_count: number;
+}
+
 export const publicCatalogApi = {
   listAcademies: (apiBaseUrl = getApiBaseUrl()) =>
     fetch(`${apiBaseUrl}/api/v1/public/academies`, { cache: "no-store" }).then(async (r) => {
       if (!r.ok) throw new Error(await parseError(r));
       return (await r.json()) as PublicAcademyDirectoryItem[];
+    }),
+  listCoaches: (apiBaseUrl = getApiBaseUrl()) =>
+    fetch(`${apiBaseUrl}/api/v1/public/coaches`, { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) throw new Error(await parseError(r));
+      return (await r.json()) as PublicCoachDirectoryItem[];
     }),
   listRulebooks: (apiBaseUrl = getApiBaseUrl()) =>
     fetch(`${apiBaseUrl}/api/v1/public/rulebooks`, { cache: "no-store" }).then(async (r) => {
@@ -2365,6 +2582,8 @@ export const publicCatalogApi = {
       if (!r.ok) throw new Error(await parseError(r));
       return (await r.json()) as PublicPolicyItem[];
     }),
+  streamEventsUrl: (once = false, apiBaseUrl = getApiBaseUrl()) =>
+    `${apiBaseUrl}/api/v1/stream/events${once ? "?once=true" : ""}`,
 };
 
 export interface SupportTicketItem {

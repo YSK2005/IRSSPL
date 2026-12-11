@@ -281,8 +281,17 @@ def submit_student_registration(
 
     normalized_email = payload.google_email.strip().lower()
     normalized_mobile = payload.mobile.strip()
+    settings = get_settings()
     google_sub: str | None = None
-    if payload.google_id_token or payload.google_subject:
+    if (
+        payload.google_id_token
+        or payload.google_subject
+        or (payload.issue_instant_credentials and settings.google_client_id)
+        or (
+            payload.issue_instant_credentials
+            and settings.environment not in {"development", "test"}
+        )
+    ):
         google_sub, verified_email = verify_google_assertion(
             id_token=payload.google_id_token,
             google_subject=payload.google_subject,
@@ -458,8 +467,17 @@ def submit_coach_registration(
 
     normalized_email = payload.google_email.strip().lower()
     normalized_mobile = payload.mobile.strip()
+    settings = get_settings()
     google_sub: str | None = None
-    if payload.google_id_token or payload.google_subject:
+    if (
+        payload.google_id_token
+        or payload.google_subject
+        or (payload.issue_instant_credentials and settings.google_client_id)
+        or (
+            payload.issue_instant_credentials
+            and settings.environment not in {"development", "test"}
+        )
+    ):
         google_sub, verified_email = verify_google_assertion(
             id_token=payload.google_id_token,
             google_subject=payload.google_subject,

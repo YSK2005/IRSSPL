@@ -11,6 +11,8 @@ r"""
 from __future__ import annotations
 
 import argparse
+import importlib
+import json
 import sys
 import time
 from pathlib import Path
@@ -23,6 +25,7 @@ if str(API_DIR) not in sys.path:
 from sqlalchemy import select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app.core.config import get_settings  # noqa: E402
 from app.core.security import utcnow  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models import (  # noqa: E402, F401
@@ -43,13 +46,32 @@ from app.models.ops_extra import OutboxEvent  # noqa: E402
 from app.services.integrations import send_email_message  # noqa: E402
 
 
+def _publish_redis_signal(event_topic: str, event_id: str) -> bool:
+    settings = get_settings()
+    if not settings.redis_url or settings.environment in {"development", "test"}:
+        return False
+    try:
+        redis_mod = importlib.import_module("redis")
+        client = redis_mod.Redis.from_url(settings.redis_url, socket_connect_timeout=1.5)
+        client.publish(
+            "irsspl:outbox:sent",
+            json.dumps({"topic": event_topic, "event_id": event_id}),
+        )
+        return True
+    except Exception:
+        return False
+
+
 def process_pending_outbox(db: Session, *, batch_size: int = 25) -> dict[str, int]:
-    pending = db.scalars(
+    stmt = (
         select(OutboxEvent)
         .where(OutboxEvent.status == "PENDING")
         .order_by(OutboxEvent.created_at.asc())
         .limit(batch_size)
-    ).all()
+    )
+    if db.bind and db.bind.dialect.name != "sqlite":
+        stmt = stmt.with_for_update(skip_locked=True)
+    pending = db.scalars(stmt).all()
 
     processed = 0
     failed = 0
@@ -57,13 +79,14 @@ def process_pending_outbox(db: Session, *, batch_size: int = 25) -> dict[str, in
         ev.attempts += 1
         try:
             payload = ev.payload_json or {}
-            recipient = str(payload.get("requester_email") or "ops@irsspl.in")
+            recipient = str(payload.get("requester_email") or payload.get("email") or "ops@irsspl.in")
             subject = f"[IRSSPL] {ev.topic.replace('_', ' ').title()}"
-            body = str(payload)
+            body = json.dumps(payload, indent=2, default=str)
             send_email_message(to_email=recipient, subject=subject, body=body)
             ev.status = "SENT"
             ev.processed_at = utcnow()
             ev.last_error = None
+            _publish_redis_signal(ev.topic, str(ev.event_id))
             processed += 1
         except Exception as exc:  # pragma: no cover - defensive retry marker
             ev.last_error = str(exc)[:500]

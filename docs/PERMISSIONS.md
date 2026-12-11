@@ -1,0 +1,23 @@
+# IRSSPL Roles, Permissions & Access Boundaries
+
+## 1. Platform Roles (`services/api/app/services/iam_service.py`)
+- `STUDENT`: Permanent ID `IRSSPL-ST-XXXXXX` (athlete and guardian-scoped wards).
+- `COACH`: Permanent ID `IRSSPL-CO-XXXXXX` (approved internal academy coach), plus restricted event-only External Coach (`EXT-CO-XXXXXX` / `Account.status = "EXTERNAL_EVENT"`).
+- `ADMIN`: Permanent ID `IRSSPL-AD-XXXXXX` with granular `AccountPermission` assignments.
+- `SUPER_ADMIN`: Permanent ID `IRSSPL-SA-XXXXXX` (bypasses `require_permission` checks automatically and governs academy creation, permission grants, financial reopening, rulebooks, and critical approvals).
+
+## 2. Granular Admin Permissions (`DEFAULT_PERMISSIONS`)
+| Permission Code | Enforced Endpoints / Portal Tabs |
+| --- | --- |
+| `registration.review` | `/admin/ops/registrations*`, `/admin/ops/guardian-links*` |
+| `admin.tasks.manage` | `/admin/tasks*` claim, transfer, and decisions |
+| `academy.ops` | `/admin/ops/academies`, `/admin/ops/batches*`, `/org/*` admin operations |
+| `events.manage` | `/admin/ops/competitions*`, `/admin/ops/venue-qrs`, `/competitions*` |
+| `results.verify` | `/admin/ops/results*`, `/protests*` |
+| `finance.routine` | `/admin/ops/invoices*`, `/payments/{id}/verify`, `/refunds/{id}/decision`, `/refunds/{id}/execute`, `/finance/periods*`, `/expenses` |
+
+## 3. Record-Level & Scope Enforcement (`app/core/deps.py`, `app/services/coach_scope.py`)
+- **Unapproved Coaches (`P1-04`)**: Coaches created via instant registration (`ACTIVE_LIMITED`, no `APPROVED` coach application) are blocked (`403 COACH_APPROVAL_REQUIRED`) from `/coach/batches`, `/coach/attendance`, `/coach/timings`, `/coach/assessments`, and `/coach/byoc-requests/*/respond`.
+- **Coach Assignment Scope (`P1-05`)**: Internal coaches can read/write attendance, timings, and assessments strictly for athletes in their assigned `Batch`, `CoachAssignment`, `PersonalCoachingAssignment`, or active BYOC `EventEntry` (`403 COACH_SCOPE_FORBIDDEN`).
+- **External Coach Restricted Mode (`7.17`)**: `EXTERNAL_EVENT` / `EXT-CO-*` coaches can access only `/coach/overview`, their BYOC confirmations, and event check-ins for themselves or associated competition athletes (`403 EXTERNAL_COACH_RESTRICTED` on internal routes & official timing).
+- **Billing & Payment Ownership (`P1-07`)**: `STUDENT` and `COACH` users may only initiate payment intents, offline proofs, or refund requests for invoices matching their `user_code`, `person_email`, or verified `GuardianLink` ward (`403 INVOICE_ACCESS_DENIED`).

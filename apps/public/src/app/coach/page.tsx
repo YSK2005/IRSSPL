@@ -22,7 +22,13 @@ import {
   type SafetyChecklistItem,
   type StudentMembershipDetail,
 } from "@irsspl/shared";
-import { DigitalIdCardView, ProtectedPortalGate } from "@irsspl/ui";
+import {
+  AccountSecurityPanel,
+  DigitalIdCardView,
+  PerformanceTrendChart,
+  ProtectedPortalGate,
+  SupportTicketPanel,
+} from "@irsspl/ui";
 
 type TabKey =
   | "overview"
@@ -33,19 +39,25 @@ type TabKey =
   | "safety"
   | "league"
   | "byoc"
-  | "offline";
+  | "offline"
+  | "support"
+  | "security";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "overview", label: "Dashboard & Assigned Batches" },
   { key: "membership", label: "Membership & Digital ID" },
   { key: "attendance", label: "Batch Attendance & Leave" },
   { key: "stopwatch", label: "Multi-athlete Stopwatch & Laps" },
-  { key: "assessments", label: "Performance, Goals & Feedback" },
+  { key: "assessments", label: "Performance, Analytics & Export" },
   { key: "safety", label: "Safety & Checklists" },
   { key: "league", label: "Trials & League Nominations" },
   { key: "byoc", label: "BYOC & Event Coaching" },
   { key: "offline", label: "Offline Sync & Own Payments" },
+  { key: "support", label: "Help & Support" },
+  { key: "security", label: "Account Security & Sessions" },
 ];
+
+const EXTERNAL_RESTRICTED_TABS: TabKey[] = ["overview", "byoc", "support", "security"];
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
@@ -115,7 +127,22 @@ function CoachWorkspace({
     }>
   >([]);
   const [medQueryCode, setMedQueryCode] = useState("");
-  const [medResult, setMedResult] = useState<MedicalProfileData | null>(null);
+  const [medResult, setMedResult] = useState<{
+    athlete_user_code: string;
+    blood_group: string | null;
+    allergies: string | null;
+    emergency_contact_name: string;
+    emergency_contact_phone: string;
+    fitness_declared: boolean;
+    clearance_status: string;
+    active_restriction_reason?: string | null;
+  } | null>(null);
+  const [scheduleNoticeForm, setScheduleNoticeForm] = useState({
+    batch_id: "",
+    notice_type: "RESCHEDULE" as "RESCHEDULE" | "CANCEL" | "SUBSTITUTE_REQUEST",
+    session_date: new Date().toISOString().slice(0, 10),
+    details: "",
+  });
   const [checklistRef, setChecklistRef] = useState("");
   const [nomForm, setNomForm] = useState({
     team_id: "",
@@ -135,13 +162,19 @@ function CoachWorkspace({
     notes: "",
   });
 
-  // Monotonic stopwatch state (FR-PER-01)
+  // Monotonic + crash-recoverable multi-athlete stopwatch state (FR-PER-01)
   const [running, setRunning] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [laps, setLaps] = useState<Array<{ lap_number: number; duration_ms: number }>>([]);
+  const [laneInput, setLaneInput] = useState("");
+  const [lanes, setLanes] = useState<
+    Array<{ athlete_user_code: string; finish_ms: number | null; saved: boolean }>
+  >([]);
   const startRef = useRef<number | null>(null);
   const baseElapsedRef = useRef<number>(0);
   const lastLapMarkRef = useRef<number>(0);
+  const startedEpochRef = useRef<number | null>(null);
+  const recoveryKey = `irsspl_stopwatch_recovery_${user.user_code}`;
 
   const [timingMeta, setTimingMeta] = useState({
     athlete_user_code: "",
@@ -158,8 +191,60 @@ function CoachWorkspace({
   });
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(recoveryKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        running?: boolean;
+        startedAtEpochMs?: number | null;
+        accumulatedMs?: number;
+        laps?: Array<{ lap_number: number; duration_ms: number }>;
+        lanes?: Array<{ athlete_user_code: string; finish_ms: number | null; saved: boolean }>;
+      };
+      const base = saved.accumulatedMs || 0;
+      baseElapsedRef.current = base;
+      if (Array.isArray(saved.laps)) {
+        setLaps(saved.laps);
+        lastLapMarkRef.current = saved.laps.reduce((acc, l) => acc + l.duration_ms, 0);
+      }
+      if (Array.isArray(saved.lanes)) setLanes(saved.lanes);
+      if (saved.running && saved.startedAtEpochMs) {
+        const recovered = Math.max(base, base + (Date.now() - saved.startedAtEpochMs));
+        baseElapsedRef.current = recovered;
+        startedEpochRef.current = Date.now();
+        setElapsedMs(recovered);
+        setRunning(true);
+      } else if (base > 0) {
+        setElapsedMs(base);
+      }
+    } catch {
+      // ignore corrupted local recovery state
+    }
+  }, [recoveryKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        recoveryKey,
+        JSON.stringify({
+          running,
+          startedAtEpochMs: startedEpochRef.current,
+          accumulatedMs: baseElapsedRef.current,
+          laps,
+          lanes,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [recoveryKey, running, laps, lanes]);
+
+  useEffect(() => {
     if (!running) return;
     startRef.current = performance.now();
+    startedEpochRef.current = Date.now();
     const id = window.setInterval(() => {
       if (startRef.current !== null) {
         setElapsedMs(baseElapsedRef.current + (performance.now() - startRef.current));
@@ -172,19 +257,24 @@ function CoachWorkspace({
     setLoading(true);
     setError(null);
     try {
-      const [ov, ba, at, tm, asmt, byoc, mems, chks, tms, earn] = await Promise.all([
-        coachApi.overview(token),
-        coachApi.listBatches(token),
-        coachApi.listAttendance(token),
-        coachApi.listTimings(token),
-        coachApi.listAssessments(token),
-        coachApi.listByoc(token),
+      const ov = await coachApi.overview(token);
+      setOverview(ov);
+      if (ov.restricted_mode || user.restricted_mode) {
+        const byoc = await coachApi.listByoc(token).catch(() => []);
+        setByocList(byoc);
+        return;
+      }
+      const [ba, at, tm, asmt, byoc, mems, chks, tms, earn] = await Promise.all([
+        coachApi.listBatches(token).catch(() => []),
+        coachApi.listAttendance(token).catch(() => []),
+        coachApi.listTimings(token).catch(() => []),
+        coachApi.listAssessments(token).catch(() => []),
+        coachApi.listByoc(token).catch(() => []),
         membershipApi.listMemberships(token).catch(() => []),
         safeLeaApi.listChecklists(token).catch(() => []),
         safeLeaApi.listTeams(token).catch(() => []),
         bilFinSpnApi.coachEarnings(token).catch(() => []),
       ]);
-      setOverview(ov);
       setBatches(ba);
       setAttendance(at);
       setTimings(tm);
@@ -208,7 +298,7 @@ function CoachWorkspace({
     } finally {
       setLoading(false);
     }
-  }, [token, attForm.batch_name, nomForm.team_id, checklistRef]);
+  }, [token, attForm.batch_name, nomForm.team_id, checklistRef, user.restricted_mode]);
 
   useEffect(() => {
     void refreshAll();
@@ -234,8 +324,10 @@ function CoachWorkspace({
         baseElapsedRef.current = total;
         setElapsedMs(total);
       }
+      startedEpochRef.current = null;
       setRunning(false);
     } else {
+      startedEpochRef.current = Date.now();
       setRunning(true);
     }
   }
@@ -255,8 +347,13 @@ function CoachWorkspace({
     baseElapsedRef.current = 0;
     lastLapMarkRef.current = 0;
     startRef.current = null;
+    startedEpochRef.current = null;
     setElapsedMs(0);
     setLaps([]);
+    setLanes([]);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(recoveryKey);
+    }
   }
 
   async function handleSaveTiming(e: React.FormEvent) {
@@ -365,6 +462,22 @@ function CoachWorkspace({
 
       {tab === "overview" && (
         <div style={{ display: "grid", gap: 16 }}>
+          {(overview?.restricted_mode || user.restricted_mode) && (
+            <div
+              style={{
+                background: "#FFF4E5",
+                color: "#7A4B00",
+                padding: "12px 16px",
+                borderRadius: 14,
+                fontSize: "0.86rem",
+                fontWeight: 600,
+              }}
+            >
+              External Coach Restricted Mode (PRD 7.17): Access is scoped to your verified competition
+              BYOC confirmations and associated athletes. Internal academy batches and memberships are
+              hidden.
+            </div>
+          )}
           {overview && (
             <div
               style={{
@@ -395,26 +508,121 @@ function CoachWorkspace({
             </div>
           )}
 
-          <div style={{ display: "grid", gap: 8 }}>
-            <h3 style={{ margin: "4px 0", fontSize: "1rem" }}>Assigned Batches</h3>
-            {batches.length === 0 ? (
-              <p style={{ margin: 0, color: "#6B2D3D" }}>No batches assigned yet.</p>
-            ) : (
-              batches.map((b) => (
-                <div
-                  key={b.batch_id}
-                  style={{ padding: "12px 14px", borderRadius: 12, background: "#FAF6F0" }}
-                >
-                  <strong>
-                    {b.name} ({b.category})
-                  </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    {b.schedule_summary} · Capacity {b.capacity}
+          {!overview?.restricted_mode && !user.restricted_mode && (
+            <div style={{ display: "grid", gap: 8 }}>
+              <h3 style={{ margin: "4px 0", fontSize: "1rem" }}>Assigned Batches</h3>
+              {batches.length === 0 ? (
+                <p style={{ margin: 0, color: "#6B2D3D" }}>
+                  {overview?.account_status !== "ACTIVE"
+                    ? "Pending Admin verification: internal batch operations unlock once approved."
+                    : "No batches assigned yet."}
+                </p>
+              ) : (
+                batches.map((b) => (
+                  <div
+                    key={b.batch_id}
+                    style={{ padding: "12px 14px", borderRadius: 12, background: "#FAF6F0" }}
+                  >
+                    <strong>
+                      {b.name} ({b.category})
+                    </strong>
+                    <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
+                      {b.schedule_summary} · Capacity {b.capacity}
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
+                ))
+              )}
+
+              {batches.length > 0 && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const targetBatchId = scheduleNoticeForm.batch_id || batches[0]?.batch_id;
+                    if (!targetBatchId) return;
+                    setError(null);
+                    setNotice(null);
+                    void coachApi
+                      .sendBatchScheduleNotice(token, targetBatchId, {
+                        notice_type: scheduleNoticeForm.notice_type,
+                        session_date: scheduleNoticeForm.session_date,
+                        details: scheduleNoticeForm.details,
+                      })
+                      .then((res) => {
+                        setNotice(
+                          `Schedule notice (${res.notice_type}) sent to ${res.notified_athletes_count} enrolled athlete(s) in ${res.batch_name}.`
+                        );
+                        setScheduleNoticeForm((prev) => ({ ...prev, details: "" }));
+                      })
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : "Failed to notify batch.")
+                      );
+                  }}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+                    gap: 10,
+                    background: "#FAF6F0",
+                    padding: 14,
+                    borderRadius: 14,
+                    marginTop: 6,
+                  }}
+                >
+                  <select
+                    style={inputStyle}
+                    value={scheduleNoticeForm.batch_id || batches[0]?.batch_id || ""}
+                    onChange={(e) =>
+                      setScheduleNoticeForm({ ...scheduleNoticeForm, batch_id: e.target.value })
+                    }
+                  >
+                    {batches.map((b) => (
+                      <option key={b.batch_id} value={b.batch_id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={scheduleNoticeForm.notice_type}
+                    onChange={(e) =>
+                      setScheduleNoticeForm({
+                        ...scheduleNoticeForm,
+                        notice_type: e.target.value as
+                          | "RESCHEDULE"
+                          | "CANCEL"
+                          | "SUBSTITUTE_REQUEST",
+                      })
+                    }
+                  >
+                    <option value="RESCHEDULE">Reschedule Session</option>
+                    <option value="CANCEL">Cancel Session</option>
+                    <option value="SUBSTITUTE_REQUEST">Substitute Coach Request</option>
+                  </select>
+                  <input
+                    type="date"
+                    required
+                    style={inputStyle}
+                    value={scheduleNoticeForm.session_date}
+                    onChange={(e) =>
+                      setScheduleNoticeForm({ ...scheduleNoticeForm, session_date: e.target.value })
+                    }
+                  />
+                  <input
+                    required
+                    minLength={3}
+                    placeholder="Reason / new timing (e.g. Track wet - moved to 18:00)"
+                    style={inputStyle}
+                    value={scheduleNoticeForm.details}
+                    onChange={(e) =>
+                      setScheduleNoticeForm({ ...scheduleNoticeForm, details: e.target.value })
+                    }
+                  />
+                  <button type="submit" style={btnStyle}>
+                    Send Session Notice
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -538,6 +746,110 @@ function CoachWorkspace({
             )}
           </div>
 
+          <div
+            style={{
+              background: "#FAF6F0",
+              padding: 16,
+              borderRadius: 14,
+              display: "grid",
+              gap: 10,
+            }}
+          >
+            <strong>Simultaneous Multi-Athlete Lanes (Crash-Recovered)</strong>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input
+                placeholder="Add Athlete User ID (e.g. IRSSPL-ST-000001)"
+                style={{ ...inputStyle, flex: "1 1 220px" }}
+                value={laneInput}
+                onChange={(e) => setLaneInput(e.target.value)}
+              />
+              <button
+                type="button"
+                style={btnStyle}
+                onClick={() => {
+                  const code = laneInput.trim();
+                  if (!code || lanes.some((l) => l.athlete_user_code === code)) return;
+                  setLanes((prev) => [...prev, { athlete_user_code: code, finish_ms: null, saved: false }]);
+                  setLaneInput("");
+                }}
+              >
+                + Add Lane
+              </button>
+            </div>
+            {lanes.map((lane) => (
+              <div
+                key={lane.athlete_user_code}
+                style={{
+                  background: "#FFFFFF",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <strong>{lane.athlete_user_code}</strong>{" "}
+                  {lane.finish_ms !== null ? `· ${formatCentiseconds(lane.finish_ms)}` : "· Running/Ready"}
+                  {lane.saved ? " (Saved)" : ""}
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() => {
+                      const snap = Math.max(10, Math.round(elapsedMs));
+                      setLanes((prev) =>
+                        prev.map((l) =>
+                          l.athlete_user_code === lane.athlete_user_code
+                            ? { ...l, finish_ms: snap }
+                            : l
+                        )
+                      );
+                    }}
+                  >
+                    Mark Split
+                  </button>
+                  {lane.finish_ms !== null && !lane.saved && (
+                    <button
+                      type="button"
+                      style={{ ...btnStyle, background: "#22543D" }}
+                      onClick={() => {
+                        const fin = lane.finish_ms || 1000;
+                        void coachApi
+                          .recordTiming(token, {
+                            athlete_user_code: lane.athlete_user_code,
+                            session_label: timingMeta.session_label,
+                            distance_m: timingMeta.distance_m,
+                            elapsed_ms: fin,
+                            laps: laps.map((l) => ({ ...l, distance_m: timingMeta.lap_distance_m })),
+                          })
+                          .then(() => {
+                            setLanes((prev) =>
+                              prev.map((l) =>
+                                l.athlete_user_code === lane.athlete_user_code
+                                  ? { ...l, saved: true }
+                                  : l
+                              )
+                            );
+                            setNotice(`Saved lane time for ${lane.athlete_user_code}.`);
+                            return refreshAll();
+                          })
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Failed to save lane time.")
+                          );
+                      }}
+                    >
+                      Save Athlete
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
           <form
             onSubmit={handleSaveTiming}
             style={{
@@ -597,6 +909,42 @@ function CoachWorkspace({
 
       {tab === "assessments" && (
         <div style={{ display: "grid", gap: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <strong>Batch Timing Analytics & Reports</strong>
+            <button
+              type="button"
+              style={btnStyle}
+              onClick={() => {
+                const header = "AthleteCode,SessionLabel,DistanceM,ElapsedMs,RecordedAt\n";
+                const csv =
+                  header +
+                  timings
+                    .map(
+                      (t) =>
+                        `${t.user_code},"${t.session_label.replaceAll('"', '""')}",${t.distance_m},${t.elapsed_ms},${t.recorded_at}`
+                    )
+                    .join("\n");
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "irsspl-coach-timings.csv";
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Export CSV Report
+            </button>
+          </div>
+          <PerformanceTrendChart
+            title="Athlete Training Timing Trend"
+            unit="ms"
+            points={timings.slice(0, 10).map((t) => ({
+              label: t.user_code.slice(-6),
+              value: t.elapsed_ms,
+              subtitle: `${t.session_label} (${t.distance_m}m)`,
+            }))}
+          />
           <form
             onSubmit={handleCreateAssessment}
             style={{
@@ -794,8 +1142,8 @@ function CoachWorkspace({
             onSubmit={(e) => {
               e.preventDefault();
               setError(null);
-              void safeLeaApi
-                .getMedical(token, medQueryCode.trim())
+              void coachApi
+                .getEmergencyMedical(token, medQueryCode.trim())
                 .then(setMedResult)
                 .catch((err) => {
                   setMedResult(null);
@@ -832,6 +1180,9 @@ function CoachWorkspace({
                 {medResult.emergency_contact_name} ({medResult.emergency_contact_phone})
               </strong>
               {medResult.allergies ? ` · Allergies: ${medResult.allergies}` : ""}
+              {medResult.active_restriction_reason
+                ? ` · Active Restriction: ${medResult.active_restriction_reason}`
+                : ""}
             </div>
           )}
 
@@ -1066,6 +1417,8 @@ function CoachWorkspace({
           )}
         </div>
       )}
+      {tab === "support" && <SupportTicketPanel token={token} role={user.role} />}
+      {tab === "security" && <AccountSecurityPanel user={user} token={token} />}
     </div>
   );
 }
@@ -1078,6 +1431,11 @@ export default function CoachPortalPage() {
       expectedRole="COACH"
       subtitle="Sign in with your permanent IRSSPL Coach User ID and password."
       navItems={TABS}
+      getNavItems={(me) =>
+        me.restricted_mode
+          ? TABS.filter((t) => EXTERNAL_RESTRICTED_TABS.includes(t.key))
+          : TABS
+      }
       defaultNavKey="overview"
     >
       {(user, token, activeTab) => (

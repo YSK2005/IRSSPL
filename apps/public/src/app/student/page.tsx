@@ -8,6 +8,7 @@ import {
   getApiBaseUrl,
   membershipApi,
   orgApi,
+  publicCatalogApi,
   safeLeaApi,
   studentApi,
   uploadProfilePhoto,
@@ -35,9 +36,16 @@ import {
   type StudentTrainingSummary,
   type TeamRosterItem,
 } from "@irsspl/shared";
-import { DigitalIdCardView, ProtectedPortalGate } from "@irsspl/ui";
+import {
+  AccountSecurityPanel,
+  DigitalIdCardView,
+  PerformanceTrendChart,
+  ProtectedPortalGate,
+  SupportTicketPanel,
+} from "@irsspl/ui";
 
 type TabKey =
+  | "overview"
   | "profile"
   | "membership"
   | "academy"
@@ -47,10 +55,13 @@ type TabKey =
   | "analytics"
   | "competitions"
   | "invoices"
-  | "consent";
+  | "consent"
+  | "support"
+  | "security";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: "profile", label: "Dashboard & My Profile" },
+  { key: "overview", label: "Dashboard Overview" },
+  { key: "profile", label: "My Profile & Ward Switcher" },
   { key: "membership", label: "Membership & Digital ID" },
   { key: "academy", label: "Academy, Transfers & Batch" },
   { key: "safety", label: "Safety & Medical" },
@@ -60,6 +71,8 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "competitions", label: "Competitions & BYOC" },
   { key: "invoices", label: "Payments, Invoices & Refunds" },
   { key: "consent", label: "Notifications & Privacy" },
+  { key: "support", label: "Help & Support" },
+  { key: "security", label: "Account Security & Sessions" },
 ];
 
 const inputStyle: React.CSSProperties = {
@@ -88,10 +101,12 @@ function StudentWorkspace({
   user,
   token,
   activeTab,
+  onSwitchTab,
 }: {
   user: AuthUser;
   token: string;
   activeTab: TabKey;
+  onSwitchTab: (tab: TabKey) => void;
 }) {
   const tab = activeTab;
   const [profiles, setProfiles] = useState<StudentProfileOption[]>([]);
@@ -121,6 +136,22 @@ function StudentWorkspace({
   const [protests, setProtests] = useState<ProtestItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [privacyReqs, setPrivacyReqs] = useState<PrivacyRequestItem[]>([]);
+  const [certificates, setCertificates] = useState<
+    Array<{
+      certificate_id: string;
+      certificate_code: string;
+      event_id: string;
+      athlete_code: string;
+      athlete_name: string;
+      category: string;
+      medal: string;
+      status: string;
+      revoked_reason: string | null;
+      issued_at: string;
+      download_pdf_url: string;
+    }>
+  >([]);
+  const [sseUnreadCount, setSseUnreadCount] = useState<number | null>(null);
 
   const [medForm, setMedForm] = useState({
     blood_group: "",
@@ -143,6 +174,16 @@ function StudentWorkspace({
     amount_minor: 250000,
     proof_ref: "",
   });
+  const [activeGatewayOrder, setActiveGatewayOrder] = useState<{
+    transaction_ref: string;
+    invoice_id: string;
+    provider: string;
+    order_id?: string | null;
+    key_id?: string;
+    upi_uri?: string;
+    amount_minor: number;
+    currency: string;
+  } | null>(null);
   const [privacyForm, setPrivacyForm] = useState({
     request_type: "DATA_EXPORT" as "DATA_EXPORT" | "CORRECTION" | "DELETION" | "CONSENT_WITHDRAWAL",
     details: "",
@@ -209,6 +250,7 @@ function StudentWorkspace({
         prots,
         notifs,
         preqs,
+        certs,
       ] = await Promise.all([
         studentApi.listProfiles(token),
         studentApi.profile(token, activeCode),
@@ -231,6 +273,7 @@ function StudentWorkspace({
         evtResApi.listProtests(token).catch(() => []),
         comPrvOffApi.listNotifications(token).catch(() => []),
         comPrvOffApi.listPrivacyRequests(token).catch(() => []),
+        evtResApi.listMyCertificates(token).catch(() => []),
       ]);
       setProfiles(opts);
       setProfile(prof);
@@ -269,6 +312,7 @@ function StudentWorkspace({
       setProtests(prots);
       setNotifications(notifs);
       setPrivacyReqs(preqs);
+      setCertificates(Array.isArray(certs) ? certs : []);
       if (tms.length > 0) {
         const rosterMap: Record<string, TeamRosterItem[]> = {};
         await Promise.all(
@@ -300,6 +344,30 @@ function StudentWorkspace({
   useEffect(() => {
     void refreshData();
   }, [refreshData]);
+
+  useEffect(() => {
+    let active = true;
+    void fetch(publicCatalogApi.streamEventsUrl(true), {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.text() : ""))
+      .then((body) => {
+        if (!active || !body) return;
+        const match = body.match(/data:\s*(\{.*\})/);
+        if (match) {
+          const parsed = JSON.parse(match[1]) as { unread_count?: number };
+          if (typeof parsed.unread_count === "number") {
+            setSseUnreadCount(parsed.unread_count);
+          }
+        }
+      })
+      .catch(() => {
+        // Real-time stream falls back gracefully to fetched notifications list.
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   async function handleSubmitLeave(e: React.FormEvent) {
     e.preventDefault();
@@ -409,6 +477,80 @@ function StudentWorkspace({
           }}
         >
           {notice}
+        </div>
+      )}
+
+      {tab === "overview" && (
+        <div style={{ display: "grid", gap: 16 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))",
+              gap: 12,
+            }}
+          >
+            <div style={{ padding: 14, borderRadius: 14, background: "#FAF6F0" }}>
+              <div style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Membership Status</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#4A1422", marginTop: 4 }}>
+                {membership?.status ?? profile?.account_status ?? "PENDING"}
+              </div>
+            </div>
+            <div style={{ padding: 14, borderRadius: 14, background: "#FAF6F0" }}>
+              <div style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Attendance Rate</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#4A1422", marginTop: 4 }}>
+                {training ? `${training.attendance_percentage}%` : "0%"}
+              </div>
+            </div>
+            <div style={{ padding: 14, borderRadius: 14, background: "#FAF6F0" }}>
+              <div style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Training Personal Best</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#4A1422", marginTop: 4 }}>
+                {analytics && analytics.training_timings.length > 0
+                  ? `${(
+                      Math.min(...analytics.training_timings.map((t) => t.elapsed_ms)) / 1000
+                    ).toFixed(2)}s`
+                  : "No runs yet"}
+              </div>
+            </div>
+            <div style={{ padding: 14, borderRadius: 14, background: "#FAF6F0" }}>
+              <div style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Pending Dues</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#4A1422", marginTop: 4 }}>
+                INR{" "}
+                {(
+                  invoices
+                    .filter((i) => i.status === "PENDING")
+                    .reduce((acc, i) => acc + i.amount_minor, 0) / 100
+                ).toFixed(2)}
+              </div>
+            </div>
+            <div style={{ padding: 14, borderRadius: 14, background: "#FAF6F0" }}>
+              <div style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Upcoming Competitions</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#4A1422", marginTop: 4 }}>
+                {competitions?.competitions.length ?? 0} open · {competitions?.my_entries.length ?? 0} entered
+              </div>
+            </div>
+            <div style={{ padding: 14, borderRadius: 14, background: "#FAF6F0" }}>
+              <div style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Alerts & Notifications</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#4A1422", marginTop: 4 }}>
+                {notifications.length} alerts{" "}
+                {sseUnreadCount !== null ? `· Live SSE (${sseUnreadCount} unread)` : ""}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button type="button" style={btnStyle} onClick={() => onSwitchTab("membership")}>
+              View Digital ID Card
+            </button>
+            <button type="button" style={btnStyle} onClick={() => onSwitchTab("invoices")}>
+              Pay Pending Invoices
+            </button>
+            <button type="button" style={btnStyle} onClick={() => onSwitchTab("competitions")}>
+              Enter Competitions
+            </button>
+            <button type="button" style={btnStyle} onClick={() => onSwitchTab("support")}>
+              Contact Support
+            </button>
+          </div>
         </div>
       )}
 
@@ -1288,6 +1430,24 @@ function StudentWorkspace({
 
       {tab === "analytics" && analytics && (
         <div style={{ display: "grid", gap: 14 }}>
+          <PerformanceTrendChart
+            title="Training Session Elapsed Time Trend"
+            unit="ms"
+            points={analytics.training_timings.slice(0, 10).map((t) => ({
+              label: t.session_label,
+              value: t.elapsed_ms,
+              subtitle: `${t.distance_m}m`,
+            }))}
+          />
+          <PerformanceTrendChart
+            title="Official Competition Time Trend"
+            unit="ms"
+            points={analytics.official_results.slice(0, 10).map((r) => ({
+              label: r.category,
+              value: r.official_time_ms,
+              subtitle: `#${r.position} · ${r.result_status}`,
+            }))}
+          />
           <div style={{ padding: 14, borderRadius: 12, background: "#FAF6F0" }}>
             <strong>Training Stopwatch Records ({analytics.training_timings.length})</strong>
             {analytics.training_timings.map((t) => (
@@ -1304,6 +1464,62 @@ function StudentWorkspace({
                 {r.result_status}
               </div>
             ))}
+          </div>
+          <div style={{ padding: 14, borderRadius: 12, background: "#FAF6F0", display: "grid", gap: 8 }}>
+            <strong>Official Certificates & PDF Export ({certificates.length})</strong>
+            {certificates.length === 0 ? (
+              <div style={{ fontSize: "0.86rem", color: "#6B2D3D" }}>
+                Certificates appear automatically once final competition results are verified.
+              </div>
+            ) : (
+              certificates.map((cert) => (
+                <div
+                  key={cert.certificate_id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                    flexWrap: "wrap",
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    background: "#FFFFFF",
+                    border: "1px solid rgba(74, 20, 34, 0.12)",
+                  }}
+                >
+                  <div style={{ fontSize: "0.86rem" }}>
+                    <strong>{cert.certificate_code}</strong> · {cert.category} ·{" "}
+                    <strong>{cert.medal}</strong> ({cert.status})
+                  </div>
+                  <button
+                    type="button"
+                    style={btnStyle}
+                    onClick={() => {
+                      void fetch(evtResApi.certificateExportUrl(cert.certificate_code), {
+                        headers: { Authorization: `Bearer ${token}` },
+                      })
+                        .then(async (r) => {
+                          if (!r.ok) throw new Error("Certificate PDF download failed.");
+                          return r.blob();
+                        })
+                        .then((blob) => {
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `${cert.certificate_code}.pdf`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        })
+                        .catch((err) =>
+                          setError(err instanceof Error ? err.message : "Download failed.")
+                        );
+                    }}
+                  >
+                    Download Official PDF
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -1412,8 +1628,19 @@ function StudentWorkspace({
                           idempotency_key: `upi-${inv.invoice_id}`,
                         })
                         .then((res) => {
+                          const gw = res.gateway_order;
+                          setActiveGatewayOrder({
+                            transaction_ref: res.transaction_ref,
+                            invoice_id: inv.invoice_id,
+                            provider: gw?.provider ?? "upi-sandbox",
+                            order_id: gw?.order_id,
+                            key_id: gw?.key_id,
+                            upi_uri: gw?.upi_uri,
+                            amount_minor: gw?.amount_minor ?? inv.amount_minor,
+                            currency: gw?.currency ?? inv.currency,
+                          });
                           setNotice(
-                            `UPI Payment Intent created (${res.transaction_ref}). Complete payment or submit bank proof below.`
+                            `Payment Intent created (${res.transaction_ref}). Complete checkout via the link below or submit bank proof.`
                           );
                           setOfflinePayForm((prev) => ({
                             ...prev,
@@ -1434,7 +1661,73 @@ function StudentWorkspace({
           )}
 
           {invoices.some((i) => i.status === "PENDING") && (
-            <form
+            <>
+              {activeGatewayOrder && (
+                <div
+                  style={{
+                    background: "#FFF8F2",
+                    border: "1px solid #C89B62",
+                    borderRadius: 12,
+                    padding: 16,
+                    display: "grid",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <strong>
+                      Checkout Order · {activeGatewayOrder.currency}{" "}
+                      {(activeGatewayOrder.amount_minor / 100).toFixed(2)}
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => setActiveGatewayOrder(null)}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        color: "#59182C",
+                        cursor: "pointer",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <div style={{ fontSize: "0.84rem", color: "#4A202E" }}>
+                    Provider: <strong>{activeGatewayOrder.provider}</strong> · Ref:{" "}
+                    <code>{activeGatewayOrder.transaction_ref}</code>
+                    {activeGatewayOrder.order_id ? (
+                      <>
+                        {" "}
+                        · Order ID: <code>{activeGatewayOrder.order_id}</code>
+                      </>
+                    ) : null}
+                  </div>
+                  {activeGatewayOrder.upi_uri ? (
+                    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                      <a
+                        href={activeGatewayOrder.upi_uri}
+                        style={{
+                          ...btnStyle,
+                          textDecoration: "none",
+                          display: "inline-block",
+                        }}
+                      >
+                        Open UPI App to Pay
+                      </a>
+                      <code style={{ fontSize: "0.78rem", color: "#59182C", wordBreak: "break-all" }}>
+                        {activeGatewayOrder.upi_uri}
+                      </code>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: "0.82rem", color: "#4A202E" }}>
+                      Razorpay Order ID <code>{activeGatewayOrder.order_id}</code> ready (Key:{" "}
+                      <code>{activeGatewayOrder.key_id ?? "configured"}</code>). Once paid, webhook
+                      settlement activates your membership automatically.
+                    </div>
+                  )}
+                </div>
+              )}
+              <form
               onSubmit={(e) => {
                 e.preventDefault();
                 setError(null);
@@ -1491,6 +1784,7 @@ function StudentWorkspace({
                 Submit Offline Proof
               </button>
             </form>
+            </>
           )}
 
           {refunds.length > 0 && (
@@ -1687,6 +1981,9 @@ function StudentWorkspace({
           )}
         </div>
       )}
+
+      {tab === "support" && <SupportTicketPanel token={token} role={user.role} />}
+      {tab === "security" && <AccountSecurityPanel user={user} token={token} />}
     </div>
   );
 }
@@ -1699,10 +1996,15 @@ export default function StudentPortalPage() {
       expectedRole="STUDENT"
       subtitle="Sign in with your permanent IRSSPL Student User ID and password."
       navItems={TABS}
-      defaultNavKey="profile"
+      defaultNavKey="overview"
     >
-      {(user, token, activeTab) => (
-        <StudentWorkspace user={user} token={token} activeTab={activeTab as TabKey} />
+      {(user, token, activeTab, setActiveTab) => (
+        <StudentWorkspace
+          user={user}
+          token={token}
+          activeTab={activeTab as TabKey}
+          onSwitchTab={(t) => setActiveTab(t)}
+        />
       )}
     </ProtectedPortalGate>
   );

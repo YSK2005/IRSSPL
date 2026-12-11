@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.deps import AuthContext, require_roles
+from app.core.deps import AuthContext, require_permission, require_roles
 from app.core.security import generate_opaque_token, hash_token, utcnow
 from app.db.session import get_db
 from app.models.admin_ops import Batch, Competition, CompetitionResult, Invoice
@@ -119,7 +119,7 @@ def get_admin_overview(
 
 @router.get("/registrations")
 def list_registrations(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("registration.review")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(
@@ -147,7 +147,7 @@ def list_registrations(
 def verify_registration(
     application_id: str,
     payload: VerifyRegistrationRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("registration.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -240,7 +240,7 @@ def verify_registration(
 
 @router.get("/guardian-links")
 def list_guardian_links(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("registration.review")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.execute(
@@ -266,7 +266,7 @@ def list_guardian_links(
 def update_guardian_link(
     link_id: str,
     payload: UpdateGuardianLinkRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("registration.review")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -291,7 +291,7 @@ def update_guardian_link(
 
 @router.get("/academies")
 def list_active_academies(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("academy.ops")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(Academy).where(Academy.status == "ACTIVE").order_by(Academy.name)).all()
@@ -300,7 +300,7 @@ def list_active_academies(
 
 @router.get("/batches")
 def list_batches(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("academy.ops")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(Batch).order_by(Batch.created_at.desc())).all()
@@ -322,7 +322,7 @@ def list_batches(
 @router.post("/batches", status_code=status.HTTP_201_CREATED)
 def create_batch(
     payload: CreateBatchRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("academy.ops")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -360,7 +360,7 @@ def create_batch(
 def assign_batch_coach(
     batch_id: str,
     payload: AssignBatchCoachRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("academy.ops")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -386,7 +386,7 @@ def assign_batch_coach(
 
 @router.get("/competitions")
 def list_competitions(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("events.manage")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(Competition).order_by(Competition.starts_at.desc())).all()
@@ -409,7 +409,7 @@ def list_competitions(
 @router.post("/competitions", status_code=status.HTTP_201_CREATED)
 def create_competition(
     payload: CreateCompetitionRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("events.manage")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     event_code = payload.event_code.strip().upper()
@@ -445,7 +445,7 @@ def create_competition(
 
 @router.get("/venue-qrs")
 def list_venue_qrs(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("events.manage")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(RegistrationQr).order_by(RegistrationQr.created_at.desc())).all()
@@ -464,7 +464,7 @@ def list_venue_qrs(
 
 @router.get("/results")
 def list_results(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("results.verify")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(
@@ -492,7 +492,7 @@ def list_results(
 @router.post("/results", status_code=status.HTTP_201_CREATED)
 def record_result(
     payload: CreateResultRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("results.verify")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -530,7 +530,7 @@ def record_result(
 @router.post("/results/{result_id}/confirm")
 def confirm_result(
     result_id: str,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("results.verify")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -562,7 +562,7 @@ def confirm_result(
 
 @router.get("/invoices")
 def list_invoices(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(Invoice).order_by(Invoice.created_at.desc())).all()
@@ -585,7 +585,7 @@ def list_invoices(
 @router.post("/invoices", status_code=status.HTTP_201_CREATED)
 def create_invoice(
     payload: CreateInvoiceRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     inv_num = f"INV-{secrets.randbelow(900000) + 100000}"
@@ -617,7 +617,7 @@ def create_invoice(
 def mark_invoice_paid(
     invoice_id: str,
     payload: MarkInvoicePaidRequest,
-    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
