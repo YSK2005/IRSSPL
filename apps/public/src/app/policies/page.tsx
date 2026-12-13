@@ -25,7 +25,7 @@ export default function PublicPoliciesPage() {
     >
       <div style={{ display: "grid", gap: 16 }}>
         {error && (
-          <div style={{ ...cardStyle, background: "#fef2f2", color: "#C40018", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#F4510B", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -37,11 +37,11 @@ export default function PublicPoliciesPage() {
         ) : (
           policies.map((p) => (
             <article key={p.policy_version_id} style={cardStyle}>
-              <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#52525B" }}>
+              <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#536060" }}>
                 {p.policy_type} Â· {p.version_code} Â· Effective {p.effective_at}
               </div>
               <h2 style={{ margin: "6px 0 8px", fontSize: "1.2rem" }}>{p.title}</h2>
-              <p style={{ margin: 0, lineHeight: 1.65, color: "#000000" }}>{p.content}</p>
+              <p style={{ margin: 0, lineHeight: 1.65, color: "#303B3B" }}>{p.content}</p>
             </article>
           ))
         )}

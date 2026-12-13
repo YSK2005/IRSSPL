@@ -57,11 +57,11 @@ export function EspnLightLiveTicker() {
           style={{
             width: "min(360px, calc(100vw - 32px))",
             marginBottom: 10,
-            background: "#121212",
-            border: "1px solid #C0C0C0",
+            background: "#303B3B",
+            border: "1px solid #465454",
             borderRadius: 12,
             padding: 16,
-            boxShadow: "0 18px 42px rgba(0, 0, 0, 0.45)",
+            boxShadow: "0 18px 42px rgba(32, 41, 41, 0.4)",
             color: "#FFFFFF",
           }}
         >
@@ -70,7 +70,7 @@ export function EspnLightLiveTicker() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              borderBottom: "1px solid #292D32",
+              borderBottom: "1px solid #465454",
               paddingBottom: 10,
               marginBottom: 12,
             }}
@@ -82,14 +82,14 @@ export function EspnLightLiveTicker() {
                   fontWeight: 700,
                   letterSpacing: "0.06em",
                   textTransform: "uppercase",
-                  color: "#E60023",
+                  color: "#F4510B",
                 }}
               >
                 IRSSPL LIVE HUB
               </div>
               <div
                 style={{
-                  fontFamily: "'Barlow Condensed', sans-serif",
+                  fontFamily: "'Barlow Condensed', 'Sora', sans-serif",
                   fontSize: "24px",
                   fontWeight: 900,
                   lineHeight: 1.05,
@@ -104,9 +104,9 @@ export function EspnLightLiveTicker() {
               onClick={() => setOpen(false)}
               aria-label="Close live hub"
               style={{
-                border: "1px solid #C0C0C0",
-                background: "#292D32",
-                color: "#FFFFFF",
+                border: "1px solid #465454",
+                background: "#202929",
+                color: "#F3F0E8",
                 borderRadius: 9999,
                 width: 28,
                 height: 28,
@@ -149,8 +149,8 @@ export function EspnLightLiveTicker() {
               <div
                 key={ev.event_id}
                 style={{
-                  background: "#292D32",
-                  border: "1px solid rgba(192, 192, 192, 0.25)",
+                  background: "#202929",
+                  border: "1px solid #465454",
                   borderRadius: 8,
                   padding: "10px 12px",
                   display: "flex",
@@ -172,15 +172,15 @@ export function EspnLightLiveTicker() {
                   >
                     {ev.title}
                   </div>
-                  <div style={{ fontSize: "11px", color: "#C0C0C0" }}>
+                  <div style={{ fontSize: "11px", color: "#F3F0E8" }}>
                     {ev.venue || "Official Venue"} · {ev.starts_at ? ev.starts_at.slice(0, 10) : "Scheduled"}
                   </div>
                 </div>
                 <span
                   style={{
-                    background: "#000000",
-                    border: "1px solid #C40018",
-                    color: "#E60023",
+                    background: "#303B3B",
+                    border: "1px solid #F4510B",
+                    color: "#FF763D",
                     borderRadius: 9999,
                     padding: "4px 10px",
                     fontSize: "10px",
@@ -199,16 +199,16 @@ export function EspnLightLiveTicker() {
               href="/events"
               style={{
                 flex: "1 1 140px",
-                height: 32,
+                height: 34,
                 borderRadius: 9999,
-                background: "linear-gradient(135deg, #E60023, #C40018, #8B0015)",
-                color: "#FFFFFF",
+                background: "#F4510B",
+                color: "#000000",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
                 textDecoration: "none",
                 fontSize: "12px",
-                fontWeight: 700,
+                fontWeight: 800,
               }}
             >
               Events &amp; Results
@@ -217,11 +217,11 @@ export function EspnLightLiveTicker() {
               href="/login"
               style={{
                 flex: "1 1 120px",
-                height: 32,
+                height: 34,
                 borderRadius: 9999,
-                border: "1px solid #C0C0C0",
+                border: "1px solid #DDDCD5",
                 background: "#FFFFFF",
-                color: "#000000",
+                color: "#303B3B",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -237,8 +237,8 @@ export function EspnLightLiveTicker() {
               style={{
                 padding: "4px 10px",
                 borderRadius: 9999,
-                background: "#292D32",
-                color: "#FFFFFF",
+                background: "#202929",
+                color: "#F3F0E8",
                 textDecoration: "none",
                 fontSize: "11px",
                 fontWeight: 600,
@@ -251,8 +251,8 @@ export function EspnLightLiveTicker() {
               style={{
                 padding: "4px 10px",
                 borderRadius: 9999,
-                background: "#292D32",
-                color: "#FFFFFF",
+                background: "#202929",
+                color: "#F3F0E8",
                 textDecoration: "none",
                 fontSize: "11px",
                 fontWeight: 600,
@@ -265,8 +265,8 @@ export function EspnLightLiveTicker() {
               style={{
                 padding: "4px 10px",
                 borderRadius: 9999,
-                background: "#292D32",
-                color: "#FFFFFF",
+                background: "#202929",
+                color: "#F3F0E8",
                 textDecoration: "none",
                 fontSize: "11px",
                 fontWeight: 600,
@@ -285,15 +285,15 @@ export function EspnLightLiveTicker() {
           display: "inline-flex",
           alignItems: "center",
           gap: 10,
-          height: 36,
+          height: 38,
           maxWidth: "calc(100vw - 32px)",
           padding: "0 14px",
           borderRadius: 9999,
-          border: "1px solid #C40018",
-          background: "#000000",
+          border: "1px solid #F4510B",
+          background: "#303B3B",
           color: "#FFFFFF",
           cursor: "pointer",
-          boxShadow: "0 10px 28px rgba(0, 0, 0, 0.35)",
+          boxShadow: "0 10px 28px rgba(32, 41, 41, 0.35)",
         }}
       >
         <span
@@ -301,10 +301,10 @@ export function EspnLightLiveTicker() {
             display: "inline-flex",
             alignItems: "center",
             gap: 6,
-            background: "#C40018",
-            color: "#FFFFFF",
+            background: "#F4510B",
+            color: "#000000",
             borderRadius: 9999,
-            padding: "2px 8px",
+            padding: "3px 9px",
             fontSize: "10px",
             fontWeight: 800,
             letterSpacing: "0.04em",

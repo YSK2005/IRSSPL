@@ -73,9 +73,9 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid #E5E7EB",
-  background: "#F8F9FA",
-  color: "#000000",
+  border: "1px solid #DDDCD5",
+  background: "#F3F0E8",
+  color: "#303B3B",
   fontSize: "0.9rem",
   boxSizing: "border-box",
 };
@@ -84,8 +84,7 @@ const btnStyle: React.CSSProperties = {
   padding: "9px 15px",
   borderRadius: 999,
   border: "none",
-  background: "#C40018",
-  color: "#ffffff",
+  background: "#F4510B", color: "#000000",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",
@@ -411,7 +410,7 @@ function AdminWorkspace({
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
             Central Admin Operations Â· {user.full_name}
           </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#52525B" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
             Permissions: <strong>{Object.keys(user.permissions).join(", ") || "Base Admin"}</strong>
           </p>
         </div>
@@ -425,7 +424,7 @@ function AdminWorkspace({
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#C40018",
+            color: "#F4510B",
             padding: "10px 14px",
             borderRadius: 10,
             fontWeight: 600,
@@ -468,13 +467,13 @@ function AdminWorkspace({
             <div
               key={label}
               style={{
-                background: "#F8F9FA",
-                border: "1px solid #E5E7EB",
+                background: "#F3F0E8",
+                border: "1px solid #DDDCD5",
                 borderRadius: 14,
                 padding: 14,
               }}
             >
-              <div style={{ fontSize: "0.78rem", color: "#52525B", fontWeight: 600 }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060", fontWeight: 600 }}>
                 {label}
               </div>
               <div style={{ fontSize: "1.45rem", fontWeight: 800, marginTop: 4 }}>{val}</div>
@@ -486,7 +485,7 @@ function AdminWorkspace({
       {tab === "tasks" && (
         <div style={{ display: "grid", gap: 8 }}>
           {tasks.length === 0 ? (
-            <p style={{ margin: 0, color: "#52525B" }}>
+            <p style={{ margin: 0, color: "#536060" }}>
               No claimable tasks (or `admin.tasks.manage` permission not assigned).
             </p>
           ) : (
@@ -501,14 +500,14 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
                   <strong>
                     {t.task_type} ({t.object_id})
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     Status: <strong>{t.status}</strong> Â· Version {t.version}
                   </div>
                 </div>
@@ -556,9 +555,9 @@ function AdminWorkspace({
                       type="button"
                       style={{
                         ...btnStyle,
-                        background: "#F8F9FA",
-                        color: "#C40018",
-                        border: "1px solid #E5E7EB",
+                        background: "#F3F0E8",
+                        color: "#F4510B",
+                        border: "1px solid #DDDCD5",
                       }}
                       onClick={() =>
                         void adminOpsApi
@@ -590,7 +589,7 @@ function AdminWorkspace({
       {tab === "registrations" && (
         <div style={{ display: "grid", gap: 10 }}>
           {registrations.length === 0 ? (
-            <p style={{ margin: 0, color: "#52525B" }}>No registration applications yet.</p>
+            <p style={{ margin: 0, color: "#536060" }}>No registration applications yet.</p>
           ) : (
             registrations.map((r) => (
               <div
@@ -603,17 +602,17 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
                   <strong>
                     [{r.application_type}] {r.full_name}
                   </strong>{" "}
-                  <span style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <span style={{ fontSize: "0.82rem", color: "#536060" }}>
                     ({r.google_email} Â· {r.mobile})
                   </span>
-                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     Status: <strong>{r.status}</strong> Â· Duplicate Flag:{" "}
                     <strong>{r.duplicate_flag ? "YES" : "No"}</strong>
                   </div>
@@ -655,14 +654,14 @@ function AdminWorkspace({
                 alignItems: "center",
                 padding: "12px 14px",
                 borderRadius: 12,
-                background: "#F8F9FA",
+                background: "#F3F0E8",
               }}
             >
               <div>
                 <strong>
                   {gl.guardian_name} ({gl.relationship}) â†’ {gl.athlete_name}
                 </strong>
-                <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                   {gl.guardian_email} Â· Status: <strong>{gl.verification_status}</strong>
                 </div>
               </div>
@@ -694,7 +693,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -752,12 +751,12 @@ function AdminWorkspace({
             {batches.map((b) => (
               <div
                 key={b.batch_id}
-                style={{ padding: "12px 14px", borderRadius: 12, background: "#F8F9FA" }}
+                style={{ padding: "12px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
                 <strong>
                   {b.name} ({b.category})
                 </strong>
-                <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                   {b.schedule_summary} Â· Capacity {b.capacity} Â· Coach:{" "}
                   <strong>{b.coach_user_code || "Unassigned"}</strong>
                 </div>
@@ -786,7 +785,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -841,7 +840,7 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
@@ -849,7 +848,7 @@ function AdminWorkspace({
                     {tr.athlete_user_code}: {tr.from_academy_name || "Unassigned"} â†’{" "}
                     {tr.to_academy_name || tr.to_academy_id}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     Status: <strong>{tr.status}</strong> Â· Releasing: {tr.releasing_check_status} Â·
                     Receiving: {tr.receiving_check_status} Â· v{tr.version}
                   </div>
@@ -917,7 +916,7 @@ function AdminWorkspace({
                       alignItems: "center",
                       padding: "10px 14px",
                       borderRadius: 12,
-                      background: "#F8F9FA",
+                      background: "#F3F0E8",
                     }}
                   >
                     <div>
@@ -964,7 +963,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1022,7 +1021,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1083,7 +1082,7 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
@@ -1121,7 +1120,7 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
@@ -1161,7 +1160,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1198,7 +1197,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1247,14 +1246,14 @@ function AdminWorkspace({
                   gap: 8,
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
                   <strong>
                     {c.event_code} â€” {c.title}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     {c.venue} Â· Tier: {c.event_tier} Â· {c.status}
                   </div>
                 </div>
@@ -1283,7 +1282,7 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
@@ -1311,7 +1310,7 @@ function AdminWorkspace({
             {venueQrs.map((q) => (
               <div
                 key={q.qr_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
                 <strong>
                   QR: {q.event_code} ({q.participant_type})
@@ -1328,7 +1327,7 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
@@ -1362,7 +1361,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1414,14 +1413,14 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
                   <strong>
                     {inv.invoice_number} â€” {inv.description}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     {inv.person_email} Â· {inv.currency} {(inv.amount_minor / 100).toFixed(2)} Â·{" "}
                     <strong>{inv.status}</strong>
                   </div>
@@ -1456,14 +1455,14 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
                   <strong>
                     {m.full_name} ({m.user_code})
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     {m.member_type} Â· Status: <strong>{m.status}</strong>
                     {m.card_number ? ` Â· Card: ${m.card_number}` : ""}
                     {m.academy_name ? ` Â· ${m.academy_name}` : ""}
@@ -1489,7 +1488,7 @@ function AdminWorkspace({
                   {m.status === "ACTIVE" && (
                     <button
                       type="button"
-                      style={{ ...btnStyle, background: "#C40018" }}
+                      style={{ ...btnStyle, background: "#F4510B" }}
                       onClick={() =>
                         void membershipApi
                           .revokeCredential(token, m.user_code, "Revoked by Central Admin")
@@ -1508,7 +1507,7 @@ function AdminWorkspace({
           </div>
 
           {reconcile && (
-            <div style={{ padding: 14, borderRadius: 12, background: "#F8F9FA", fontSize: "0.86rem" }}>
+            <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}>
               <strong>Double-Entry Ledger Reconciliation:</strong>{" "}
               {reconcile.ledger_balanced ? "BALANCED" : "UNBALANCED"} Â· Debits: INR{" "}
               {(reconcile.ledger_debits_minor / 100).toFixed(2)} Â· Credits: INR{" "}
@@ -1529,7 +1528,7 @@ function AdminWorkspace({
                     alignItems: "center",
                     padding: "10px 14px",
                     borderRadius: 12,
-                    background: "#F8F9FA",
+                    background: "#F3F0E8",
                   }}
                 >
                   <div>
@@ -1585,7 +1584,7 @@ function AdminWorkspace({
             {contracts.map((c) => (
               <div
                 key={c.contract_id}
-                style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}
+                style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
               >
                 <strong>{c.contract_code}</strong> Â· {c.sponsor_name} ({c.industry}) Â·{" "}
                 {c.exclusive ? "EXCLUSIVE" : "Non-Exclusive"} Â· <strong>{c.status}</strong>
@@ -1613,7 +1612,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1662,7 +1661,7 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
@@ -1701,7 +1700,7 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div>
@@ -1727,7 +1726,7 @@ function AdminWorkspace({
                   </button>
                   <button
                     type="button"
-                    style={{ ...btnStyle, background: "#F8F9FA", color: "#C40018", border: "1px solid #E5E7EB" }}
+                    style={{ ...btnStyle, background: "#F3F0E8", color: "#F4510B", border: "1px solid #DDDCD5" }}
                     onClick={() =>
                       void comPrvOffApi
                         .resolveSyncConflict(token, sc.operation_id, {
@@ -1757,7 +1756,7 @@ function AdminWorkspace({
                   flexWrap: "wrap",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                 }}
               >
                 <div style={{ fontSize: "0.86rem" }}>

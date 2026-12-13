@@ -11,16 +11,16 @@ export const siteConfig = {
   },
 
   colors: {
-    paper: "#F8F9FA",
+    paper: "#F3F0E8",
     paperAlt: "#FFFFFF",
-    gridLine: "rgba(140, 145, 153, 0.22)",
-    gridLineDark: "rgba(192, 192, 192, 0.14)",
-    ink: "#000000",
-    mutedAsh: "#E5E7EB",
-    terracotta: "#C40018",
-    mint: "#C0C0C0",
-    accentLime: "#E60023",
-    grayText: "#52525B",
+    gridLine: "rgba(48, 59, 59, 0.12)",
+    gridLineDark: "rgba(243, 240, 232, 0.14)",
+    ink: "#303B3B",
+    mutedAsh: "#DDDCD5",
+    terracotta: "#F4510B",
+    mint: "#465454",
+    accentLime: "#F4510B",
+    grayText: "#536060",
   },
 
   nav: {

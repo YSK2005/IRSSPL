@@ -1,16 +1,16 @@
-﻿:root {
-  --paper: #F8F9FA;
+:root {
+  --paper: #F3F0E8;
   --paper-alt: #FFFFFF;
-  --grid-line: rgba(140, 145, 153, 0.22);
-  --grid-line-dark: rgba(192, 192, 192, 0.14);
-  --ink: #000000;
-  --muted-ash: #E5E7EB;
-  --terracotta: #C40018;
-  --mint: #C0C0C0;
-  --accent-lime: #E60023;
-  --gray-text: #52525B;
-  --font-serif: "Fraunces", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --grid-line: rgba(48, 59, 59, 0.11);
+  --grid-line-dark: rgba(243, 240, 232, 0.14);
+  --ink: #303B3B;
+  --muted-ash: #DDDCD5;
+  --terracotta: #F4510B;
+  --mint: #465454;
+  --accent-lime: #F4510B;
+  --gray-text: #536060;
+  --font-serif: "Barlow Condensed", "Sora", sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: "Space Mono", ui-monospace, monospace;
 }
 
@@ -71,12 +71,12 @@ button {
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
-    radial-gradient(circle at 50% 42%, #FFFFFF 0%, #E5E7EB 58%, #C0C0C0 100%);
+    linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(243,240,232,0.85) 100%);
   background-size: 72px 72px, 72px 72px, 100% 100%;
 }
 
 .dark-grid {
-  background-color: #121212;
+  background-color: #303B3B;
   color: var(--paper-alt);
   background-image:
     linear-gradient(to right, rgba(192, 192, 192, 0.14) 1px, transparent 1px),
@@ -125,11 +125,12 @@ button {
   align-items: center;
   gap: 24px;
   padding: 9px 22px;
-  border: 1.5px solid rgba(58, 35, 40, 0.65);
+  border: 1.5px solid rgba(48, 59, 59, 0.28);
   border-radius: 9999px;
-  background: rgba(158, 169, 160, 0.78);
+  background: rgba(255, 255, 255, 0.92);
+  color: #303B3B;
   backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(35, 27, 29, 0.08);
+  box-shadow: 0 6px 20px rgba(32, 41, 41, 0.1);
 }
 
 .pill-brand {
@@ -348,27 +349,28 @@ button {
   gap: 12px;
   padding: 8px 22px 8px 8px;
   border-radius: 9999px;
-  background: var(--terracotta);
-  color: var(--paper-alt);
-  font-size: 0.9rem;
-  font-weight: 600;
-  border: 1.5px solid var(--terracotta);
-  box-shadow: 0 8px 22px rgba(35, 27, 29, 0.2);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  background: var(--vibrant-orange, #F4510B);
+  color: #000000;
+  font-size: 0.92rem;
+  font-weight: 700;
+  border: 1.5px solid var(--vibrant-orange, #F4510B);
+  box-shadow: 0 8px 22px rgba(244, 81, 11, 0.28);
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 .pill-cta:hover {
   transform: translateY(-2px);
-  background: #42131f;
-  border-color: #42131f;
+  background: #C83D00;
+  border-color: #C83D00;
+  color: #FFFFFF;
 }
 
 .pill-cta-icon {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--paper-alt);
-  color: var(--terracotta);
+  background: #303B3B;
+  color: #FFFFFF;
   display: grid;
   place-items: center;
   flex-shrink: 0;

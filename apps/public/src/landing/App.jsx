@@ -220,31 +220,47 @@ export default function App() {
               zIndex: 1,
             }}
           >
-            <defs>
-              <linearGradient id="irssplRedArc" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#E60023" />
-                <stop offset="55%" stopColor="#C40018" />
-                <stop offset="100%" stopColor="#8B0015" />
-              </linearGradient>
-              <linearGradient id="irssplSilverArc" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#8C9199" />
-                <stop offset="50%" stopColor="#FFFFFF" />
-                <stop offset="100%" stopColor="#C0C0C0" />
-              </linearGradient>
-            </defs>
-            <path d="M -40 240 Q 160 170 360 0 L 290 0 Q 120 135 -40 195 Z" fill="url(#irssplRedArc)" opacity="0.9" />
-            <path d="M -40 198 Q 125 138 295 0 L 283 0 Q 118 130 -40 188 Z" fill="url(#irssplSilverArc)" opacity="0.95" />
-            <path d="M 1060 900 Q 1260 760 1480 560 L 1480 630 Q 1295 795 1135 900 Z" fill="url(#irssplRedArc)" opacity="0.9" />
-            <path d="M 1040 900 Q 1248 750 1480 545 L 1480 560 Q 1260 760 1060 900 Z" fill="url(#irssplSilverArc)" opacity="0.95" />
+            {/* Dynamic Deep Slate diagonal geometry */}
+            <polygon points="0,0 440,0 165,310 0,310" fill="#303B3B" opacity="0.94" />
+            <polygon points="1440,560 1440,900 980,900 1230,560" fill="#303B3B" opacity="0.94" />
+            {/* Subtle Vibrant Orange racing stripes */}
+            <polygon points="440,0 462,0 187,310 165,310" fill="#F4510B" />
+            <polygon points="1230,560 1252,560 1002,900 980,900" fill="#F4510B" />
+            {/* Minimal skating-track-inspired curved lines */}
+            <path d="M -80 650 Q 420 510 1520 690" fill="none" stroke="#303B3B" strokeWidth="1.5" opacity="0.16" />
+            <path d="M -80 685 Q 430 545 1520 725" fill="none" stroke="#F4510B" strokeWidth="1.2" opacity="0.28" />
           </svg>
+          <div
+            style={{
+              position: "relative",
+              zIndex: 3,
+              fontFamily: "'Rajdhani', 'Sora', sans-serif",
+              fontSize: "0.82rem",
+              fontWeight: 700,
+              letterSpacing: "0.22em",
+              color: "#303B3B",
+              textTransform: "uppercase",
+              marginBottom: 8,
+            }}
+          >
+            SPEED · SKILL · COMMUNITY
+          </div>
           <h1 className={`hero-headline-split ${logoDrawing ? "dimmed" : ""}`}>
             <span className="hero-headline-left">
-              <span style={{ color: "#000000" }}>It </span>
-              <span style={{ color: "#C40018", fontStyle: "italic" }}>begins</span>
+              <span style={{ color: "#303B3B" }}>It begins</span>
             </span>
             <span className="hero-headline-right">
-              <span style={{ color: "#000000" }}>with a </span>
-              <span style={{ color: "#C40018", fontStyle: "italic" }}>roll</span>
+              <span style={{ color: "#303B3B" }}>with a </span>
+              <span
+                style={{
+                  color: "#F4510B",
+                  fontStyle: "italic",
+                  borderBottom: "4px solid #F4510B",
+                  paddingBottom: 2,
+                }}
+              >
+                roll.
+              </span>
             </span>
           </h1>
 

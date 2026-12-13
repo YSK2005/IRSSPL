@@ -65,35 +65,35 @@ export function IrssplBrandLogo({ width = 260 }: IrssplBrandLogoProps) {
     >
       <path
         d="M 105 22 C 122 15, 140 20, 143 32 C 144 37, 140 42, 136 44 C 138 35, 130 27, 105 22 Z"
-        fill="#C40018"
+        fill="#F4510B"
       />
       <path
         d="M 88 60 C 72 78, 48 92, 22 96 C 50 96, 78 86, 98 66 Z"
-        fill="#8C9199"
+        fill="#303B3B"
       />
       <path
         d="M 124 48 C 129 66, 148 70, 162 42 C 154 58, 138 60, 131 44 Z"
-        fill="#8C9199"
+        fill="#303B3B"
       />
       <path
         d="M 128 38 C 110 22, 62 24, 62 44 C 62 60, 104 58, 128 98 C 120 66, 76 54, 76 44 C 76 34, 112 34, 122 44 C 116 49, 105 51, 96 49 C 110 56, 125 52, 128 38 Z"
-        fill="#C40018"
+        fill="#F4510B"
       />
-      <circle cx="28" cy="112" r="13.5" fill="#C40018" />
-      <circle cx="28" cy="112" r="5" fill="#8C9199" />
-      <circle cx="64" cy="112" r="13.5" fill="#8C9199" />
-      <circle cx="64" cy="112" r="5" fill="#C40018" />
-      <circle cx="100" cy="112" r="13.5" fill="#8C9199" />
-      <circle cx="100" cy="112" r="5" fill="#C40018" />
-      <circle cx="136" cy="112" r="13.5" fill="#C40018" />
-      <circle cx="136" cy="112" r="5" fill="#8C9199" />
-      <line x1="28" y1="112" x2="64" y2="112" stroke="#C40018" strokeWidth="3.8" strokeLinecap="round" />
-      <line x1="64" y1="112" x2="100" y2="112" stroke="#8C9199" strokeWidth="3.8" strokeLinecap="round" />
-      <line x1="100" y1="112" x2="136" y2="112" stroke="#C40018" strokeWidth="3.8" strokeLinecap="round" />
+      <circle cx="28" cy="112" r="13.5" fill="#F4510B" />
+      <circle cx="28" cy="112" r="5" fill="#303B3B" />
+      <circle cx="64" cy="112" r="13.5" fill="#303B3B" />
+      <circle cx="64" cy="112" r="5" fill="#F4510B" />
+      <circle cx="100" cy="112" r="13.5" fill="#303B3B" />
+      <circle cx="100" cy="112" r="5" fill="#F4510B" />
+      <circle cx="136" cy="112" r="13.5" fill="#F4510B" />
+      <circle cx="136" cy="112" r="5" fill="#303B3B" />
+      <line x1="28" y1="112" x2="64" y2="112" stroke="#F4510B" strokeWidth="3.8" strokeLinecap="round" />
+      <line x1="64" y1="112" x2="100" y2="112" stroke="#303B3B" strokeWidth="3.8" strokeLinecap="round" />
+      <line x1="100" y1="112" x2="136" y2="112" stroke="#F4510B" strokeWidth="3.8" strokeLinecap="round" />
       <text
         x="176"
         y="76"
-        fill="#C40018"
+        fill="#F4510B"
         fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
         fontWeight="900"
         fontStyle="italic"
@@ -105,7 +105,7 @@ export function IrssplBrandLogo({ width = 260 }: IrssplBrandLogoProps) {
       <text
         x="176"
         y="99"
-        fill="#8C9199"
+        fill="#303B3B"
         fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
         fontWeight="700"
         fontSize="13.5"
@@ -116,7 +116,7 @@ export function IrssplBrandLogo({ width = 260 }: IrssplBrandLogoProps) {
       <text
         x="176"
         y="116"
-        fill="#8C9199"
+        fill="#303B3B"
         fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
         fontWeight="700"
         fontSize="13.5"
@@ -196,8 +196,8 @@ export function PortalShell({
         minHeight: "100vh",
         display: "flex",
         flexWrap: "wrap",
-        backgroundColor: "#F8F9FA",
-        color: "#000000",
+        backgroundColor: "#F3F0E8",
+        color: "#303B3B",
         fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif",
       }}
     >
@@ -220,9 +220,9 @@ export function PortalShell({
             minHeight: 36,
             padding: "6px 14px",
             borderRadius: 9999,
-            border: "1px solid #C0C0C0",
-            backgroundColor: mobileNavOpen ? "#C40018" : "#292D32",
-            color: "#FFFFFF",
+            border: "1px solid #465454",
+            backgroundColor: mobileNavOpen ? "#F4510B" : "#202929",
+            color: mobileNavOpen ? "#000000" : "#FFFFFF",
             fontSize: "0.8rem",
             fontWeight: 700,
             cursor: "pointer",
@@ -243,8 +243,8 @@ export function PortalShell({
           width: 256,
           minHeight: "100vh",
           boxSizing: "border-box",
-          backgroundColor: "#121212",
-          borderRight: "1px solid #292D32",
+          backgroundColor: "#303B3B",
+          borderRight: "1px solid #202929",
           padding: "20px 14px",
           display: "flex",
           flexDirection: "column",
@@ -259,7 +259,7 @@ export function PortalShell({
               padding: "10px 12px",
               borderRadius: 10,
               backgroundColor: "#FFFFFF",
-              border: "1px solid #C0C0C0",
+              border: "1px solid #465454",
             }}
           >
             <IrssplBrandLogo width={164} />
@@ -287,8 +287,8 @@ export function PortalShell({
                         padding: "9px 12px",
                         borderRadius: 8,
                         border: "none",
-                        borderLeft: isActive ? "3px solid #E60023" : "3px solid transparent",
-                        backgroundColor: isActive ? "#292D32" : "transparent",
+                        borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
+                        backgroundColor: isActive ? "#202929" : "transparent",
                         color: "#FFFFFF",
                         fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
                         fontSize: "0.84rem",
@@ -314,8 +314,8 @@ export function PortalShell({
                         minHeight: 40,
                         padding: "9px 12px",
                         borderRadius: 8,
-                        borderLeft: isActive ? "3px solid #E60023" : "3px solid transparent",
-                        backgroundColor: isActive ? "#292D32" : "transparent",
+                        borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
+                        backgroundColor: isActive ? "#202929" : "transparent",
                         color: "#FFFFFF",
                         textDecoration: "none",
                         fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
@@ -333,7 +333,7 @@ export function PortalShell({
         {/* Pinned Bottom User Profile Card */}
         <div
           style={{
-            borderTop: "1px solid #292D32",
+            borderTop: "1px solid #202929",
             paddingTop: 14,
             display: "grid",
             gap: 10,
@@ -343,7 +343,7 @@ export function PortalShell({
             style={{
               padding: "10px 12px",
               borderRadius: 8,
-              backgroundColor: "#292D32",
+              backgroundColor: "#202929",
               border: "1px solid rgba(192, 192, 192, 0.25)",
               display: "grid",
               gap: 3,
@@ -356,7 +356,7 @@ export function PortalShell({
               style={{
                 fontSize: "0.74rem",
                 fontFamily: "monospace",
-                color: "#C0C0C0",
+                color: "#465454",
               }}
             >
               {roleLabel}
@@ -388,16 +388,16 @@ export function PortalShell({
             gap: 12,
             padding: "14px 18px",
             backgroundColor: "#FFFFFF",
-            border: "1px solid #E5E7EB",
+            border: "1px solid #DDDCD5",
             borderRadius: 10,
           }}
         >
           <div>
-            <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#000000" }}>
+            <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#303B3B" }}>
               {portalName}
             </div>
             {subtitle ? (
-              <div style={{ fontSize: "0.82rem", color: "#52525B", marginTop: 2 }}>
+              <div style={{ fontSize: "0.82rem", color: "#536060", marginTop: 2 }}>
                 {subtitle}
               </div>
             ) : null}
@@ -409,9 +409,9 @@ export function PortalShell({
               style={{
                 padding: "6px 12px",
                 borderRadius: 9999,
-                border: "1px solid #C0C0C0",
+                border: "1px solid #465454",
                 backgroundColor: "#FFFFFF",
-                color: "#000000",
+                color: "#303B3B",
                 fontSize: "0.78rem",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -425,9 +425,9 @@ export function PortalShell({
               style={{
                 padding: "6px 12px",
                 borderRadius: 9999,
-                border: "1px solid #C0C0C0",
+                border: "1px solid #465454",
                 backgroundColor: "#FFFFFF",
-                color: "#000000",
+                color: "#303B3B",
                 fontSize: "0.78rem",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -441,7 +441,7 @@ export function PortalShell({
         <section
           style={{
             backgroundColor: "#ffffff",
-            border: "1px solid #E5E7EB",
+            border: "1px solid #DDDCD5",
             borderRadius: 10,
             padding: "20px",
             overflowX: "auto",
@@ -632,9 +632,9 @@ export function GoogleSignInControl({
               gap: 10,
               padding: "10px 18px",
               borderRadius: 9999,
-              border: "1.5px solid #C40018",
+              border: "1.5px solid #F4510B",
               background: "#FFFFFF",
-              color: "#000000",
+              color: "#303B3B",
               fontWeight: 700,
               fontSize: "0.9rem",
               cursor: "pointer",
@@ -646,8 +646,7 @@ export function GoogleSignInControl({
                 width: 20,
                 height: 20,
                 borderRadius: "50%",
-                background: "#C40018",
-                color: "#ffffff",
+                background: "#F4510B", color: "#000000",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -666,12 +665,12 @@ export function GoogleSignInControl({
                 padding: 12,
                 borderRadius: 12,
                 background: "#FAF5EC",
-                border: "1px solid #E5E7EB",
+                border: "1px solid #DDDCD5",
                 display: "grid",
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: "0.78rem", color: "#52525B", fontWeight: 600 }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060", fontWeight: 600 }}>
                 Google OAuth Verification {verifiedEmail ? `(Current: ${verifiedEmail})` : ""}
               </div>
               <input
@@ -688,9 +687,9 @@ export function GoogleSignInControl({
                 style={{
                   padding: "8px 12px",
                   borderRadius: 10,
-                  border: "1px solid #E5E7EB",
+                  border: "1px solid #DDDCD5",
                   background: "#FFFFFF",
-                  color: "#000000",
+                  color: "#303B3B",
                   fontSize: "0.88rem",
                 }}
               />
@@ -703,9 +702,9 @@ export function GoogleSignInControl({
                   style={{
                     padding: "8px 12px",
                     borderRadius: 10,
-                    border: "1px solid #E5E7EB",
+                    border: "1px solid #DDDCD5",
                     background: "#FFFFFF",
-                    color: "#000000",
+                    color: "#303B3B",
                     fontSize: "0.88rem",
                   }}
                 />
@@ -719,8 +718,7 @@ export function GoogleSignInControl({
                     padding: "8px 14px",
                     borderRadius: 9999,
                     border: "none",
-                    background: "#C40018",
-                    color: "#ffffff",
+                    background: "#F4510B", color: "#000000",
                     fontWeight: 700,
                     fontSize: "0.82rem",
                     cursor: "pointer",
@@ -734,9 +732,9 @@ export function GoogleSignInControl({
                   style={{
                     padding: "8px 12px",
                     borderRadius: 9999,
-                    border: "1px solid #E5E7EB",
+                    border: "1px solid #DDDCD5",
                     background: "transparent",
-                    color: "#C40018",
+                    color: "#F4510B",
                     fontWeight: 600,
                     fontSize: "0.82rem",
                     cursor: "pointer",
@@ -936,7 +934,7 @@ export function ProtectedPortalGate({
           style={{
             backgroundColor: "#ffffff",
             backgroundImage:
-              "linear-gradient(to right, #E5E7EB 1px, transparent 1px), linear-gradient(to bottom, #E5E7EB 1px, transparent 1px)",
+              "linear-gradient(to right, #DDDCD5 1px, transparent 1px), linear-gradient(to bottom, #DDDCD5 1px, transparent 1px)",
             backgroundSize: "72px 72px",
             display: "flex",
             flexDirection: "column",
@@ -954,7 +952,7 @@ export function ProtectedPortalGate({
               fontWeight: 700,
               letterSpacing: "0.06em",
               textTransform: "uppercase",
-              color: "#000000",
+              color: "#303B3B",
               textAlign: "center",
             }}
           >
@@ -967,7 +965,7 @@ export function ProtectedPortalGate({
           style={{
             position: "relative",
             overflow: "hidden",
-            backgroundColor: "#121212",
+            backgroundColor: "#303B3B",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -987,8 +985,8 @@ export function ProtectedPortalGate({
               opacity: 0.28,
             }}
           >
-            <circle cx="180" cy="180" r="110" fill="none" stroke="#C40018" strokeWidth="1.5" />
-            <circle cx="180" cy="180" r="145" fill="none" stroke="#C40018" strokeWidth="1.5" />
+            <circle cx="180" cy="180" r="110" fill="none" stroke="#F4510B" strokeWidth="1.5" />
+            <circle cx="180" cy="180" r="145" fill="none" stroke="#F4510B" strokeWidth="1.5" />
           </svg>
 
           <div
@@ -998,10 +996,10 @@ export function ProtectedPortalGate({
               width: "100%",
               maxWidth: 400,
               backgroundColor: "#ffffff",
-              border: "1px solid #E5E7EB",
+              border: "1px solid #DDDCD5",
               borderRadius: 8,
               padding: "28px 24px",
-              color: "#52525B",
+              color: "#536060",
             }}
           >
             <h1
@@ -1011,12 +1009,12 @@ export function ProtectedPortalGate({
                 fontSize: "2rem",
                 fontWeight: 900,
                 lineHeight: 1.05,
-                color: "#000000",
+                color: "#303B3B",
               }}
             >
               Hello!
             </h1>
-            <p style={{ margin: "0 0 20px", fontSize: "0.9rem", color: "#52525B" }}>
+            <p style={{ margin: "0 0 20px", fontSize: "0.9rem", color: "#536060" }}>
               {subtitle}
             </p>
 
@@ -1028,7 +1026,7 @@ export function ProtectedPortalGate({
                   borderRadius: 8,
                   backgroundColor: "#fef2f2",
                   border: "1px solid #fecaca",
-                  color: "#C40018",
+                  color: "#F4510B",
                   marginBottom: 16,
                   fontSize: "0.86rem",
                   fontWeight: 600,
@@ -1051,9 +1049,9 @@ export function ProtectedPortalGate({
                     boxSizing: "border-box",
                     padding: "10px 14px",
                     borderRadius: 9999,
-                    border: "1px solid #E5E7EB",
+                    border: "1px solid #DDDCD5",
                     background: "#ffffff",
-                    color: "#52525B",
+                    color: "#536060",
                     fontSize: "0.88rem",
                   }}
                 />
@@ -1066,8 +1064,7 @@ export function ProtectedPortalGate({
                     padding: "0 18px",
                     borderRadius: 9999,
                     border: "none",
-                    background: "#C40018",
-                    color: "#ffffff",
+                    background: "#F4510B", color: "#000000",
                     fontWeight: 700,
                     fontSize: "0.86rem",
                     cursor: "pointer",
@@ -1095,9 +1092,9 @@ export function ProtectedPortalGate({
                     boxSizing: "border-box",
                     padding: "10px 14px",
                     borderRadius: 9999,
-                    border: "1px solid #E5E7EB",
+                    border: "1px solid #DDDCD5",
                     background: "#ffffff",
-                    color: "#52525B",
+                    color: "#536060",
                     fontSize: "0.88rem",
                   }}
                 />
@@ -1112,9 +1109,9 @@ export function ProtectedPortalGate({
                     boxSizing: "border-box",
                     padding: "10px 14px",
                     borderRadius: 9999,
-                    border: "1px solid #E5E7EB",
+                    border: "1px solid #DDDCD5",
                     background: "#ffffff",
-                    color: "#52525B",
+                    color: "#536060",
                     fontSize: "0.88rem",
                   }}
                 />
@@ -1127,8 +1124,7 @@ export function ProtectedPortalGate({
                     padding: "0 18px",
                     borderRadius: 9999,
                     border: "none",
-                    background: "#C40018",
-                    color: "#ffffff",
+                    background: "#F4510B", color: "#000000",
                     fontWeight: 700,
                     fontSize: "0.86rem",
                     cursor: "pointer",
@@ -1140,7 +1136,7 @@ export function ProtectedPortalGate({
                 {(expectedRole === "STUDENT" || expectedRole === "COACH") && (
                   <div
                     style={{
-                      borderTop: "1px solid #e5e7eb",
+                      borderTop: "1px solid #DDDCD5",
                       paddingTop: 12,
                       marginTop: 4,
                       display: "grid",
@@ -1156,12 +1152,12 @@ export function ProtectedPortalGate({
                       }}
                       onError={(msg) => setError(msg)}
                     />
-                    <div style={{ fontSize: "0.82rem", color: "#52525B", textAlign: "center", display: "grid", gap: 4 }}>
+                    <div style={{ fontSize: "0.82rem", color: "#536060", textAlign: "center", display: "grid", gap: 4 }}>
                       <div>
                         Need an account?{" "}
                         <a
                           href={`${getPortalUrl("public")}/register/${expectedRole.toLowerCase()}`}
-                          style={{ color: "#C40018", fontWeight: 700 }}
+                          style={{ color: "#F4510B", fontWeight: 700 }}
                         >
                           Register as {expectedRole === "STUDENT" ? "Student" : "Coach"}
                         </a>
@@ -1169,14 +1165,14 @@ export function ProtectedPortalGate({
                       <div>
                         <a
                           href={`${getPortalUrl("public")}/recover`}
-                          style={{ color: "#C40018", fontWeight: 700 }}
+                          style={{ color: "#F4510B", fontWeight: 700 }}
                         >
                           Forgot Password?
                         </a>{" "}
                         Ã‚Â·{" "}
                         <a
                           href={`${getPortalUrl("public")}/register/status`}
-                          style={{ color: "#C40018", fontWeight: 700 }}
+                          style={{ color: "#F4510B", fontWeight: 700 }}
                         >
                           Application Status
                         </a>
@@ -1217,9 +1213,9 @@ export function ProtectedPortalGate({
             height: 32,
             padding: "0 18px",
             borderRadius: 9999,
-            border: "1px solid #E5E7EB",
+            border: "1px solid #DDDCD5",
             background: "#ffffff",
-            color: "#000000",
+            color: "#303B3B",
             fontWeight: 700,
             fontSize: "0.82rem",
             cursor: "pointer",
@@ -1327,8 +1323,7 @@ export function DigitalIdCardView({
     <div style={{ display: "grid", gap: 14 }}>
       <div
         style={{
-          background: "#C40018",
-          color: "#ffffff",
+          background: "#303B3B", color: "#FFFFFF",
           padding: 22,
           borderRadius: 18,
           border: "2px solid #000000",
@@ -1369,7 +1364,7 @@ export function DigitalIdCardView({
           {card.revoked_at && (
             <div
               style={{
-                background: "#C40018",
+                background: "#F4510B",
                 padding: "6px 10px",
                 borderRadius: 8,
                 fontSize: "0.82rem",
@@ -1384,7 +1379,7 @@ export function DigitalIdCardView({
 
         <div
           style={{
-            background: "#F8F9FA",
+            background: "#F3F0E8",
             padding: 10,
             borderRadius: 12,
             display: "grid",
@@ -1399,14 +1394,14 @@ export function DigitalIdCardView({
             role="img"
             aria-label={`Signed verification QR for ${card.user_code}`}
           >
-            <rect width={21} height={21} fill="#F8F9FA" />
+            <rect width={21} height={21} fill="#F3F0E8" />
             {cells.map((row, y) =>
               row.map((dark, x) =>
                 dark ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#000000" /> : null
               )
             )}
           </svg>
-          <span style={{ fontSize: "0.68rem", color: "#000000", fontFamily: "monospace" }}>
+          <span style={{ fontSize: "0.68rem", color: "#303B3B", fontFamily: "monospace" }}>
             {card.qr_signature ? `SIG:${card.qr_signature.slice(0, 12)}` : "UNSIGNED"}
           </span>
         </div>
@@ -1419,12 +1414,12 @@ export function DigitalIdCardView({
           alignItems: "center",
           flexWrap: "wrap",
           gap: 10,
-          background: "#F8F9FA",
+          background: "#F3F0E8",
           padding: "12px 16px",
           borderRadius: 12,
         }}
       >
-        <div style={{ fontSize: "0.82rem", color: "#52525B", maxWidth: 620 }}>
+        <div style={{ fontSize: "0.82rem", color: "#536060", maxWidth: 620 }}>
           <div>
             <strong>Last Synced:</strong> {card.last_synced_at || "Not yet synced"}
             {card.verify_url ? (
@@ -1447,8 +1442,7 @@ export function DigitalIdCardView({
                 padding: "8px 14px",
                 borderRadius: 999,
                 border: "none",
-                background: "#C40018",
-                color: "#ffffff",
+                background: "#F4510B", color: "#000000",
                 fontWeight: 700,
                 fontSize: "0.82rem",
                 cursor: "pointer",
@@ -1463,9 +1457,9 @@ export function DigitalIdCardView({
               style={{
                 padding: "8px 14px",
                 borderRadius: 999,
-                border: "1.5px solid #C40018",
-                background: "#F8F9FA",
-                color: "#C40018",
+                border: "1.5px solid #F4510B",
+                background: "#F3F0E8",
+                color: "#F4510B",
                 fontWeight: 700,
                 fontSize: "0.82rem",
                 cursor: "pointer",
@@ -1484,9 +1478,9 @@ const panelInputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid #E5E7EB",
-  background: "#F8F9FA",
-  color: "#000000",
+  border: "1px solid #DDDCD5",
+  background: "#F3F0E8",
+  color: "#303B3B",
   fontSize: "0.88rem",
   boxSizing: "border-box",
 };
@@ -1495,8 +1489,7 @@ const panelBtnStyle: React.CSSProperties = {
   padding: "9px 15px",
   borderRadius: 999,
   border: "none",
-  background: "#C40018",
-  color: "#ffffff",
+  background: "#F4510B", color: "#000000",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",
@@ -1517,9 +1510,9 @@ export function PerformanceTrendChart({
         style={{
           padding: 16,
           borderRadius: 14,
-          background: "#F8F9FA",
-          border: "1px dashed #E5E7EB",
-          color: "#52525B",
+          background: "#F3F0E8",
+          border: "1px dashed #DDDCD5",
+          color: "#536060",
           fontSize: "0.86rem",
         }}
       >
@@ -1533,15 +1526,15 @@ export function PerformanceTrendChart({
       style={{
         padding: 16,
         borderRadius: 14,
-        background: "#F8F9FA",
-        border: "1px solid #E5E7EB",
+        background: "#F3F0E8",
+        border: "1px solid #DDDCD5",
         display: "grid",
         gap: 12,
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <strong style={{ color: "#000000" }}>{title}</strong>
-        <span style={{ fontSize: "0.78rem", color: "#52525B" }}>
+        <strong style={{ color: "#303B3B" }}>{title}</strong>
+        <span style={{ fontSize: "0.78rem", color: "#536060" }}>
           Latest {points.length} entries ({unit})
         </span>
       </div>
@@ -1570,7 +1563,7 @@ export function PerformanceTrendChart({
                 gap: 4,
               }}
             >
-              <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#C40018" }}>
+              <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#F4510B" }}>
                 {pt.value}
               </span>
               <div
@@ -1579,13 +1572,13 @@ export function PerformanceTrendChart({
                   maxWidth: 38,
                   height: `${pct}%`,
                   borderRadius: "8px 8px 3px 3px",
-                  background: "linear-gradient(180deg, #C40018 0%, #9E3B52 100%)",
+                  background: "linear-gradient(180deg, #F4510B 0%, #303B3B 100%)",
                 }}
               />
               <span
                 style={{
                   fontSize: "0.68rem",
-                  color: "#52525B",
+                  color: "#536060",
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -1655,7 +1648,7 @@ export function AccountSecurityPanel({
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#C40018",
+            color: "#F4510B",
             padding: "10px 14px",
             borderRadius: 12,
             fontSize: "0.86rem",
@@ -1693,7 +1686,7 @@ export function AccountSecurityPanel({
             gap: 10,
             padding: 16,
             borderRadius: 14,
-            background: "#F8F9FA",
+            background: "#F3F0E8",
           }}
         >
           <input
@@ -1733,7 +1726,7 @@ export function AccountSecurityPanel({
           style={{
             padding: 16,
             borderRadius: 14,
-            background: "#F8F9FA",
+            background: "#F3F0E8",
             display: "grid",
             gap: 10,
           }}
@@ -1741,7 +1734,7 @@ export function AccountSecurityPanel({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <div>
               <strong>Optional Two-Factor Authentication (TOTP)</strong>
-              <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+              <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                 Status: <strong>{mfaEnabled ? "Enabled" : "Disabled"}</strong>
               </div>
             </div>
@@ -1806,10 +1799,10 @@ export function AccountSecurityPanel({
               }}
               style={{ display: "grid", gap: 8, paddingTop: 6 }}
             >
-              <div style={{ fontSize: "0.82rem", color: "#000000" }}>
+              <div style={{ fontSize: "0.82rem", color: "#303B3B" }}>
                 Authenticator Secret: <code>{enrollSecret.secret}</code>
               </div>
-              <div style={{ fontSize: "0.75rem", color: "#52525B", wordBreak: "break-all" }}>
+              <div style={{ fontSize: "0.75rem", color: "#536060", wordBreak: "break-all" }}>
                 URI: <code>{enrollSecret.provisioning_uri}</code>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -1836,9 +1829,9 @@ export function AccountSecurityPanel({
             type="button"
             style={{
               ...panelBtnStyle,
-              background: "#F8F9FA",
-              color: "#C40018",
-              border: "1px solid #E5E7EB",
+              background: "#F3F0E8",
+              color: "#F4510B",
+              border: "1px solid #DDDCD5",
             }}
             onClick={() => {
               void logoutAllSessions(token)
@@ -1850,7 +1843,7 @@ export function AccountSecurityPanel({
           </button>
         </div>
         {loadingSess ? (
-          <div style={{ fontSize: "0.84rem", color: "#52525B" }}>Loading sessions...</div>
+          <div style={{ fontSize: "0.84rem", color: "#536060" }}>Loading sessions...</div>
         ) : (
           sessions.map((s) => (
             <div
@@ -1858,7 +1851,7 @@ export function AccountSecurityPanel({
               style={{
                 padding: "10px 14px",
                 borderRadius: 12,
-                background: "#F8F9FA",
+                background: "#F3F0E8",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
@@ -1946,7 +1939,7 @@ export function SupportTicketPanel({
         </div>
       )}
       {error && (
-        <div role="alert" style={{ background: "#fef2f2", color: "#C40018", padding: "10px 14px", borderRadius: 12, fontSize: "0.86rem", fontWeight: 600 }}>
+        <div role="alert" style={{ background: "#fef2f2", color: "#B91C1C", padding: "10px 14px", borderRadius: 12, fontSize: "0.86rem", fontWeight: 600 }}>
           {error}
         </div>
       )}
@@ -1976,7 +1969,7 @@ export function SupportTicketPanel({
             gap: 10,
             padding: 16,
             borderRadius: 14,
-            background: "#F8F9FA",
+            background: "#F3F0E8",
           }}
         >
           <select
@@ -2046,9 +2039,9 @@ export function SupportTicketPanel({
       <div style={{ display: "grid", gap: 8 }}>
         <strong>Support Tickets ({tickets.length})</strong>
         {loading ? (
-          <div style={{ fontSize: "0.84rem", color: "#52525B" }}>Loading tickets...</div>
+          <div style={{ fontSize: "0.84rem", color: "#536060" }}>Loading tickets...</div>
         ) : tickets.length === 0 ? (
-          <div style={{ fontSize: "0.84rem", color: "#52525B" }}>No support tickets found.</div>
+          <div style={{ fontSize: "0.84rem", color: "#536060" }}>No support tickets found.</div>
         ) : (
           tickets.map((t) => (
             <div
@@ -2056,7 +2049,7 @@ export function SupportTicketPanel({
               style={{
                 padding: "12px 14px",
                 borderRadius: 12,
-                background: "#F8F9FA",
+                background: "#F3F0E8",
                 display: "grid",
                 gap: 8,
               }}
@@ -2065,12 +2058,12 @@ export function SupportTicketPanel({
                 <strong>
                   [{t.category}] {t.subject}
                 </strong>
-                <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#C40018" }}>
+                <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#F4510B" }}>
                   {t.priority} Ã‚Â· {t.status}
                 </span>
               </div>
               {t.description && (
-                <div style={{ fontSize: "0.84rem", color: "#000000", whiteSpace: "pre-wrap" }}>
+                <div style={{ fontSize: "0.84rem", color: "#303B3B", whiteSpace: "pre-wrap" }}>
                   {t.description}
                 </div>
               )}

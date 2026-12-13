@@ -1,4 +1,4 @@
-﻿import * as THREE from "three";
+import * as THREE from "three";
 
 /**
  * Generates a tileable procedural chevron tire-track texture with bold
@@ -20,7 +20,7 @@ function createTireTrackTexture() {
 
   const rows = 4;
   const rowH = 256 / rows;
-  ctx.fillStyle = "#C40018";
+  ctx.fillStyle = "#F4510B";
 
   for (let r = 0; r < rows; r += 1) {
     const y0 = r * rowH;

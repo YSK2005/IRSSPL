@@ -79,9 +79,9 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid #E5E7EB",
-  background: "#F8F9FA",
-  color: "#000000",
+  border: "1px solid #DDDCD5",
+  background: "#F3F0E8",
+  color: "#303B3B",
   fontSize: "0.9rem",
   boxSizing: "border-box",
 };
@@ -90,8 +90,7 @@ const btnStyle: React.CSSProperties = {
   padding: "9px 15px",
   borderRadius: 999,
   border: "none",
-  background: "#C40018",
-  color: "#ffffff",
+  background: "#F4510B", color: "#000000",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",
@@ -425,7 +424,7 @@ function StudentWorkspace({
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
             Athlete Workspace Â· {profile?.full_name || user.full_name}
           </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#52525B" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
             Active User ID: <strong>{activeCode}</strong>
           </p>
         </div>
@@ -456,7 +455,7 @@ function StudentWorkspace({
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#C40018",
+            color: "#F4510B",
             padding: "10px 14px",
             borderRadius: 10,
             fontWeight: 600,
@@ -489,21 +488,21 @@ function StudentWorkspace({
               gap: 12,
             }}
           >
-            <div style={{ padding: 14, borderRadius: 14, background: "#F8F9FA" }}>
-              <div style={{ fontSize: "0.78rem", color: "#52525B" }}>Membership Status</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#000000", marginTop: 4 }}>
+            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Membership Status</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
                 {membership?.status ?? profile?.account_status ?? "PENDING"}
               </div>
             </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F8F9FA" }}>
-              <div style={{ fontSize: "0.78rem", color: "#52525B" }}>Attendance Rate</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#000000", marginTop: 4 }}>
+            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Attendance Rate</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
                 {training ? `${training.attendance_percentage}%` : "0%"}
               </div>
             </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F8F9FA" }}>
-              <div style={{ fontSize: "0.78rem", color: "#52525B" }}>Training Personal Best</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#000000", marginTop: 4 }}>
+            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Training Personal Best</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
                 {analytics && analytics.training_timings.length > 0
                   ? `${(
                       Math.min(...analytics.training_timings.map((t) => t.elapsed_ms)) / 1000
@@ -511,9 +510,9 @@ function StudentWorkspace({
                   : "No runs yet"}
               </div>
             </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F8F9FA" }}>
-              <div style={{ fontSize: "0.78rem", color: "#52525B" }}>Pending Dues</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#000000", marginTop: 4 }}>
+            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Pending Dues</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
                 INR{" "}
                 {(
                   invoices
@@ -522,15 +521,15 @@ function StudentWorkspace({
                 ).toFixed(2)}
               </div>
             </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F8F9FA" }}>
-              <div style={{ fontSize: "0.78rem", color: "#52525B" }}>Upcoming Competitions</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#000000", marginTop: 4 }}>
+            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Upcoming Competitions</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
                 {competitions?.competitions.length ?? 0} open Â· {competitions?.my_entries.length ?? 0} entered
               </div>
             </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F8F9FA" }}>
-              <div style={{ fontSize: "0.78rem", color: "#52525B" }}>Alerts & Notifications</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#000000", marginTop: 4 }}>
+            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Alerts & Notifications</div>
+              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
                 {notifications.length} alerts{" "}
                 {sseUnreadCount !== null ? `Â· Live SSE (${sseUnreadCount} unread)` : ""}
               </div>
@@ -566,8 +565,8 @@ function StudentWorkspace({
           {/* Left Profile Summary Card */}
           <div
             style={{
-              background: "#F8F9FA",
-              border: "1px solid #E5E7EB",
+              background: "#F3F0E8",
+              border: "1px solid #DDDCD5",
               borderRadius: 16,
               padding: 22,
               display: "grid",
@@ -583,8 +582,8 @@ function StudentWorkspace({
                   height: 132,
                   borderRadius: 16,
                   overflow: "hidden",
-                  background: "#F8F9FA",
-                  border: "2px solid #E5E7EB",
+                  background: "#F3F0E8",
+                  border: "2px solid #DDDCD5",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -613,8 +612,7 @@ function StudentWorkspace({
                   width: 34,
                   height: 34,
                   borderRadius: 9999,
-                  background: "#C40018",
-                  color: "#ffffff",
+                  background: "#F4510B", color: "#000000",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -661,10 +659,10 @@ function StudentWorkspace({
             </div>
 
             <div>
-              <h3 style={{ margin: "0 0 4px", fontSize: "1.2rem", color: "#000000" }}>
+              <h3 style={{ margin: "0 0 4px", fontSize: "1.2rem", color: "#303B3B" }}>
                 {profile.full_name}
               </h3>
-              <div style={{ fontSize: "0.84rem", color: "#52525B" }}>
+              <div style={{ fontSize: "0.84rem", color: "#536060" }}>
                 {profile.address
                   ? `${profile.address}${profile.pin_code ? `, ${profile.pin_code}` : ""}`
                   : profile.academy_preference || "IRSSPL Member"}
@@ -676,8 +674,8 @@ function StudentWorkspace({
                 style={{
                   padding: "4px 10px",
                   borderRadius: 999,
-                  background: "#F8F9FA",
-                  color: "#C40018",
+                  background: "#F3F0E8",
+                  color: "#F4510B",
                   fontSize: "0.78rem",
                   fontWeight: 700,
                   fontFamily: "monospace",
@@ -702,12 +700,12 @@ function StudentWorkspace({
             <div
               style={{
                 width: "100%",
-                borderTop: "1px solid #E5E7EB",
+                borderTop: "1px solid #DDDCD5",
                 paddingTop: 12,
                 display: "grid",
                 gap: 4,
                 fontSize: "0.8rem",
-                color: "#52525B",
+                color: "#536060",
               }}
             >
               <div>
@@ -722,15 +720,15 @@ function StudentWorkspace({
           {/* Right User Information Card (Read-Only) */}
           <div
             style={{
-              background: "#F8F9FA",
-              border: "1px solid #E5E7EB",
+              background: "#F3F0E8",
+              border: "1px solid #DDDCD5",
               borderRadius: 16,
               padding: 22,
               display: "grid",
               gap: 12,
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#000000" }}>
+            <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#303B3B" }}>
               User Information
             </div>
             <div>
@@ -794,7 +792,7 @@ function StudentWorkspace({
 
           <div
             style={{
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
               display: "flex",
@@ -806,7 +804,7 @@ function StudentWorkspace({
           >
             <div>
               <strong>Membership Actions</strong>
-              <div style={{ fontSize: "0.84rem", color: "#52525B", marginTop: 4 }}>
+              <div style={{ fontSize: "0.84rem", color: "#536060", marginTop: 4 }}>
                 {plans.filter((p) => p.applies_to === "STUDENT_MEMBERSHIP").length > 0
                   ? `Active Plan: ${
                       plans.find((p) => p.applies_to === "STUDENT_MEMBERSHIP")?.title
@@ -915,7 +913,7 @@ function StudentWorkspace({
               {membership.periods.map((p) => (
                 <div
                   key={p.period_id}
-                  style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA", fontSize: "0.84rem" }}
+                  style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
                   <strong>{p.fee_plan_code || "ANNUAL"}</strong> Â· Status: <strong>{p.status}</strong>
                   {p.valid_from && p.valid_until ? ` Â· ${p.valid_from} â†’ ${p.valid_until}` : ""}
@@ -952,7 +950,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1014,7 +1012,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1077,7 +1075,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1118,7 +1116,7 @@ function StudentWorkspace({
             {enrollments.map((en) => (
               <div
                 key={en.enrollment_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA", fontSize: "0.86rem" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
               >
                 <strong>{en.batch_name || en.batch_id}</strong> ({en.academy_name || "Academy"}) Â·{" "}
                 {en.enrollment_type} Â· <strong>{en.status}</strong>
@@ -1129,7 +1127,7 @@ function StudentWorkspace({
             {transfers.map((tr) => (
               <div
                 key={tr.transfer_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA", fontSize: "0.86rem" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
               >
                 <strong>
                   {tr.from_academy_name || "Unassigned"} â†’ {tr.to_academy_name || tr.to_academy_id}
@@ -1145,7 +1143,7 @@ function StudentWorkspace({
                 {personalCoaching.map((pc) => (
                   <div
                     key={pc.coaching_id}
-                    style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA", fontSize: "0.86rem" }}
+                    style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
                   >
                     Coach <strong>{pc.coach_user_code}</strong> ({pc.academy_name}) Â·{" "}
                     <strong>{pc.status}</strong>
@@ -1160,13 +1158,13 @@ function StudentWorkspace({
       {tab === "safety" && (
         <div style={{ display: "grid", gap: 16 }}>
           {medical && (
-            <div style={{ padding: 14, borderRadius: 12, background: "#F8F9FA" }}>
+            <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
               <strong>
                 Clearance Status: {medical.clearance_status} Â· Blood Group:{" "}
                 {medical.blood_group || "Unset"}
               </strong>
               {medical.active_restrictions.map((ar) => (
-                <div key={ar.restriction_id} style={{ color: "#C40018", fontSize: "0.86rem", marginTop: 4 }}>
+                <div key={ar.restriction_id} style={{ color: "#F4510B", fontSize: "0.86rem", marginTop: 4 }}>
                   ACTIVE RESTRICTION: {ar.reason} (by {ar.imposed_by_user_code})
                 </div>
               ))}
@@ -1189,7 +1187,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1251,7 +1249,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1301,7 +1299,7 @@ function StudentWorkspace({
           {incidents.map((inc) => (
             <div
               key={inc.incident_id}
-              style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA", fontSize: "0.86rem" }}
+              style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
             >
               <strong>
                 [{inc.severity}] {inc.scope_type}
@@ -1315,12 +1313,12 @@ function StudentWorkspace({
       {tab === "league" && (
         <div style={{ display: "grid", gap: 12 }}>
           {teams.length === 0 ? (
-            <p style={{ margin: 0, color: "#52525B" }}>No league teams created yet.</p>
+            <p style={{ margin: 0, color: "#536060" }}>No league teams created yet.</p>
           ) : (
             teams.map((tm) => (
               <div
                 key={tm.team_id}
-                style={{ padding: 14, borderRadius: 14, background: "#F8F9FA", display: "grid", gap: 8 }}
+                style={{ padding: 14, borderRadius: 14, background: "#F3F0E8", display: "grid", gap: 8 }}
               >
                 <strong>
                   {tm.name} ({tm.category}) â€” {tm.academy_name || "Academy"} Â· {tm.status}
@@ -1370,7 +1368,7 @@ function StudentWorkspace({
 
       {tab === "training" && training && (
         <div style={{ display: "grid", gap: 16 }}>
-          <div style={{ padding: 14, borderRadius: 12, background: "#F8F9FA" }}>
+          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
             <strong>Attendance Rate: {training.attendance_percentage}%</strong> (
             {training.attendance.length} recorded sessions)
           </div>
@@ -1381,7 +1379,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1416,7 +1414,7 @@ function StudentWorkspace({
             {training.leave_requests.map((lv) => (
               <div
                 key={lv.leave_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
                 <strong>
                   {lv.from_date} â†’ {lv.to_date}
@@ -1448,7 +1446,7 @@ function StudentWorkspace({
               subtitle: `#${r.position} Â· ${r.result_status}`,
             }))}
           />
-          <div style={{ padding: 14, borderRadius: 12, background: "#F8F9FA" }}>
+          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
             <strong>Training Stopwatch Records ({analytics.training_timings.length})</strong>
             {analytics.training_timings.map((t) => (
               <div key={t.timing_id} style={{ fontSize: "0.86rem", marginTop: 6 }}>
@@ -1456,7 +1454,7 @@ function StudentWorkspace({
               </div>
             ))}
           </div>
-          <div style={{ padding: 14, borderRadius: 12, background: "#F8F9FA" }}>
+          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
             <strong>Official Competition Results ({analytics.official_results.length})</strong>
             {analytics.official_results.map((r) => (
               <div key={r.result_id} style={{ fontSize: "0.86rem", marginTop: 6 }}>
@@ -1465,10 +1463,10 @@ function StudentWorkspace({
               </div>
             ))}
           </div>
-          <div style={{ padding: 14, borderRadius: 12, background: "#F8F9FA", display: "grid", gap: 8 }}>
+          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8", display: "grid", gap: 8 }}>
             <strong>Official Certificates & PDF Export ({certificates.length})</strong>
             {certificates.length === 0 ? (
-              <div style={{ fontSize: "0.86rem", color: "#52525B" }}>
+              <div style={{ fontSize: "0.86rem", color: "#536060" }}>
                 Certificates appear automatically once final competition results are verified.
               </div>
             ) : (
@@ -1484,7 +1482,7 @@ function StudentWorkspace({
                     padding: "8px 10px",
                     borderRadius: 10,
                     background: "#FFFFFF",
-                    border: "1px solid #E5E7EB",
+                    border: "1px solid #DDDCD5",
                   }}
                 >
                   <div style={{ fontSize: "0.86rem" }}>
@@ -1532,7 +1530,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1574,7 +1572,7 @@ function StudentWorkspace({
             {competitions.my_entries.map((e) => (
               <div
                 key={e.entry_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
                 <strong>
                   {e.event_code} â€” {e.category}
@@ -1590,7 +1588,7 @@ function StudentWorkspace({
       {tab === "invoices" && (
         <div style={{ display: "grid", gap: 16 }}>
           {invoices.length === 0 ? (
-            <p style={{ margin: 0, color: "#52525B" }}>No invoices found.</p>
+            <p style={{ margin: 0, color: "#536060" }}>No invoices found.</p>
           ) : (
             invoices.map((inv) => (
               <div
@@ -1598,7 +1596,7 @@ function StudentWorkspace({
                 style={{
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#F8F9FA",
+                  background: "#F3F0E8",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
@@ -1610,7 +1608,7 @@ function StudentWorkspace({
                   <strong>
                     {inv.invoice_number} â€” {inv.description}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     {inv.currency} {(inv.amount_minor / 100).toFixed(2)} Â·{" "}
                     <strong>{inv.status}</strong>
                     {inv.payment_ref ? ` Â· Ref: ${inv.payment_ref}` : ""}
@@ -1744,7 +1742,7 @@ function StudentWorkspace({
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
                 gap: 10,
-                background: "#F8F9FA",
+                background: "#F3F0E8",
                 padding: 16,
                 borderRadius: 14,
               }}
@@ -1793,7 +1791,7 @@ function StudentWorkspace({
               {refunds.map((rf) => (
                 <div
                   key={rf.refund_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
                   INR {(rf.amount_minor / 100).toFixed(2)} Â· {rf.reason} Â·{" "}
                   <strong>{rf.status}</strong>
@@ -1808,14 +1806,14 @@ function StudentWorkspace({
         <div style={{ display: "grid", gap: 16 }}>
           <div
             style={{
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
               display: "grid",
               gap: 12,
             }}
           >
-            <div style={{ fontSize: "0.84rem", color: "#52525B" }}>
+            <div style={{ fontSize: "0.84rem", color: "#536060" }}>
               Policy Version: <strong>{consent.policy_version}</strong>
             </div>
             <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -1902,7 +1900,7 @@ function StudentWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#F8F9FA",
+              background: "#F3F0E8",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1944,7 +1942,7 @@ function StudentWorkspace({
               {notifications.map((n) => (
                 <div
                   key={n.notification_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
                   <strong>{n.title}</strong> â€” {n.message} ({n.channel})
                 </div>
@@ -1958,7 +1956,7 @@ function StudentWorkspace({
               {privacyReqs.map((pr) => (
                 <div
                   key={pr.request_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
                   <strong>{pr.request_type}</strong> Â· {pr.details} Â· <strong>{pr.status}</strong>
                 </div>
@@ -1972,7 +1970,7 @@ function StudentWorkspace({
               {protests.map((pt) => (
                 <div
                   key={pt.protest_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
                   {pt.reason} Â· <strong>{pt.status}</strong>
                 </div>

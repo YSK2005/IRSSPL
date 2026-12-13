@@ -54,7 +54,7 @@ export default function PublicSupportPage() {
       {created ? (
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, color: "#22543D" }}>Support Ticket Logged</h2>
-          <p style={{ color: "#52525B" }}>
+          <p style={{ color: "#536060" }}>
             Ticket Reference: <strong>{created.ticket_id}</strong> Â· Status:{" "}
             <strong>{created.status}</strong>
           </p>
@@ -65,7 +65,7 @@ export default function PublicSupportPage() {
       ) : (
         <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 14 }}>
           {error && (
-            <div style={{ background: "#fef2f2", color: "#C40018", padding: 12, borderRadius: 10 }}>
+            <div style={{ background: "#fef2f2", color: "#F4510B", padding: 12, borderRadius: 10 }}>
               {error}
             </div>
           )}

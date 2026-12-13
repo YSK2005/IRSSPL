@@ -61,7 +61,7 @@ export default function PublicSponsorsPage() {
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Active Official Sponsors</h2>
           {sponsors.length === 0 ? (
-            <p style={{ margin: 0, color: "#52525B" }}>
+            <p style={{ margin: 0, color: "#536060" }}>
               No active public sponsor placements yet. Submit an enquiry below.
             </p>
           ) : (
@@ -69,12 +69,12 @@ export default function PublicSponsorsPage() {
               {sponsors.map((s) => (
                 <div
                   key={s.contract_code}
-                  style={{ padding: 14, borderRadius: 12, background: "#F8F9FA" }}
+                  style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}
                 >
                   <strong>{s.organization_name}</strong> ({s.industry}) Â· {s.scope_type}:{" "}
                   {s.scope_ref}
                   {s.placements.length > 0 && (
-                    <div style={{ fontSize: "0.84rem", color: "#52525B", marginTop: 4 }}>
+                    <div style={{ fontSize: "0.84rem", color: "#536060", marginTop: 4 }}>
                       Placements: {s.placements.map((p) => `${p.placement} (${p.title})`).join(", ")}
                     </div>
                   )}
@@ -86,7 +86,7 @@ export default function PublicSponsorsPage() {
 
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Sponsor Enquiry</h2>
-          {error && <p style={{ color: "#C40018", fontWeight: 700 }}>{error}</p>}
+          {error && <p style={{ color: "#F4510B", fontWeight: 700 }}>{error}</p>}
           {notice && <p style={{ color: "#1E6B3A", fontWeight: 700 }}>{notice}</p>}
           <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12, maxWidth: 520 }}>
             <div>

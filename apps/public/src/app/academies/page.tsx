@@ -53,7 +53,7 @@ export default function PublicAcademiesPage() {
         </div>
 
         {error && (
-          <div style={{ ...cardStyle, background: "#fef2f2", color: "#C40018", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#F4510B", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -72,11 +72,11 @@ export default function PublicAcademiesPage() {
           >
             {filtered.map((ac) => (
               <div key={ac.academy_id} style={{ ...cardStyle, display: "grid", gap: 8 }}>
-                <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#52525B" }}>
+                <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#536060" }}>
                   {ac.code} Â· {ac.state}
                 </div>
                 <h2 style={{ margin: 0, fontSize: "1.15rem" }}>{ac.name}</h2>
-                <div style={{ fontSize: "0.9rem", color: "#52525B" }}>
+                <div style={{ fontSize: "0.9rem", color: "#536060" }}>
                   {ac.address}, {ac.city}, {ac.district} â€” {ac.pin_code}
                 </div>
                 <div style={{ fontSize: "0.86rem", fontWeight: 600 }}>

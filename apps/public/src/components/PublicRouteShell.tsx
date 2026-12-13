@@ -42,17 +42,17 @@ export function PublicRouteShell({
     <div
       style={{
         minHeight: "100vh",
-        background: "#F8F9FA",
-        color: "#000000",
-        fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif",
+        background: "#F3F0E8",
+        color: "#303B3B",
+        fontFamily: "'Inter', system-ui, sans-serif",
       }}
     >
       <header
         style={{
-          borderBottom: "2px solid #C40018",
-          background: "linear-gradient(135deg, #FFFFFF, #F8F9FA, #E5E7EB)",
+          borderBottom: "2px solid #F4510B",
+          background: "linear-gradient(135deg, #FFFFFF, #F3F0E8)",
           padding: "12px 20px",
-          boxShadow: "0 4px 18px rgba(0, 0, 0, 0.06)",
+          boxShadow: "0 4px 18px rgba(48, 59, 59, 0.08)",
         }}
       >
         <div
@@ -95,13 +95,13 @@ export function PublicRouteShell({
                       minHeight: 34,
                       padding: "6px 13px",
                       borderRadius: 9999,
-                      border: isLogin ? "none" : "1px solid #C0C0C0",
-                      background: isLogin ? "linear-gradient(135deg, #E60023, #C40018, #8B0015)" : "#FFFFFF",
-                      color: isLogin ? "#FFFFFF" : "#000000",
+                      border: isLogin ? "none" : "1px solid #DDDCD5",
+                      background: isLogin ? "#F4510B" : "#FFFFFF",
+                      color: isLogin ? "#000000" : "#303B3B",
                       textDecoration: "none",
-                      fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+                      fontFamily: "'Inter', sans-serif",
                       fontSize: "0.78rem",
-                      fontWeight: 600,
+                      fontWeight: isLogin ? 700 : 600,
                     }}
                   >
                     {item.label}
@@ -118,12 +118,12 @@ export function PublicRouteShell({
           {eyebrow ? (
             <div
               style={{
-                fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
-                fontSize: "0.72rem",
+                fontFamily: "'Rajdhani', 'Sora', sans-serif",
+                fontSize: "0.78rem",
                 fontWeight: 700,
-                letterSpacing: "0.06em",
+                letterSpacing: "0.1em",
                 textTransform: "uppercase",
-                color: "#C40018",
+                color: "#F4510B",
                 marginBottom: 6,
               }}
             >
@@ -132,19 +132,19 @@ export function PublicRouteShell({
           ) : null}
           <h1
             style={{
-              fontFamily: "'Barlow Condensed', 'Plus Jakarta Sans', sans-serif",
+              fontFamily: "'Barlow Condensed', 'Sora', sans-serif",
               fontSize: "clamp(2rem, 4vw, 3rem)",
               fontWeight: 900,
               lineHeight: 1.02,
               letterSpacing: "-0.01em",
               margin: subtitle ? "0 0 8px" : 0,
-              color: "#000000",
+              color: "#303B3B",
             }}
           >
             {title}
           </h1>
           {subtitle ? (
-            <p style={{ margin: 0, fontSize: "0.95rem", lineHeight: 1.5, color: "#52525B" }}>
+            <p style={{ margin: 0, fontSize: "0.95rem", lineHeight: 1.5, color: "#536060" }}>
               {subtitle}
             </p>
           ) : null}
@@ -160,28 +160,28 @@ export const cardStyle: React.CSSProperties = {
   background: "#FFFFFF",
   borderRadius: 12,
   padding: "20px",
-  border: "1px solid #E5E7EB",
-  boxShadow: "0 4px 16px rgba(0, 0, 0, 0.04)",
-  color: "#000000",
+  border: "1px solid #DDDCD5",
+  boxShadow: "0 4px 16px rgba(48, 59, 59, 0.05)",
+  color: "#303B3B",
 };
 
 export const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "10px 14px",
   borderRadius: 9999,
-  border: "1px solid #C0C0C0",
+  border: "1px solid #DDDCD5",
   background: "#FFFFFF",
-  color: "#000000",
+  color: "#303B3B",
   fontSize: "0.88rem",
   boxSizing: "border-box",
 };
 
 export const labelStyle: React.CSSProperties = {
   display: "block",
-  fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+  fontFamily: "'Inter', sans-serif",
   fontSize: "0.8rem",
   fontWeight: 600,
-  color: "#000000",
+  color: "#303B3B",
   marginBottom: 6,
 };
 
@@ -190,9 +190,9 @@ export const primaryBtnStyle: React.CSSProperties = {
   height: 38,
   borderRadius: 9999,
   border: "none",
-  background: "linear-gradient(135deg, #E60023, #C40018, #8B0015)",
-  color: "#FFFFFF",
-  fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+  background: "#F4510B",
+  color: "#000000",
+  fontFamily: "'Inter', sans-serif",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",
@@ -206,10 +206,10 @@ export const secondaryBtnStyle: React.CSSProperties = {
   padding: "0 20px",
   height: 38,
   borderRadius: 9999,
-  border: "1px solid #C0C0C0",
+  border: "1px solid #465454",
   background: "#FFFFFF",
-  color: "#000000",
-  fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+  color: "#303B3B",
+  fontFamily: "'Inter', sans-serif",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",

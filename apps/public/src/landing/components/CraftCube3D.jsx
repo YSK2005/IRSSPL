@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -115,7 +115,7 @@ export default function CraftCube3D({
     keyLight.position.set(-5, 8, 7);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xc40018, 0.45);
+    const rimLight = new THREE.DirectionalLight(0xf4510b, 0.45);
     rimLight.position.set(6, -2, -5);
     scene.add(rimLight);
 
@@ -137,11 +137,11 @@ export default function CraftCube3D({
     );
 
     const matOutline = new THREE.MeshBasicMaterial({
-      color: 0x121212,
+      color: 0x303b3b,
       side: THREE.BackSide,
     });
     const matCrease = new THREE.LineBasicMaterial({
-      color: 0xe5e7eb,
+      color: 0xf3f0e8,
       transparent: true,
       opacity: 0.35,
     });
@@ -163,7 +163,7 @@ export default function CraftCube3D({
     videoTexture.repeat.set(1, videoConfig.repeatY ?? 0.56);
 
     const videoMat = new THREE.MeshStandardMaterial({
-      color: 0xc40018,
+      color: 0xf4510b,
       roughness: 0.48,
       metalness: 0.04,
     });
@@ -366,9 +366,9 @@ export default function CraftCube3D({
       <div className="craft-cube-wrap" role="img" aria-label={fallbackLabel}>
         <svg viewBox="0 0 260 240" width="100%" height="100%">
           <g transform="translate(130,120)">
-            <polygon points="0,-88 78,-45 0,-2 -78,-45" fill="#E5E7EB" stroke="#121212" strokeWidth="3" />
-            <polygon points="-78,-45 0,-2 0,88 -78,45" fill="#C40018" stroke="#121212" strokeWidth="3" />
-            <polygon points="78,-45 0,-2 0,88 78,45" fill="#E5E7EB" stroke="#121212" strokeWidth="3" />
+            <polygon points="0,-88 78,-45 0,-2 -78,-45" fill="#F3F0E8" stroke="#303B3B" strokeWidth="3" />
+            <polygon points="-78,-45 0,-2 0,88 -78,45" fill="#F4510B" stroke="#303B3B" strokeWidth="3" />
+            <polygon points="78,-45 0,-2 0,88 78,45" fill="#F3F0E8" stroke="#303B3B" strokeWidth="3" />
           </g>
         </svg>
       </div>

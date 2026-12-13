@@ -35,7 +35,7 @@ export default function MembershipPage() {
           gap: 20,
         }}
       >
-        <div style={{ ...cardStyle, background: "#C40018", color: "#ffffff" }}>
+        <div style={{ ...cardStyle, background: "#F4510B", color: "#000000" }}>
           <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.85 }}>
             ANNUAL STUDENT PASS
           </div>
@@ -58,8 +58,8 @@ export default function MembershipPage() {
               marginTop: 14,
               padding: "11px 20px",
               borderRadius: 999,
-              background: "#F8F9FA",
-              color: "#000000",
+              background: "#F3F0E8",
+              color: "#303B3B",
               fontWeight: 700,
               textDecoration: "none",
               fontSize: "0.9rem",
@@ -70,15 +70,15 @@ export default function MembershipPage() {
         </div>
 
         <div style={cardStyle}>
-          <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#52525B" }}>
+          <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#536060" }}>
             CERTIFIED ACCREDITATION
           </div>
           <h2 style={{ margin: "8px 0 10px", fontSize: "1.5rem" }}>Coach Membership</h2>
-          <p style={{ fontSize: "0.92rem", lineHeight: 1.6, color: "#52525B" }}>
+          <p style={{ fontSize: "0.92rem", lineHeight: 1.6, color: "#536060" }}>
             For coaches leading squads, recording stopwatch & lap splits, and accompanying
             athletes at IRSSPL competitions.
           </p>
-          <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7, color: "#52525B" }}>
+          <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7, color: "#536060" }}>
             <li>Permanent `IRSSPL-CO-XXXXXX` User ID</li>
             <li>Background & safeguarding check required before batch access</li>
             <li>Annual IRSSPL coach credential & digital ID card</li>
@@ -99,7 +99,7 @@ export default function MembershipPage() {
 
       <div style={{ ...cardStyle, marginTop: 22 }}>
         <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Verify a Digital ID Card</h2>
-        <p style={{ color: "#52525B", fontSize: "0.92rem", lineHeight: 1.55 }}>
+        <p style={{ color: "#536060", fontSize: "0.92rem", lineHeight: 1.55 }}>
           Enter the QR verification token from an IRSSPL digital ID card to inspect limited
           public authenticity and validity (DOB and blood group are never exposed publicly).
         </p>

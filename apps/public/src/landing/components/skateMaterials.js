@@ -47,9 +47,9 @@ export function createSkateMaterials(anisotropy = 8) {
     const mottling = Math.sin(x * 0.031) * Math.cos(y * 0.047) * 1.4;
     const delta = grain + mottling;
     return [
-      Math.min(255, Math.max(210, 238 + delta)),
-      Math.min(255, Math.max(205, 233 + delta)),
-      Math.min(255, Math.max(200, 228 + delta)),
+      Math.min(255, Math.max(215, 243 + delta)),
+      Math.min(255, Math.max(212, 240 + delta)),
+      Math.min(255, Math.max(204, 232 + delta)),
     ];
   }, true, 3);
   const leatherNormal = textureFromPixels(size, (x, y) => {
@@ -105,24 +105,24 @@ export function createSkateMaterials(anisotropy = 8) {
   const leather = {
     map: leatherColor, normalMap: leatherNormal, normalScale: new THREE.Vector2(0.72, 0.72),
     roughnessMap: leatherRoughness, roughness: 0.78, side: THREE.DoubleSide,
-    sheen: 0.16, sheenColor: new THREE.Color(0xeee9e4), sheenRoughness: 0.75,
+    sheen: 0.16, sheenColor: new THREE.Color(0xf3f0e8), sheenRoughness: 0.75,
   };
   const mats = {
     leather: new THREE.MeshPhysicalMaterial({ ...leather }),
-    panel: new THREE.MeshPhysicalMaterial({ ...leather, color: 0xeee9e4, roughness: 0.76 }),
-    tongue: new THREE.MeshPhysicalMaterial({ ...leather, color: 0xeee9e4, roughness: 0.88 }),
-    lining: new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.95, bumpMap: weave, bumpScale: 0.008, side: THREE.DoubleSide }),
-    trim: new THREE.MeshStandardMaterial({ color: 0xc40018, roughness: 0.55, normalMap: leatherNormal, normalScale: new THREE.Vector2(0.35, 0.35) }),
-    welt: new THREE.MeshStandardMaterial({ map: heelGrain, color: 0x6d0007, roughness: 0.72, bumpMap: metalBrush, bumpScale: 0.003 }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x121212, roughness: 0.86, bumpMap: wheelBump, bumpScale: 0.006 }),
-    lace: new THREE.MeshStandardMaterial({ color: 0xc40018, roughness: 0.85, bumpMap: weave, bumpScale: 0.012 }),
-    seam: new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.8 }),
-    thread: new THREE.MeshStandardMaterial({ color: 0xe60023, roughness: 0.9 }),
+    panel: new THREE.MeshPhysicalMaterial({ ...leather, color: 0x303b3b, roughness: 0.78 }),
+    tongue: new THREE.MeshPhysicalMaterial({ ...leather, color: 0xf3f0e8, roughness: 0.88 }),
+    lining: new THREE.MeshStandardMaterial({ color: 0x303b3b, roughness: 0.95, bumpMap: weave, bumpScale: 0.008, side: THREE.DoubleSide }),
+    trim: new THREE.MeshStandardMaterial({ color: 0x303b3b, roughness: 0.55, normalMap: leatherNormal, normalScale: new THREE.Vector2(0.35, 0.35) }),
+    welt: new THREE.MeshStandardMaterial({ map: heelGrain, color: 0x202929, roughness: 0.72, bumpMap: metalBrush, bumpScale: 0.003 }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x202929, roughness: 0.86, bumpMap: wheelBump, bumpScale: 0.006 }),
+    lace: new THREE.MeshStandardMaterial({ color: 0xf4510b, roughness: 0.82, bumpMap: weave, bumpScale: 0.012 }),
+    seam: new THREE.MeshStandardMaterial({ color: 0xff763d, roughness: 0.8 }),
+    thread: new THREE.MeshStandardMaterial({ color: 0xf4510b, roughness: 0.9 }),
     metal: new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.2, metalness: 0.96, bumpMap: metalBrush, bumpScale: 0.0015 }),
     polishedMetal: new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.14, metalness: 1 }),
-    urethane: new THREE.MeshPhysicalMaterial({ color: 0x6d0007, roughness: 0.24, bumpMap: wheelBump, bumpScale: 0.003, clearcoat: 0.45, clearcoatRoughness: 0.2, ior: 1.52 }),
+    urethane: new THREE.MeshPhysicalMaterial({ color: 0xf4510b, roughness: 0.24, bumpMap: wheelBump, bumpScale: 0.003, clearcoat: 0.45, clearcoatRoughness: 0.2, ior: 1.52 }),
     hub: new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.25, metalness: 0.9 }),
-    wheelLine: new THREE.MeshStandardMaterial({ color: 0x6d0007, roughness: 0.45 }),
+    wheelLine: new THREE.MeshStandardMaterial({ color: 0xc83d00, roughness: 0.45 }),
     wheelLabel: new THREE.MeshBasicMaterial({ map: wheelLabel, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide, toneMapped: false }),
   };
   return { mats, dispose: () => { textures.forEach(texture => texture.dispose()); Object.values(mats).forEach(material => material.dispose()); } };
