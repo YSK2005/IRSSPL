@@ -546,36 +546,36 @@ function StudentWorkspace({
             label: "Top Win",
             value: topWinLabel,
             sub: `${activeCerts.length} verified`,
-            glossClass: "irsspl-gloss-orange",
+            bg: "#F4510B",
             fg: "#000000",
-            subColor: "#1E2626",
+            subColor: "#202929",
             icon: "★",
           },
           {
             label: "Membership",
             value: membership?.status ?? profile?.account_status ?? "PENDING",
             sub: membership?.card_number || activeCode,
-            glossClass: "irsspl-gloss-slate",
+            bg: "#303B3B",
             fg: "#FFFFFF",
-            subColor: "#D5DCDD",
+            subColor: "#C5CECA",
             icon: "ID",
           },
           {
             label: "Attendance Rate",
             value: `${attendancePct}%`,
             sub: `${training?.attendance.length ?? 0} sessions`,
-            glossClass: "irsspl-gloss-slate",
+            bg: "#303B3B",
             fg: "#FFFFFF",
-            subColor: "#D5DCDD",
+            subColor: "#C5CECA",
             icon: "✓",
           },
           {
             label: "Personal Best",
             value: bestTimeLabel,
             sub: `${analytics?.training_timings.length ?? 0} runs`,
-            glossClass: "irsspl-gloss-slate",
+            bg: "#303B3B",
             fg: "#FFFFFF",
-            subColor: "#D5DCDD",
+            subColor: "#C5CECA",
             icon: "⏱",
           },
         ];
@@ -603,14 +603,15 @@ function StudentWorkspace({
                 {statCards.map((sc) => (
                   <div
                     key={sc.label}
-                    className={sc.glossClass}
                     style={{
+                      background: sc.bg,
                       color: sc.fg,
                       borderRadius: 16,
                       padding: "18px 18px 16px",
                       display: "grid",
                       gap: 14,
                       alignContent: "space-between",
+                      boxShadow: "0 10px 24px rgba(32, 41, 41, 0.1)",
                     }}
                   >
                     <div
