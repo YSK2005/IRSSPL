@@ -9,6 +9,8 @@ import zlib
 from datetime import datetime
 from typing import Any
 
+import segno
+
 from app.core.config import get_settings
 
 STALE_REVOCATION_WARNING = (
@@ -60,34 +62,19 @@ def verify_signed_card_payload(
         return False, None
 
 
-def _qr_matrix(seed_text: str, size: int = 21) -> list[list[bool]]:
-    """Deterministic 21x21 QR-style visual matrix with finder patterns for card exports."""
-    digest = hashlib.sha256(seed_text.encode("utf-8")).digest()
-    matrix = [[False for _ in range(size)] for _ in range(size)]
+def _qr_matrix(seed_text: str) -> list[list[bool]]:
+    """Generate a real ISO/IEC 18004 scannable QR matrix using segno."""
+    qr = segno.make(seed_text or "IRSSPL", error="m")
+    return [[bool(cell) for cell in row] for row in qr.matrix]
 
-    def draw_finder(ox: int, oy: int) -> None:
-        for dy in range(7):
-            for dx in range(7):
-                border = dx in (0, 6) or dy in (0, 6)
-                center = 2 <= dx <= 4 and 2 <= dy <= 4
-                matrix[oy + dy][ox + dx] = border or center
 
-    draw_finder(0, 0)
-    draw_finder(size - 7, 0)
-    draw_finder(0, size - 7)
-
-    bit_idx = 0
-    for y in range(size):
-        for x in range(size):
-            in_tl = x < 8 and y < 8
-            in_tr = x >= size - 8 and y < 8
-            in_bl = x < 8 and y >= size - 8
-            if in_tl or in_tr or in_bl:
-                continue
-            byte_val = digest[(bit_idx // 8) % len(digest)]
-            matrix[y][x] = bool((byte_val >> (bit_idx % 8)) & 1)
-            bit_idx += 1
-    return matrix
+def _card_qr_target(data: dict[str, Any], fallback_key: str) -> str:
+    verify_url = str(data.get("verify_url") or "").strip()
+    if verify_url:
+        if verify_url.startswith("http"):
+            return verify_url
+        return f"https://irsspl.vercel.app{verify_url}"
+    return str(data.get("signed_qr_payload") or data.get(fallback_key) or "IRSSPL")
 
 
 def _pdf_escape(value: str) -> str:
@@ -96,24 +83,28 @@ def _pdf_escape(value: str) -> str:
 
 
 def render_digital_card_pdf(card_data: dict[str, Any]) -> bytes:
-    """Render a valid PDF 1.4 IRSSPL Digital Identity Card without external binary dependencies."""
+    """Render a valid PDF 1.4 IRSSPL Digital Identity Card in Deep Slate, Warm Ivory & Vibrant Orange."""
     width, height = 540, 340
-    matrix = _qr_matrix(str(card_data.get("signed_qr_payload") or card_data.get("card_number") or ""))
+    matrix = _qr_matrix(_card_qr_target(card_data, "card_number"))
+    qr_dim = len(matrix)
 
     lines: list[str] = [
-        # Cream background
-        "0.937 0.902 0.847 rg",
+        # Warm Ivory background (#F3F0E8)
+        "0.953 0.941 0.910 rg",
         f"0 0 {width} {height} re f",
-        # Burgundy top header bar
-        "0.361 0.118 0.180 rg",
+        # Deep Slate top header bar (#303B3B)
+        "0.188 0.231 0.231 rg",
         f"0 {height - 74} {width} 74 re f",
-        # Inner border
-        "0.361 0.118 0.180 RG 2 w",
+        # Vibrant Orange speed stripe (#F4510B)
+        "0.957 0.318 0.043 rg",
+        f"0 {height - 78} {width} 4 re f",
+        # Inner border (Deep Slate)
+        "0.188 0.231 0.231 RG 2 w",
         f"12 12 {width - 24} {height - 24} re S",
-        # Header text (Cream)
-        "BT /F1 10 Tf 0.937 0.902 0.847 rg",
+        # Header text (Warm Ivory & White)
+        "BT /F1 10 Tf 0.953 0.941 0.910 rg",
         f"28 {height - 30} Td (IRSSPL - INDIAN ROLLER SPEED SKATING PREMIER LEAGUE) Tj ET",
-        "BT /F1 16 Tf 0.937 0.902 0.847 rg",
+        "BT /F1 16 Tf 1 1 1 rg",
         f"28 {height - 54} Td (OFFICIAL DIGITAL IDENTITY CARD) Tj ET",
     ]
 
@@ -135,50 +126,53 @@ def render_digital_card_pdf(card_data: dict[str, Any]) -> bytes:
     y_pos = height - 105
     for label, val in fields:
         safe_line = _pdf_escape(f"{label}: {val}")
-        lines.append(f"BT /F1 10 Tf 0.290 0.078 0.133 rg 28 {y_pos} Td ({safe_line}) Tj ET")
+        lines.append(f"BT /F1 10 Tf 0.188 0.231 0.231 rg 28 {y_pos} Td ({safe_line}) Tj ET")
         y_pos -= 20
 
-    # QR white plate on right
+    # QR white plate on right with Pure Black modules for maximum scan contrast
     qr_size = 126
     qr_x = width - qr_size - 32
     qr_y = 92
-    lines.append(f"0.980 0.965 0.941 rg {qr_x - 8} {qr_y - 8} {qr_size + 16} {qr_size + 16} re f")
-    cell = qr_size / 21.0
-    lines.append("0.290 0.078 0.133 rg")
+    lines.append(f"1 1 1 rg {qr_x - 8} {qr_y - 8} {qr_size + 16} {qr_size + 16} re f")
+    cell = qr_size / float(qr_dim)
+    lines.append("0 0 0 rg")
     for r_idx, row in enumerate(matrix):
         for c_idx, dark in enumerate(row):
             if dark:
                 rx = qr_x + c_idx * cell
-                ry = qr_y + (20 - r_idx) * cell
+                ry = qr_y + (qr_dim - 1 - r_idx) * cell
                 lines.append(f"{rx:.2f} {ry:.2f} {cell:.2f} {cell:.2f} re f")
 
-    # Signature & footer notice
+    # Signature & footer notice (Muted Deep Slate #536060)
     sig_preview = _pdf_escape(f"HMAC Sig: {str(card_data.get('qr_signature', ''))[:24]}...")
-    lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg {qr_x - 6} 70 Td ({sig_preview}) Tj ET")
+    lines.append(f"BT /F1 8 Tf 0.325 0.376 0.376 rg {qr_x - 6} 70 Td ({sig_preview}) Tj ET")
     synced_str = _pdf_escape(f"Last Synced: {card_data.get('last_synced_at', '')}")
-    lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg 28 38 Td ({synced_str}) Tj ET")
+    lines.append(f"BT /F1 8 Tf 0.325 0.376 0.376 rg 28 38 Td ({synced_str}) Tj ET")
     warn_str = _pdf_escape("Offline QR requires online revalidation before sensitive actions.")
-    lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg 28 24 Td ({warn_str}) Tj ET")
+    lines.append(f"BT /F1 8 Tf 0.325 0.376 0.376 rg 28 24 Td ({warn_str}) Tj ET")
     return _assemble_pdf(width, height, lines)
 
 
 def render_certificate_pdf(cert_data: dict[str, Any]) -> bytes:
     """Render a branded PDF 1.4 IRSSPL Official Achievement/Participation Certificate."""
     width, height = 640, 440
-    matrix = _qr_matrix(str(cert_data.get("signed_qr_payload") or cert_data.get("certificate_code") or ""))
+    matrix = _qr_matrix(_card_qr_target(cert_data, "certificate_code"))
+    qr_dim = len(matrix)
 
     lines: list[str] = [
-        "0.973 0.961 0.941 rg",
+        "0.953 0.941 0.910 rg",
         f"0 0 {width} {height} re f",
-        "0.349 0.094 0.173 rg",
+        "0.188 0.231 0.231 rg",
         f"0 {height - 86} {width} 86 re f",
-        "0.349 0.094 0.173 RG 3 w",
+        "0.957 0.318 0.043 rg",
+        f"0 {height - 90} {width} 4 re f",
+        "0.188 0.231 0.231 RG 3 w",
         f"14 14 {width - 28} {height - 28} re S",
-        "0.612 0.663 0.624 RG 1 w",
+        "0.867 0.863 0.835 RG 1 w",
         f"22 22 {width - 44} {height - 44} re S",
-        "BT /F1 11 Tf 0.945 0.898 0.816 rg",
+        "BT /F1 11 Tf 0.953 0.941 0.910 rg",
         f"34 {height - 34} Td (IRSSPL - INDIAN ROLLER SPEED SKATING PREMIER LEAGUE) Tj ET",
-        "BT /F1 20 Tf 0.945 0.898 0.816 rg",
+        "BT /F1 20 Tf 1 1 1 rg",
         f"34 {height - 64} Td (OFFICIAL COMPETITION CERTIFICATE) Tj ET",
     ]
 
@@ -193,14 +187,14 @@ def render_certificate_pdf(cert_data: dict[str, Any]) -> bytes:
 
     lines.extend(
         [
-            "BT /F1 11 Tf 0.188 0.145 0.165 rg 36 318 Td (THIS OFFICIAL CERTIFICATE IS AWARDED TO) Tj ET",
-            f"BT /F1 22 Tf 0.349 0.094 0.173 rg 36 286 Td ({athlete_name}) Tj ET",
-            f"BT /F1 11 Tf 0.188 0.145 0.165 rg 36 258 Td (Permanent Athlete ID: {athlete_code}) Tj ET",
-            f"BT /F1 12 Tf 0.188 0.145 0.165 rg 36 228 Td (Event: {event_title}) Tj ET",
-            f"BT /F1 12 Tf 0.188 0.145 0.165 rg 36 204 Td (Category: {category}) Tj ET",
-            f"BT /F1 14 Tf 0.349 0.094 0.173 rg 36 174 Td (Award / Recognition: {medal}) Tj ET",
-            f"BT /F1 10 Tf 0.188 0.145 0.165 rg 36 142 Td (Certificate Code: {cert_code}) Tj ET",
-            f"BT /F1 10 Tf 0.188 0.145 0.165 rg 36 122 Td (Status: {status_text} | Issued: {issued_at}) Tj ET",
+            "BT /F1 11 Tf 0.325 0.376 0.376 rg 36 318 Td (THIS OFFICIAL CERTIFICATE IS AWARDED TO) Tj ET",
+            f"BT /F1 22 Tf 0.188 0.231 0.231 rg 36 286 Td ({athlete_name}) Tj ET",
+            f"BT /F1 11 Tf 0.325 0.376 0.376 rg 36 258 Td (Permanent Athlete ID: {athlete_code}) Tj ET",
+            f"BT /F1 12 Tf 0.188 0.231 0.231 rg 36 228 Td (Event: {event_title}) Tj ET",
+            f"BT /F1 12 Tf 0.188 0.231 0.231 rg 36 204 Td (Category: {category}) Tj ET",
+            f"BT /F1 14 Tf 0.718 0.216 0.000 rg 36 174 Td (Award / Recognition: {medal}) Tj ET",
+            f"BT /F1 10 Tf 0.325 0.376 0.376 rg 36 142 Td (Certificate Code: {cert_code}) Tj ET",
+            f"BT /F1 10 Tf 0.325 0.376 0.376 rg 36 122 Td (Status: {status_text} | Issued: {issued_at}) Tj ET",
         ]
     )
 
@@ -208,19 +202,19 @@ def render_certificate_pdf(cert_data: dict[str, Any]) -> bytes:
     qr_x = width - qr_size - 40
     qr_y = 112
     lines.append(f"1 1 1 rg {qr_x - 8} {qr_y - 8} {qr_size + 16} {qr_size + 16} re f")
-    cell = qr_size / 21.0
-    lines.append("0.349 0.094 0.173 rg")
+    cell = qr_size / float(qr_dim)
+    lines.append("0 0 0 rg")
     for r_idx, row in enumerate(matrix):
         for c_idx, dark in enumerate(row):
             if dark:
                 rx = qr_x + c_idx * cell
-                ry = qr_y + (20 - r_idx) * cell
+                ry = qr_y + (qr_dim - 1 - r_idx) * cell
                 lines.append(f"{rx:.2f} {ry:.2f} {cell:.2f} {cell:.2f} re f")
 
     sig_preview = _pdf_escape(f"Verify /cert/{cert_code} | HMAC: {str(cert_data.get('qr_signature', ''))[:18]}...")
-    lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg {qr_x - 16} 88 Td ({sig_preview}) Tj ET")
+    lines.append(f"BT /F1 8 Tf 0.325 0.376 0.376 rg {qr_x - 16} 88 Td ({sig_preview}) Tj ET")
     footer_note = _pdf_escape("Verified digitally by IRSSPL Results Authority. Public QR verification active.")
-    lines.append(f"BT /F1 8 Tf 0.420 0.176 0.239 rg 36 42 Td ({footer_note}) Tj ET")
+    lines.append(f"BT /F1 8 Tf 0.325 0.376 0.376 rg 36 42 Td ({footer_note}) Tj ET")
     return _assemble_pdf(width, height, lines)
 
 
@@ -269,14 +263,16 @@ def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
 
 
 def render_digital_card_png(card_data: dict[str, Any]) -> bytes:
-    """Render a valid RGBA PNG badge with IRSSPL brand bars and QR verification grid."""
+    """Render a valid RGB PNG badge in Deep Slate, Warm Ivory & Vibrant Orange with real scannable QR."""
     width, height = 540, 340
     # Colors (R, G, B)
-    cream = (239, 230, 216)
-    burgundy = (92, 30, 46)
-    dark_burgundy = (74, 20, 34)
-    sage = (139, 144, 142)
-    offwhite = (250, 246, 240)
+    ivory = (243, 240, 232)
+    deep_slate = (48, 59, 59)
+    slate_dark = (32, 41, 41)
+    orange = (244, 81, 11)
+    muted_slate = (83, 96, 96)
+    white = (255, 255, 255)
+    black = (0, 0, 0)
 
     # Build RGB pixel buffer row by row (filter byte 0 + RGB)
     row_stride = 1 + width * 3
@@ -298,35 +294,40 @@ def render_digital_card_png(card_data: dict[str, Any]) -> bytes:
 
     for py in range(height):
         buf[py * row_stride] = 0
-    fill_rect(0, 0, width, height, cream)
-    # Outer border
-    fill_rect(0, 0, width, 6, burgundy)
-    fill_rect(0, height - 6, width, 6, burgundy)
-    fill_rect(0, 0, 6, height, burgundy)
-    fill_rect(width - 6, 0, 6, height, burgundy)
-    # Header band
-    fill_rect(6, 6, width - 12, 68, burgundy)
+    fill_rect(0, 0, width, height, ivory)
+    # Outer border (Deep Slate)
+    fill_rect(0, 0, width, 6, deep_slate)
+    fill_rect(0, height - 6, width, 6, deep_slate)
+    fill_rect(0, 0, 6, height, deep_slate)
+    fill_rect(width - 6, 0, 6, height, deep_slate)
+    # Header band + Vibrant Orange speed stripe
+    fill_rect(6, 6, width - 12, 64, deep_slate)
+    fill_rect(6, 70, width - 12, 4, orange)
     # Photo placeholder box + info bars
-    fill_rect(26, 94, 78, 96, offwhite)
-    fill_rect(26, 94, 78, 3, dark_burgundy)
-    fill_rect(26, 187, 78, 3, dark_burgundy)
-    fill_rect(120, 98, 210, 16, dark_burgundy)
-    fill_rect(120, 126, 175, 10, sage)
-    fill_rect(120, 146, 195, 10, sage)
-    fill_rect(120, 166, 160, 10, sage)
-    fill_rect(26, 214, 304, 88, offwhite)
+    fill_rect(26, 94, 78, 96, white)
+    fill_rect(26, 94, 78, 3, deep_slate)
+    fill_rect(26, 187, 78, 3, deep_slate)
+    fill_rect(120, 98, 210, 16, slate_dark)
+    fill_rect(120, 126, 175, 10, muted_slate)
+    fill_rect(120, 146, 195, 10, muted_slate)
+    fill_rect(120, 166, 160, 10, muted_slate)
+    fill_rect(26, 214, 304, 88, white)
     # Status accent bar
-    status_color = (30, 107, 58) if card_data.get("status") == "ACTIVE" else (122, 28, 36)
+    status_color = (22, 101, 52) if card_data.get("status") == "ACTIVE" else orange
     fill_rect(26, 214, 8, 88, status_color)
 
-    # QR plate & deterministic 21x21 matrix
-    matrix = _qr_matrix(str(card_data.get("signed_qr_payload") or card_data.get("card_number") or ""))
-    qr_x, qr_y, cell = 356, 92, 7
-    fill_rect(qr_x - 10, qr_y - 10, 21 * cell + 20, 21 * cell + 20, offwhite)
+    # Real scannable QR plate on Pure White with Pure Black modules
+    matrix = _qr_matrix(_card_qr_target(card_data, "card_number"))
+    qr_dim = len(matrix)
+    qr_box = 148
+    cell = max(2, qr_box // qr_dim)
+    actual_qr = cell * qr_dim
+    qr_x, qr_y = 356 + (qr_box - actual_qr) // 2, 92 + (qr_box - actual_qr) // 2
+    fill_rect(qr_x - 10, qr_y - 10, actual_qr + 20, actual_qr + 20, white)
     for r_idx, row in enumerate(matrix):
         for c_idx, dark in enumerate(row):
             if dark:
-                fill_rect(qr_x + c_idx * cell, qr_y + r_idx * cell, cell, cell, dark_burgundy)
+                fill_rect(qr_x + c_idx * cell, qr_y + r_idx * cell, cell, cell, black)
 
     ihdr = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
     idat = zlib.compress(bytes(buf), level=6)
