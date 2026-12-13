@@ -1,6 +1,6 @@
 /**
- * Pure vector SVG recreation of the IRSSPL (Indian Rolling Speed Skating
- * Premier League) emblem and wordmark in Deep Burgundy and Warm Cream Beige.
+ * Pure vector SVG recreation of the IRSSPL (Indian Roller Speed Skating
+ * Premier League) emblem and horizontal lockup with light/dark surface variants.
  */
 export default function IrssplLogoSvg({
   className = "top-logo-svg",
@@ -8,99 +8,107 @@ export default function IrssplLogoSvg({
 }) {
   const accent = "#F4510B";
   const secondary = variant === "dark" ? "#F3F0E8" : "#303B3B";
+  const wheelCore = variant === "dark" ? "#FFFFFF" : "#F3F0E8";
+  const hubDot = "#303B3B";
+
   return (
     <svg
       className={className}
-      viewBox="0 0 420 132"
+      viewBox="0 0 540 132"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="IRSSPL Indian Rolling Speed Skating Premier League logo"
+      aria-label="IRSSPL Indian Roller Speed Skating Premier League logo"
     >
       {/* Helmet / head swoop */}
       <path
-        d="M 105 22 C 122 15, 140 20, 143 32 C 144 37, 140 42, 136 44 C 138 35, 130 27, 105 22 Z"
-        fill="#F4510B"
+        d="M 102 18 C 122 10, 144 17, 148 31 C 149 38, 144 43, 139 46 C 141 35, 131 25, 102 18 Z"
+        fill={accent}
       />
 
-      {/* Trailing back leg swoop (warm cream beige) */}
+      {/* Skater torso & forward stride swoop */}
       <path
-        d="M 88 60 C 72 78, 48 92, 22 96 C 50 96, 78 86, 98 66 Z"
-        fill="#303B3B"
+        d="M 134 36 C 114 18, 60 20, 60 43 C 60 61, 108 59, 134 99 C 125 66, 77 54, 77 43 C 77 32, 117 32, 127 43 C 121 49, 109 51, 99 49 C 114 57, 131 52, 134 36 Z"
+        fill={accent}
       />
 
-      {/* Forward arm swoop (warm cream beige) */}
+      {/* Trailing back leg swoop */}
       <path
-        d="M 124 48 C 129 66, 148 70, 162 42 C 154 58, 138 60, 131 44 Z"
-        fill="#303B3B"
+        d="M 88 59 C 71 78, 46 93, 20 97 C 49 97, 79 86, 100 66 Z"
+        fill={secondary}
       />
 
-      {/* Skater torso & front stride loop (deep burgundy) */}
-      <path
-        d="M 128 38 C 110 22, 62 24, 62 44 C 62 60, 104 58, 128 98 C 120 66, 76 54, 76 44 C 76 34, 112 34, 122 44 C 116 49, 105 51, 96 49 C 110 56, 125 52, 128 38 Z"
-        fill="#F4510B"
+      {/* Inline frame bar */}
+      <line
+        x1="28"
+        y1="110"
+        x2="136"
+        y2="110"
+        stroke={accent}
+        strokeWidth="5.5"
+        strokeLinecap="round"
       />
 
-      {/* 4 Inline wheels + alternating frame bars */}
-      {/* Wheel 1: burgundy outer, cream core */}
-      <circle cx="28" cy="112" r="13.5" fill="#F4510B" />
-      <circle cx="28" cy="112" r="5" fill="#303B3B" />
+      {/* 4 Inline wheels */}
+      <circle cx="28" cy="110" r="13.5" fill={accent} />
+      <circle cx="28" cy="110" r="5.5" fill={wheelCore} />
+      <circle cx="28" cy="110" r="2.2" fill={hubDot} />
 
-      {/* Wheel 2: cream outer, burgundy core */}
-      <circle cx="64" cy="112" r="13.5" fill="#303B3B" />
-      <circle cx="64" cy="112" r="5" fill="#F4510B" />
+      <circle cx="64" cy="110" r="13.5" fill={accent} />
+      <circle cx="64" cy="110" r="5.5" fill={wheelCore} />
+      <circle cx="64" cy="110" r="2.2" fill={hubDot} />
 
-      {/* Wheel 3: cream outer, burgundy core */}
-      <circle cx="100" cy="112" r="13.5" fill="#303B3B" />
-      <circle cx="100" cy="112" r="5" fill="#F4510B" />
+      <circle cx="100" cy="110" r="13.5" fill={accent} />
+      <circle cx="100" cy="110" r="5.5" fill={wheelCore} />
+      <circle cx="100" cy="110" r="2.2" fill={hubDot} />
 
-      {/* Wheel 4: burgundy outer, cream core */}
-      <circle cx="136" cy="112" r="13.5" fill="#F4510B" />
-      <circle cx="136" cy="112" r="5" fill="#303B3B" />
+      <circle cx="136" cy="110" r="13.5" fill={accent} />
+      <circle cx="136" cy="110" r="5.5" fill={wheelCore} />
+      <circle cx="136" cy="110" r="2.2" fill={hubDot} />
 
-      {/* Frame connecting bars */}
-      <line x1="28" y1="112" x2="64" y2="112" stroke="#F4510B" strokeWidth="3.8" strokeLinecap="round" />
-      <line x1="64" y1="112" x2="100" y2="112" stroke="#303B3B" strokeWidth="3.8" strokeLinecap="round" />
-      <line x1="100" y1="112" x2="136" y2="112" stroke="#F4510B" strokeWidth="3.8" strokeLinecap="round" />
+      {/* Vertical divider line */}
+      <line
+        x1="170"
+        y1="26"
+        x2="170"
+        y2="114"
+        stroke={secondary}
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      />
 
       {/* Bold italic IRSSPL wordmark */}
       <text
-        x="176"
-        y="76"
+        x="190"
+        y="72"
         fill={accent}
         fontFamily="'Manrope', 'Inter', Arial, sans-serif"
         fontWeight="900"
         fontStyle="italic"
-        fontSize="56"
-        letterSpacing="2"
+        fontSize="60"
+        letterSpacing="3"
       >
         IRSSPL
       </text>
 
-      {/* Two-line league subtitle */}
+      {/* Single-line league subtitle */}
       <text
-        x="176"
-        y="99"
+        x="192"
+        y="94"
         fill={secondary}
         fontFamily="'Inter', Arial, sans-serif"
         fontWeight="700"
-        fontSize="13.5"
-        letterSpacing="2.3"
+        fontSize="12.2"
+        letterSpacing="1.15"
       >
-        INDIAN ROLLING SPEED
+        INDIAN ROLLER SPEED SKATING PREMIER LEAGUE
       </text>
-      <text
-        x="176"
-        y="116"
-        fill={secondary}
-        fontFamily="'Inter', Arial, sans-serif"
-        fontWeight="700"
-        fontSize="13.5"
-        letterSpacing="2.3"
-      >
-        SKATING PREMIER LEAGUE
-      </text>
+
+      {/* Tapered Vibrant Orange speed swoosh underline */}
+      <path
+        d="M 190 113 C 238 103, 352 103, 514 106 C 364 111, 244 115, 190 113 Z"
+        fill={accent}
+      />
     </svg>
   );
 }
-
