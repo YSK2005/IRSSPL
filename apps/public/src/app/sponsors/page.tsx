@@ -53,7 +53,7 @@ export default function PublicSponsorsPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-SPN Â· Official League & Academy Partners"
+      eyebrow="FR-SPN · Official League & Academy Partners"
       title="Sponsorship & Advertising"
       subtitle="Child-safe, Super Admin-approved league and event sponsorships. Targeted advertising to minors and private athlete data sharing are strictly prohibited."
     >
@@ -71,7 +71,7 @@ export default function PublicSponsorsPage() {
                   key={s.contract_code}
                   style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}
                 >
-                  <strong>{s.organization_name}</strong> ({s.industry}) Â· {s.scope_type}:{" "}
+                  <strong>{s.organization_name}</strong> ({s.industry}) · {s.scope_type}:{" "}
                   {s.scope_ref}
                   {s.placements.length > 0 && (
                     <div style={{ fontSize: "0.84rem", color: "#536060", marginTop: 4 }}>

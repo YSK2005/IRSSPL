@@ -130,7 +130,7 @@ function SpotRegisterContent() {
           Existing IRSSPL members must sign in normally through the Member Login page.
         </p>
         <Link href="/login" style={{ ...primaryBtnStyle, textDecoration: "none" }}>
-          Existing Member Login â†’
+          Existing Member Login →
         </Link>
       </div>
     );
@@ -213,7 +213,7 @@ function SpotRegisterContent() {
         <div>
           <div style={{ fontWeight: 700 }}>{meta.event_title}</div>
           <div style={{ fontSize: "0.84rem", color: "#536060" }}>
-            {meta.event_code} Â·{" "}
+            {meta.event_code} ·{" "}
             {meta.participant_type === "EXTERNAL_ATHLETE"
               ? "External Athlete Entry"
               : "Accompanying External Coach"}
@@ -223,7 +223,7 @@ function SpotRegisterContent() {
           href={meta.member_redirect_url}
           style={{ fontSize: "0.86rem", fontWeight: 700, color: "#F4510B" }}
         >
-          Already an IRSSPL member? Sign in here â†’
+          Already an IRSSPL member? Sign in here →
         </Link>
       </div>
 
@@ -244,7 +244,7 @@ function SpotRegisterContent() {
           {memberRedirectUrl && (
             <div style={{ marginTop: 8 }}>
               <Link href={memberRedirectUrl} style={{ color: "#F4510B", fontWeight: 700 }}>
-                Go to Member Login â†’
+                Go to Member Login →
               </Link>
             </div>
           )}
@@ -408,7 +408,7 @@ function SpotRegisterContent() {
 export default function SpotRegisterPage() {
   return (
     <PublicRouteShell
-      eyebrow="FR-EXT / CR-02 Â· External-Only Venue QR"
+      eyebrow="FR-EXT / CR-02 · External-Only Venue QR"
       title="On-the-Spot Competition Registration"
       subtitle="Exclusively for external non-IRSSPL participants and accompanying external coaches. Creates an event-only accreditation without annual membership."
       hideNav

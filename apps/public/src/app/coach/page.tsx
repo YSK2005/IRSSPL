@@ -419,9 +419,9 @@ function CoachWorkspace({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.25rem" }}>Coach Workspace Â· {user.full_name}</h2>
+          <h2 style={{ margin: 0, fontSize: "1.25rem" }}>Coach Workspace · {user.full_name}</h2>
           <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
-            User ID: <strong>{user.user_code}</strong> Â· Verification:{" "}
+            User ID: <strong>{user.user_code}</strong> · Verification:{" "}
             <strong>{overview?.verification_status || user.status}</strong>
           </p>
         </div>
@@ -526,7 +526,7 @@ function CoachWorkspace({
                       {b.name} ({b.category})
                     </strong>
                     <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                      {b.schedule_summary} Â· Capacity {b.capacity}
+                      {b.schedule_summary} · Capacity {b.capacity}
                     </div>
                   </div>
                 ))
@@ -684,7 +684,7 @@ function CoachWorkspace({
                 key={a.attendance_id}
                 style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
-                <strong>{a.user_code}</strong> Â· {a.batch_name} Â· {a.session_date} Â·{" "}
+                <strong>{a.user_code}</strong> · {a.batch_name} · {a.session_date} ·{" "}
                 <strong>{a.status}</strong>
               </div>
             ))}
@@ -790,7 +790,7 @@ function CoachWorkspace({
               >
                 <div>
                   <strong>{lane.athlete_user_code}</strong>{" "}
-                  {lane.finish_ms !== null ? `Â· ${formatCentiseconds(lane.finish_ms)}` : "Â· Running/Ready"}
+                  {lane.finish_ms !== null ? `· ${formatCentiseconds(lane.finish_ms)}` : "· Running/Ready"}
                   {lane.saved ? " (Saved)" : ""}
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -897,7 +897,7 @@ function CoachWorkspace({
                 key={t.timing_id}
                 style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
-                <strong>{t.user_code}</strong> Â· {t.session_label} ({t.distance_m}m) Â·{" "}
+                <strong>{t.user_code}</strong> · {t.session_label} ({t.distance_m}m) ·{" "}
                 <strong>{formatCentiseconds(t.elapsed_ms)}</strong>
               </div>
             ))}
@@ -1000,7 +1000,7 @@ function CoachWorkspace({
                 style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
                 <strong>
-                  {a.athlete_user_code} â€” {a.goal} ({a.rating}/10)
+                  {a.athlete_user_code} — {a.goal} ({a.rating}/10)
                 </strong>
                 <div style={{ fontSize: "0.82rem", color: "#536060" }}>{a.feedback}</div>
               </div>
@@ -1171,15 +1171,15 @@ function CoachWorkspace({
 
           {medResult && (
             <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}>
-              <strong>{medResult.athlete_user_code}</strong> Â· Clearance:{" "}
-              <strong>{medResult.clearance_status}</strong> Â· Blood Group:{" "}
-              <strong>{medResult.blood_group || "N/A"}</strong> Â· Emergency:{" "}
+              <strong>{medResult.athlete_user_code}</strong> · Clearance:{" "}
+              <strong>{medResult.clearance_status}</strong> · Blood Group:{" "}
+              <strong>{medResult.blood_group || "N/A"}</strong> · Emergency:{" "}
               <strong>
                 {medResult.emergency_contact_name} ({medResult.emergency_contact_phone})
               </strong>
-              {medResult.allergies ? ` Â· Allergies: ${medResult.allergies}` : ""}
+              {medResult.allergies ? ` · Allergies: ${medResult.allergies}` : ""}
               {medResult.active_restriction_reason
-                ? ` Â· Active Restriction: ${medResult.active_restriction_reason}`
+                ? ` · Active Restriction: ${medResult.active_restriction_reason}`
                 : ""}
             </div>
           )}
@@ -1189,8 +1189,8 @@ function CoachWorkspace({
               key={c.checklist_id}
               style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
             >
-              <strong>{c.scope_ref}</strong> ({c.scope_type}) Â·{" "}
-              <strong>{c.passed ? "PASSED" : "FAILED"}</strong> Â· by {c.inspector_user_code}
+              <strong>{c.scope_ref}</strong> ({c.scope_type}) ·{" "}
+              <strong>{c.passed ? "PASSED" : "FAILED"}</strong> · by {c.inspector_user_code}
             </div>
           ))}
         </div>
@@ -1234,7 +1234,7 @@ function CoachWorkspace({
               <option value="">Select Academy Team</option>
               {teams.map((tm) => (
                 <option key={tm.team_id} value={tm.team_id}>
-                  {tm.name} ({tm.category}) â€” {tm.status}
+                  {tm.name} ({tm.category}) — {tm.status}
                 </option>
               ))}
             </select>
@@ -1272,7 +1272,7 @@ function CoachWorkspace({
       {tab === "offline" && (
         <div style={{ display: "grid", gap: 16 }}>
           <div style={{ background: "#F3F0E8", padding: 16, borderRadius: 14, display: "grid", gap: 10 }}>
-            <strong>Offline IndexedDB Sync Queue ({offlinePending.length} pending â€” survives reload)</strong>
+            <strong>Offline IndexedDB Sync Queue ({offlinePending.length} pending — survives reload)</strong>
             {offlineCacheSummary && (
               <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                 Cached Offline Snapshot: {offlineCacheSummary}
@@ -1349,7 +1349,7 @@ function CoachWorkspace({
                 key={er.expense_id}
                 style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
               >
-                [{er.period_code}] {er.category} Â· INR {(er.amount_minor / 100).toFixed(2)} Â·{" "}
+                [{er.period_code}] {er.category} · INR {(er.amount_minor / 100).toFixed(2)} ·{" "}
                 {er.description} ({er.status})
               </div>
             ))}
@@ -1378,7 +1378,7 @@ function CoachWorkspace({
               >
                 <div>
                   <strong>
-                    {b.event_code} Â· {b.athlete_user_code} ({b.category})
+                    {b.event_code} · {b.athlete_user_code} ({b.category})
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
                     BYOC Status: <strong>{b.byoc_status}</strong>

@@ -59,7 +59,7 @@ export default function PublicEventsAndResultsPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-EVT Â· FR-RES Â· FR-COM"
+      eyebrow="FR-EVT · FR-RES · FR-COM"
       title="Competitions, Official Results & Rankings"
       subtitle="Only verified final results, approved competitions, and published announcements appear here. Existing IRSSPL members sign in to enter events; non-IRSSPL athletes use venue QR."
     >
@@ -72,7 +72,7 @@ export default function PublicEventsAndResultsPage() {
                 href={getPortalUrl("student")}
                 style={{ ...primaryBtnStyle, textDecoration: "none", fontSize: "0.82rem", padding: "8px 14px" }}
               >
-                Member Entry (Student Portal) â†’
+                Member Entry (Student Portal) →
               </a>
               <Link
                 href="/login"
@@ -100,10 +100,10 @@ export default function PublicEventsAndResultsPage() {
                   style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
                 >
                   <strong>
-                    {c.event_code} â€” {c.title}
+                    {c.event_code} — {c.title}
                   </strong>
                   <div style={{ fontSize: "0.84rem", color: "#536060" }}>
-                    {c.venue} Â· Tier: {c.event_tier} Â· Status: <strong>{c.status}</strong>
+                    {c.venue} · Tier: {c.event_tier} · Status: <strong>{c.status}</strong>
                   </div>
                 </div>
               ))
@@ -132,7 +132,7 @@ export default function PublicEventsAndResultsPage() {
                     #{r.position} {r.athlete_name} ({r.athlete_code})
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {r.category} Â· {(r.official_time_ms / 1000).toFixed(2)}s Â· {r.points} pts
+                    {r.category} · {(r.official_time_ms / 1000).toFixed(2)}s · {r.points} pts
                   </div>
                 </div>
               ))
@@ -146,7 +146,7 @@ export default function PublicEventsAndResultsPage() {
                 <strong style={{ fontSize: "0.84rem", color: "#536060" }}>Academy Standings</strong>
                 {academyStandings.map((a) => (
                   <div key={a.ranking_id} style={{ fontSize: "0.86rem", marginTop: 4 }}>
-                    #{a.rank_position} <strong>{a.subject_name}</strong> Â· {a.points} pts (G:{a.gold}{" "}
+                    #{a.rank_position} <strong>{a.subject_name}</strong> · {a.points} pts (G:{a.gold}{" "}
                     S:{a.silver} B:{a.bronze})
                   </div>
                 ))}
@@ -157,7 +157,7 @@ export default function PublicEventsAndResultsPage() {
             ) : (
               rankings.map((rk) => (
                 <div key={rk.ranking_id} style={{ fontSize: "0.86rem", marginTop: 4 }}>
-                  #{rk.rank_position} <strong>{rk.subject_name}</strong> ({rk.category}) Â·{" "}
+                  #{rk.rank_position} <strong>{rk.subject_name}</strong> ({rk.category}) ·{" "}
                   {rk.points} pts
                 </div>
               ))
@@ -191,7 +191,7 @@ export default function PublicEventsAndResultsPage() {
           {certResult && (
             <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: "#F3F0E8" }}>
               <strong>{certResult.valid ? "VALID CERTIFICATE" : `INVALID (${certResult.status})`}</strong>{" "}
-              Â· {certResult.athlete_name} ({certResult.athlete_code}) Â· {certResult.medal} â€”{" "}
+              · {certResult.athlete_name} ({certResult.athlete_code}) · {certResult.medal} —{" "}
               {certResult.category}
             </div>
           )}

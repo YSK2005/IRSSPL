@@ -127,27 +127,27 @@ function SuperAdminWorkspace({
 
   const ADMIN_TASK_PRESETS = [
     {
-      label: "Admin 1 â€” Registration & Membership",
+      label: "Admin 1 — Registration & Membership",
       permissions: ["registration.review", "admin.tasks.manage"],
     },
     {
-      label: "Admin 2 â€” Academy & Training",
+      label: "Admin 2 — Academy & Training",
       permissions: ["academy.ops", "admin.tasks.manage"],
     },
     {
-      label: "Admin 3 â€” Competition & Race",
+      label: "Admin 3 — Competition & Race",
       permissions: ["events.manage", "results.verify", "admin.tasks.manage"],
     },
     {
-      label: "Admin 4 â€” Finance & Billing",
+      label: "Admin 4 — Finance & Billing",
       permissions: ["finance.routine", "admin.tasks.manage"],
     },
     {
-      label: "Admin 5 â€” Sponsorship & Reporting",
+      label: "Admin 5 — Sponsorship & Reporting",
       permissions: ["finance.routine", "events.manage", "admin.tasks.manage"],
     },
     {
-      label: "Admin N â€” Support, Safety & Other Duties",
+      label: "Admin N — Support, Safety & Other Duties",
       permissions: ["admin.tasks.manage"],
     },
   ];
@@ -339,10 +339,10 @@ function SuperAdminWorkspace({
       >
         <div>
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
-            Governance Console Â· {user.full_name}
+            Governance Console · {user.full_name}
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
-            MFA Verified: <strong>{user.mfa_verified ? "Yes" : "No"}</strong> Â· User ID:{" "}
+            MFA Verified: <strong>{user.mfa_verified ? "Yes" : "No"}</strong> · User ID:{" "}
             <strong>{user.user_code}</strong>
           </p>
         </div>
@@ -511,10 +511,10 @@ function SuperAdminWorkspace({
               >
                 <div>
                   <strong>
-                    {a.code} â€” {a.name}
+                    {a.code} — {a.name}
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {a.city}, {a.district}, {a.state} Â· Capacity {a.capacity} Â· Status:{" "}
+                    {a.city}, {a.district}, {a.state} · Capacity {a.capacity} · Status:{" "}
                     <strong>{a.status}</strong>
                   </div>
                 </div>
@@ -642,10 +642,10 @@ function SuperAdminWorkspace({
                 }}
               >
                 <strong>
-                  {ad.user_code} Â· {ad.full_name}
+                  {ad.user_code} · {ad.full_name}
                 </strong>{" "}
                 <span style={{ fontSize: "0.84rem", color: "#536060" }}>
-                  ({ad.email || "no-email"}) Â· {ad.status} Â· MFA:{" "}
+                  ({ad.email || "no-email"}) · {ad.status} · MFA:{" "}
                   {ad.mfa_enabled ? "Enabled" : "Pending"}
                 </span>
                 <div style={{ fontSize: "0.8rem", color: "#536060", marginTop: 4 }}>
@@ -734,11 +734,11 @@ function SuperAdminWorkspace({
               >
                 <div>
                   <strong>
-                    {fp.plan_code} â€” {fp.title}
+                    {fp.plan_code} — {fp.title}
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {fp.applies_to} Â· {fp.currency} {(fp.amount_minor / 100).toFixed(2)} (
-                    {fp.billing_cycle}) Â· {fp.is_active ? "ACTIVE" : "INACTIVE"}
+                    {fp.applies_to} · {fp.currency} {(fp.amount_minor / 100).toFixed(2)} (
+                    {fp.billing_cycle}) · {fp.is_active ? "ACTIVE" : "INACTIVE"}
                   </div>
                 </div>
                 <button
@@ -819,10 +819,10 @@ function SuperAdminWorkspace({
               >
                 <div>
                   <strong>
-                    {rb.version_code} â€” {rb.title}
+                    {rb.version_code} — {rb.title}
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {rb.discipline} Â· Status: <strong>{rb.status}</strong>
+                    {rb.discipline} · Status: <strong>{rb.status}</strong>
                   </div>
                 </div>
                 {rb.status !== "PUBLISHED" && (
@@ -984,7 +984,7 @@ function SuperAdminWorkspace({
             <strong>Category Templates ({templates.length})</strong>
             {templates.map((t) => (
               <div key={t.template_id} style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}>
-                <strong>{t.template_code}</strong> â€” {t.name} ({t.age_group} Â· {t.skate_type} Â· {t.default_distance_m}m)
+                <strong>{t.template_code}</strong> — {t.name} ({t.age_group} · {t.skate_type} · {t.default_distance_m}m)
               </div>
             ))}
 
@@ -1005,9 +1005,9 @@ function SuperAdminWorkspace({
                 >
                   <div>
                     <strong>
-                      {c.event_code} â€” {c.title}
+                      {c.event_code} — {c.title}
                     </strong>{" "}
-                    Â· {c.status}
+                    · {c.status}
                   </div>
                   {c.status !== "APPROVED" && c.status !== "PUBLISHED" && (
                     <button
@@ -1037,7 +1037,7 @@ function SuperAdminWorkspace({
                 }}
               >
                 <div>
-                  <strong>{c.contract_code}</strong> Â· {c.sponsor_name} ({c.industry}) Â·{" "}
+                  <strong>{c.contract_code}</strong> · {c.sponsor_name} ({c.industry}) ·{" "}
                   <strong>{c.status}</strong>
                 </div>
                 {c.status === "REVIEW" && (
@@ -1073,7 +1073,7 @@ function SuperAdminWorkspace({
                     <strong>
                       [{i.severity}] {i.athlete_user_code}
                     </strong>{" "}
-                    Â· {i.description} Â· <strong>{i.status}</strong>
+                    · {i.description} · <strong>{i.status}</strong>
                   </div>
                   {i.status !== "RESOLVED" && (
                     <button
@@ -1121,8 +1121,8 @@ function SuperAdminWorkspace({
                     {ap.task_type} ({ap.object_id})
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    Status: <strong>{ap.status}</strong> Â· Version {ap.version}
-                    {ap.decision_reason ? ` Â· ${ap.decision_reason}` : ""}
+                    Status: <strong>{ap.status}</strong> · Version {ap.version}
+                    {ap.decision_reason ? ` · ${ap.decision_reason}` : ""}
                   </div>
                 </div>
                 {(ap.status === "OPEN" || ap.status === "CLAIMED") && (
@@ -1184,8 +1184,8 @@ function SuperAdminWorkspace({
           >
             <div style={{ fontSize: "0.86rem" }}>
               <strong>Infrastructure Health:</strong>{" "}
-              DB <strong>{sysHealth?.database ?? "checking"}</strong> Â· Rate Limiter{" "}
-              <strong>{sysHealth?.rate_limiter_backend ?? "memory"}</strong> Â· Storage{" "}
+              DB <strong>{sysHealth?.database ?? "checking"}</strong> · Rate Limiter{" "}
+              <strong>{sysHealth?.rate_limiter_backend ?? "memory"}</strong> · Storage{" "}
               <strong>{sysHealth?.object_storage_backend ?? "local_volume"}</strong> (
               {sysHealth?.environment ?? "development"})
             </div>
@@ -1258,9 +1258,9 @@ function SuperAdminWorkspace({
                 fontSize: "0.85rem",
               }}
             >
-              <strong>{log.action}</strong> Â· {log.entity_type}:{log.entity_id}
+              <strong>{log.action}</strong> · {log.entity_type}:{log.entity_id}
               <div style={{ color: "#536060", fontSize: "0.78rem", marginTop: 2 }}>
-                {log.created_at} Â· {JSON.stringify(log.details)}
+                {log.created_at} · {JSON.stringify(log.details)}
               </div>
             </div>
           ))}

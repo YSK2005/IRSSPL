@@ -116,7 +116,7 @@ export default function RecoverAccountPage() {
                 textDecoration: "none",
               }}
             >
-              Return to Member Login â†’
+              Return to Member Login →
             </Link>
           </div>
         ) : recoveryToken ? (
@@ -201,7 +201,7 @@ export default function RecoverAccountPage() {
           <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
             Back to Member Login
           </Link>{" "}
-          Â·{" "}
+          ·{" "}
           <Link href="/register/status" style={{ color: "#F4510B", fontWeight: 700 }}>
             Check Application Status
           </Link>

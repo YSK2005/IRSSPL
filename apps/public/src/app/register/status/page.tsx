@@ -105,7 +105,7 @@ function RegistrationStatusInner() {
               <div>
                 <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>{result.full_name}</div>
                 <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                  Type: <strong>{result.application_type}</strong> Â· Submitted{" "}
+                  Type: <strong>{result.application_type}</strong> · Submitted{" "}
                   {new Date(result.created_at).toLocaleDateString()}
                 </div>
               </div>
@@ -163,7 +163,7 @@ function RegistrationStatusInner() {
                   }}
                 >
                   <strong>
-                    {item.from_status ? `${item.from_status} â†’ ` : ""}
+                    {item.from_status ? `${item.from_status} → ` : ""}
                     {item.to_status}
                   </strong>{" "}
                   <span style={{ color: "#536060" }}>
@@ -180,11 +180,11 @@ function RegistrationStatusInner() {
           <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
             Member Login
           </Link>{" "}
-          Â·{" "}
+          ·{" "}
           <Link href="/register/student" style={{ color: "#F4510B", fontWeight: 700 }}>
             Student Registration
           </Link>{" "}
-          Â·{" "}
+          ·{" "}
           <Link href="/register/coach" style={{ color: "#F4510B", fontWeight: 700 }}>
             Coach Registration
           </Link>

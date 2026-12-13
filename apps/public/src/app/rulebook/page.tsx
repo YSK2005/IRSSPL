@@ -19,7 +19,7 @@ export default function PublicRulebookPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-RES Â· Sporting Rules & Categories"
+      eyebrow="FR-RES · Sporting Rules & Categories"
       title="Official IRSSPL Rulebook"
       subtitle="Versioned competition scoring rules, heat formats, and centrally managed age/skate category templates."
     >
@@ -53,13 +53,13 @@ export default function PublicRulebookPage() {
                       </div>
                       <div style={{ fontSize: "0.86rem", color: "#536060", marginTop: 4 }}>
                         Discipline: {rb.discipline}
-                        {rb.effective_at ? ` Â· Effective: ${rb.effective_at}` : ""}
+                        {rb.effective_at ? ` · Effective: ${rb.effective_at}` : ""}
                       </div>
                       <div style={{ fontSize: "0.84rem", marginTop: 8 }}>
                         Position Points:{" "}
                         {Object.entries(rb.scoring_rules || {})
                           .map(([pos, pts]) => `#${pos}: ${pts} pts`)
-                          .join(" Â· ") || "Standard placement scoring"}
+                          .join(" · ") || "Standard placement scoring"}
                       </div>
                     </div>
                   ))}
@@ -90,7 +90,7 @@ export default function PublicRulebookPage() {
                         <strong>{ct.name}</strong> ({ct.template_code})
                       </div>
                       <div style={{ fontSize: "0.85rem", color: "#536060", fontWeight: 600 }}>
-                        {ct.age_group} Â· {ct.gender} Â· {ct.skate_type} Â· {ct.default_distance_m}m Â·{" "}
+                        {ct.age_group} · {ct.gender} · {ct.skate_type} · {ct.default_distance_m}m ·{" "}
                         {ct.race_format}
                       </div>
                     </div>

@@ -24,7 +24,7 @@ export default function MembershipPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-MEM Â· Annual Memberships & Verification"
+      eyebrow="FR-MEM · Annual Memberships & Verification"
       title="IRSSPL Memberships"
       subtitle="Account onboarding and paid annual memberships are separate stages. Verified full payment activates digital ID cards and academy/competition benefits."
     >
@@ -49,7 +49,7 @@ export default function MembershipPage() {
           <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7 }}>
             <li>Permanent `IRSSPL-ST-XXXXXX` User ID</li>
             <li>Verified guardian linking for minor athletes</li>
-            <li>Manual annual renewal â€” never auto-activated on unpaid invoices</li>
+            <li>Manual annual renewal — never auto-activated on unpaid invoices</li>
           </ul>
           <Link
             href="/register/student"
@@ -65,7 +65,7 @@ export default function MembershipPage() {
               fontSize: "0.9rem",
             }}
           >
-            Register as Student â†’
+            Register as Student →
           </Link>
         </div>
 
@@ -92,7 +92,7 @@ export default function MembershipPage() {
               textDecoration: "none",
             }}
           >
-            Register as Coach â†’
+            Register as Coach →
           </Link>
         </div>
       </div>

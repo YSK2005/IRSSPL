@@ -271,7 +271,7 @@ export default function PublicLoginPage() {
                   boxSizing: "border-box",
                 }}
               >
-                Open {verifiedRole} Portal â†’
+                Open {verifiedRole} Portal →
               </a>
             </div>
           ) : pendingToken ? (
@@ -386,7 +386,7 @@ export default function PublicLoginPage() {
                     <Link href="/register/student" style={{ color: "#B73700", fontWeight: 700 }}>
                       Register Student
                     </Link>{" "}
-                    Â·{" "}
+                    ·{" "}
                     <Link href="/register/coach" style={{ color: "#B73700", fontWeight: 700 }}>
                       Register Coach
                     </Link>
@@ -395,7 +395,7 @@ export default function PublicLoginPage() {
                     <Link href="/recover" style={{ color: "#B73700", fontWeight: 700 }}>
                       Forgot Password?
                     </Link>{" "}
-                    Â·{" "}
+                    ·{" "}
                     <Link href="/register/status" style={{ color: "#B73700", fontWeight: 700 }}>
                       Application Status
                     </Link>

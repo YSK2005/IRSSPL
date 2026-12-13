@@ -427,7 +427,7 @@ function AdminWorkspace({
       >
         <div>
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
-            Central Admin Operations Â· {user.full_name}
+            Central Admin Operations · {user.full_name}
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
             Permissions: <strong>{Object.keys(user.permissions).join(", ") || "Base Admin"}</strong>
@@ -527,7 +527,7 @@ function AdminWorkspace({
                     {t.task_type} ({t.object_id})
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    Status: <strong>{t.status}</strong> Â· Version {t.version}
+                    Status: <strong>{t.status}</strong> · Version {t.version}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -629,10 +629,10 @@ function AdminWorkspace({
                     [{r.application_type}] {r.full_name}
                   </strong>{" "}
                   <span style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    ({r.google_email} Â· {r.mobile})
+                    ({r.google_email} · {r.mobile})
                   </span>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    Status: <strong>{r.status}</strong> Â· Duplicate Flag:{" "}
+                    Status: <strong>{r.status}</strong> · Duplicate Flag:{" "}
                     <strong>{r.duplicate_flag ? "YES" : "No"}</strong>
                   </div>
                 </div>
@@ -678,10 +678,10 @@ function AdminWorkspace({
             >
               <div>
                 <strong>
-                  {gl.guardian_name} ({gl.relationship}) â†’ {gl.athlete_name}
+                  {gl.guardian_name} ({gl.relationship}) → {gl.athlete_name}
                 </strong>
                 <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                  {gl.guardian_email} Â· Status: <strong>{gl.verification_status}</strong>
+                  {gl.guardian_email} · Status: <strong>{gl.verification_status}</strong>
                 </div>
               </div>
               <button
@@ -726,7 +726,7 @@ function AdminWorkspace({
               <option value="">Select Academy</option>
               {academies.map((a) => (
                 <option key={a.academy_id} value={a.academy_id}>
-                  {a.code} â€” {a.name}
+                  {a.code} — {a.name}
                 </option>
               ))}
             </select>
@@ -776,7 +776,7 @@ function AdminWorkspace({
                   {b.name} ({b.category})
                 </strong>
                 <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                  {b.schedule_summary} Â· Capacity {b.capacity} Â· Coach:{" "}
+                  {b.schedule_summary} · Capacity {b.capacity} · Coach:{" "}
                   <strong>{b.coach_user_code || "Unassigned"}</strong>
                 </div>
               </div>
@@ -864,12 +864,12 @@ function AdminWorkspace({
               >
                 <div>
                   <strong>
-                    {tr.athlete_user_code}: {tr.from_academy_name || "Unassigned"} â†’{" "}
+                    {tr.athlete_user_code}: {tr.from_academy_name || "Unassigned"} →{" "}
                     {tr.to_academy_name || tr.to_academy_id}
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    Status: <strong>{tr.status}</strong> Â· Releasing: {tr.releasing_check_status} Â·
-                    Receiving: {tr.receiving_check_status} Â· v{tr.version}
+                    Status: <strong>{tr.status}</strong> · Releasing: {tr.releasing_check_status} ·
+                    Receiving: {tr.receiving_check_status} · v{tr.version}
                   </div>
                 </div>
                 {tr.status === "PENDING" && (
@@ -942,7 +942,7 @@ function AdminWorkspace({
                       <strong>
                         {pc.athlete_user_code} â†” {pc.coach_user_code}
                       </strong>{" "}
-                      ({pc.academy_name}) Â· <strong>{pc.status}</strong>
+                      ({pc.academy_name}) · <strong>{pc.status}</strong>
                     </div>
                     {pc.status === "REQUESTED" && (
                       <button
@@ -1054,7 +1054,7 @@ function AdminWorkspace({
               <option value="">Select Season</option>
               {seasons.map((s) => (
                 <option key={s.season_id} value={s.season_id}>
-                  {s.season_code} â€” {s.name}
+                  {s.season_code} — {s.name}
                 </option>
               ))}
             </select>
@@ -1108,7 +1108,7 @@ function AdminWorkspace({
                   <strong>
                     {tm.name} ({tm.category})
                   </strong>{" "}
-                  Â· {tm.academy_name} Â· <strong>{tm.status}</strong>
+                  · {tm.academy_name} · <strong>{tm.status}</strong>
                 </div>
                 {tm.status !== "LOCKED" && (
                   <button
@@ -1146,7 +1146,7 @@ function AdminWorkspace({
                   <strong>
                     [{inc.severity}] {inc.athlete_user_code} ({inc.scope_type})
                   </strong>{" "}
-                  Â· {inc.description} Â· <strong>{inc.status}</strong>
+                  · {inc.description} · <strong>{inc.status}</strong>
                 </div>
                 {inc.status !== "RESOLVED" && (
                   <button
@@ -1349,10 +1349,10 @@ function AdminWorkspace({
               >
                 <div>
                   <strong>
-                    {c.event_code} â€” {c.title}
+                    {c.event_code} — {c.title}
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {c.venue} Â· Tier: {c.event_tier} Â· {c.status}
+                    {c.venue} · Tier: {c.event_tier} · {c.status}
                   </div>
                 </div>
                 {c.status !== "PUBLISHED" && (
@@ -1384,7 +1384,7 @@ function AdminWorkspace({
                 }}
               >
                 <div>
-                  <strong>Protest by {pt.submitted_by_user_code}</strong>: {pt.reason} Â·{" "}
+                  <strong>Protest by {pt.submitted_by_user_code}</strong>: {pt.reason} ·{" "}
                   <strong>{pt.status}</strong>
                 </div>
                 {pt.status === "SUBMITTED" && (
@@ -1432,7 +1432,7 @@ function AdminWorkspace({
                   <strong>
                     #{r.position} {r.athlete_name} ({r.athlete_code})
                   </strong>{" "}
-                  Â· {r.official_time_ms}ms Â· {r.result_status}
+                  · {r.official_time_ms}ms · {r.result_status}
                 </div>
                 {!r.qualification_confirmed && (
                   <button
@@ -1516,10 +1516,10 @@ function AdminWorkspace({
               >
                 <div>
                   <strong>
-                    {inv.invoice_number} â€” {inv.description}
+                    {inv.invoice_number} — {inv.description}
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {inv.person_email} Â· {inv.currency} {(inv.amount_minor / 100).toFixed(2)} Â·{" "}
+                    {inv.person_email} · {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
                     <strong>{inv.status}</strong>
                   </div>
                 </div>
@@ -1561,9 +1561,9 @@ function AdminWorkspace({
                     {m.full_name} ({m.user_code})
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {m.member_type} Â· Status: <strong>{m.status}</strong>
-                    {m.card_number ? ` Â· Card: ${m.card_number}` : ""}
-                    {m.academy_name ? ` Â· ${m.academy_name}` : ""}
+                    {m.member_type} · Status: <strong>{m.status}</strong>
+                    {m.card_number ? ` · Card: ${m.card_number}` : ""}
+                    {m.academy_name ? ` · ${m.academy_name}` : ""}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -1607,9 +1607,9 @@ function AdminWorkspace({
           {reconcile && (
             <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}>
               <strong>Double-Entry Ledger Reconciliation:</strong>{" "}
-              {reconcile.ledger_balanced ? "BALANCED" : "UNBALANCED"} Â· Debits: INR{" "}
-              {(reconcile.ledger_debits_minor / 100).toFixed(2)} Â· Credits: INR{" "}
-              {(reconcile.ledger_credits_minor / 100).toFixed(2)} Â· Net Cash: INR{" "}
+              {reconcile.ledger_balanced ? "BALANCED" : "UNBALANCED"} · Debits: INR{" "}
+              {(reconcile.ledger_debits_minor / 100).toFixed(2)} · Credits: INR{" "}
+              {(reconcile.ledger_credits_minor / 100).toFixed(2)} · Net Cash: INR{" "}
               {(reconcile.net_cash_minor / 100).toFixed(2)}
             </div>
           )}
@@ -1630,8 +1630,8 @@ function AdminWorkspace({
                   }}
                 >
                   <div>
-                    <strong>{rf.requested_by_user_code}</strong> Â· INR{" "}
-                    {(rf.amount_minor / 100).toFixed(2)} Â· {rf.reason} Â·{" "}
+                    <strong>{rf.requested_by_user_code}</strong> · INR{" "}
+                    {(rf.amount_minor / 100).toFixed(2)} · {rf.reason} ·{" "}
                     <strong>{rf.status}</strong>
                   </div>
                   {rf.status === "REQUESTED" && (
@@ -1684,8 +1684,8 @@ function AdminWorkspace({
                 key={c.contract_id}
                 style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
               >
-                <strong>{c.contract_code}</strong> Â· {c.sponsor_name} ({c.industry}) Â·{" "}
-                {c.exclusive ? "EXCLUSIVE" : "Non-Exclusive"} Â· <strong>{c.status}</strong>
+                <strong>{c.contract_code}</strong> · {c.sponsor_name} ({c.industry}) ·{" "}
+                {c.exclusive ? "EXCLUSIVE" : "Non-Exclusive"} · <strong>{c.status}</strong>
               </div>
             ))}
           </div>
@@ -1766,7 +1766,7 @@ function AdminWorkspace({
                   <strong>
                     [{pr.request_type}] {pr.user_code}
                   </strong>{" "}
-                  Â· {pr.details} Â· <strong>{pr.status}</strong>
+                  · {pr.details} · <strong>{pr.status}</strong>
                 </div>
                 {pr.status === "SUBMITTED" && (
                   <button
@@ -1805,7 +1805,7 @@ function AdminWorkspace({
                   <strong>
                     {sc.entity_type} ({sc.device_id})
                   </strong>{" "}
-                  Â· {sc.conflict_reason}
+                  · {sc.conflict_reason}
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button
@@ -1858,8 +1858,8 @@ function AdminWorkspace({
                 }}
               >
                 <div style={{ fontSize: "0.86rem" }}>
-                  <strong>[{f.category}]</strong> {f.original_filename} Â·{" "}
-                  {f.user_code || "Public"} Â· {f.status} ({f.size_bytes} bytes)
+                  <strong>[{f.category}]</strong> {f.original_filename} ·{" "}
+                  {f.user_code || "Public"} · {f.status} ({f.size_bytes} bytes)
                 </div>
                 <button
                   type="button"

@@ -422,7 +422,7 @@ function StudentWorkspace({
       >
         <div>
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
-            Athlete Workspace Â· {profile?.full_name || user.full_name}
+            Athlete Workspace · {profile?.full_name || user.full_name}
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
             Active User ID: <strong>{activeCode}</strong>
@@ -524,14 +524,14 @@ function StudentWorkspace({
             <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
               <div style={{ fontSize: "0.78rem", color: "#536060" }}>Upcoming Competitions</div>
               <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                {competitions?.competitions.length ?? 0} open Â· {competitions?.my_entries.length ?? 0} entered
+                {competitions?.competitions.length ?? 0} open · {competitions?.my_entries.length ?? 0} entered
               </div>
             </div>
             <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
               <div style={{ fontSize: "0.78rem", color: "#536060" }}>Alerts & Notifications</div>
               <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
                 {notifications.length} alerts{" "}
-                {sseUnreadCount !== null ? `Â· Live SSE (${sseUnreadCount} unread)` : ""}
+                {sseUnreadCount !== null ? `· Live SSE (${sseUnreadCount} unread)` : ""}
               </div>
             </div>
           </div>
@@ -814,7 +814,7 @@ function StudentWorkspace({
                           250000) / 100
                       ).toFixed(2)
                     })`
-                  : "Annual Student Membership (INR 2500.00) Â· Activation requires verified payment."}
+                  : "Annual Student Membership (INR 2500.00) · Activation requires verified payment."}
               </div>
               <label
                 style={{
@@ -915,8 +915,8 @@ function StudentWorkspace({
                   key={p.period_id}
                   style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
-                  <strong>{p.fee_plan_code || "ANNUAL"}</strong> Â· Status: <strong>{p.status}</strong>
-                  {p.valid_from && p.valid_until ? ` Â· ${p.valid_from} â†’ ${p.valid_until}` : ""}
+                  <strong>{p.fee_plan_code || "ANNUAL"}</strong> · Status: <strong>{p.status}</strong>
+                  {p.valid_from && p.valid_until ? ` · ${p.valid_from} → ${p.valid_until}` : ""}
                 </div>
               ))}
             </div>
@@ -964,7 +964,7 @@ function StudentWorkspace({
               <option value="">Select Training Batch</option>
               {batches.map((b) => (
                 <option key={b.batch_id} value={b.batch_id}>
-                  {b.academy_name || "Academy"} Â· {b.name} ({b.seats_available}/{b.capacity} seats)
+                  {b.academy_name || "Academy"} · {b.name} ({b.seats_available}/{b.capacity} seats)
                 </option>
               ))}
             </select>
@@ -1026,7 +1026,7 @@ function StudentWorkspace({
               <option value="">Target Academy for Transfer</option>
               {academies.map((a) => (
                 <option key={a.academy_id} value={a.academy_id}>
-                  {a.code} â€” {a.name} ({a.city})
+                  {a.code} — {a.name} ({a.city})
                 </option>
               ))}
             </select>
@@ -1118,8 +1118,8 @@ function StudentWorkspace({
                 key={en.enrollment_id}
                 style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
               >
-                <strong>{en.batch_name || en.batch_id}</strong> ({en.academy_name || "Academy"}) Â·{" "}
-                {en.enrollment_type} Â· <strong>{en.status}</strong>
+                <strong>{en.batch_name || en.batch_id}</strong> ({en.academy_name || "Academy"}) ·{" "}
+                {en.enrollment_type} · <strong>{en.status}</strong>
               </div>
             ))}
 
@@ -1130,10 +1130,10 @@ function StudentWorkspace({
                 style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
               >
                 <strong>
-                  {tr.from_academy_name || "Unassigned"} â†’ {tr.to_academy_name || tr.to_academy_id}
+                  {tr.from_academy_name || "Unassigned"} → {tr.to_academy_name || tr.to_academy_id}
                 </strong>{" "}
-                Â· Status: <strong>{tr.status}</strong> (Releasing: {tr.releasing_check_status} Â·
-                Receiving: {tr.receiving_check_status}) Â· Effective {tr.effective_date}
+                · Status: <strong>{tr.status}</strong> (Releasing: {tr.releasing_check_status} ·
+                Receiving: {tr.receiving_check_status}) · Effective {tr.effective_date}
               </div>
             ))}
 
@@ -1145,7 +1145,7 @@ function StudentWorkspace({
                     key={pc.coaching_id}
                     style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
                   >
-                    Coach <strong>{pc.coach_user_code}</strong> ({pc.academy_name}) Â·{" "}
+                    Coach <strong>{pc.coach_user_code}</strong> ({pc.academy_name}) ·{" "}
                     <strong>{pc.status}</strong>
                   </div>
                 ))}
@@ -1160,7 +1160,7 @@ function StudentWorkspace({
           {medical && (
             <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
               <strong>
-                Clearance Status: {medical.clearance_status} Â· Blood Group:{" "}
+                Clearance Status: {medical.clearance_status} · Blood Group:{" "}
                 {medical.blood_group || "Unset"}
               </strong>
               {medical.active_restrictions.map((ar) => (
@@ -1304,7 +1304,7 @@ function StudentWorkspace({
               <strong>
                 [{inc.severity}] {inc.scope_type}
               </strong>{" "}
-              Â· {inc.description} Â· Status: <strong>{inc.status}</strong>
+              · {inc.description} · Status: <strong>{inc.status}</strong>
             </div>
           ))}
         </div>
@@ -1321,7 +1321,7 @@ function StudentWorkspace({
                 style={{ padding: 14, borderRadius: 14, background: "#F3F0E8", display: "grid", gap: 8 }}
               >
                 <strong>
-                  {tm.name} ({tm.category}) â€” {tm.academy_name || "Academy"} Â· {tm.status}
+                  {tm.name} ({tm.category}) — {tm.academy_name || "Academy"} · {tm.status}
                 </strong>
                 {(teamRosters[tm.team_id] || [])
                   .filter((r) => r.athlete_user_code === activeCode)
@@ -1336,8 +1336,8 @@ function StudentWorkspace({
                       }}
                     >
                       <span style={{ fontSize: "0.86rem" }}>
-                        Role: <strong>{r.roster_role}</strong> Â· Status: <strong>{r.status}</strong>{" "}
-                        Â· Confirmed: <strong>{r.guardian_confirmed ? "Yes" : "Pending"}</strong>
+                        Role: <strong>{r.roster_role}</strong> · Status: <strong>{r.status}</strong>{" "}
+                        · Confirmed: <strong>{r.guardian_confirmed ? "Yes" : "Pending"}</strong>
                       </span>
                       {!r.guardian_confirmed && (
                         <button
@@ -1417,9 +1417,9 @@ function StudentWorkspace({
                 style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
                 <strong>
-                  {lv.from_date} â†’ {lv.to_date}
+                  {lv.from_date} → {lv.to_date}
                 </strong>{" "}
-                Â· {lv.reason} Â· <strong>{lv.status}</strong>
+                · {lv.reason} · <strong>{lv.status}</strong>
               </div>
             ))}
           </div>
@@ -1443,14 +1443,14 @@ function StudentWorkspace({
             points={analytics.official_results.slice(0, 10).map((r) => ({
               label: r.category,
               value: r.official_time_ms,
-              subtitle: `#${r.position} Â· ${r.result_status}`,
+              subtitle: `#${r.position} · ${r.result_status}`,
             }))}
           />
           <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
             <strong>Training Stopwatch Records ({analytics.training_timings.length})</strong>
             {analytics.training_timings.map((t) => (
               <div key={t.timing_id} style={{ fontSize: "0.86rem", marginTop: 6 }}>
-                {t.session_label} Â· {t.distance_m}m Â· {(t.elapsed_ms / 1000).toFixed(2)}s
+                {t.session_label} · {t.distance_m}m · {(t.elapsed_ms / 1000).toFixed(2)}s
               </div>
             ))}
           </div>
@@ -1458,7 +1458,7 @@ function StudentWorkspace({
             <strong>Official Competition Results ({analytics.official_results.length})</strong>
             {analytics.official_results.map((r) => (
               <div key={r.result_id} style={{ fontSize: "0.86rem", marginTop: 6 }}>
-                #{r.position} Â· {r.category} Â· {(r.official_time_ms / 1000).toFixed(2)}s Â·{" "}
+                #{r.position} · {r.category} · {(r.official_time_ms / 1000).toFixed(2)}s ·{" "}
                 {r.result_status}
               </div>
             ))}
@@ -1486,7 +1486,7 @@ function StudentWorkspace({
                   }}
                 >
                   <div style={{ fontSize: "0.86rem" }}>
-                    <strong>{cert.certificate_code}</strong> Â· {cert.category} Â·{" "}
+                    <strong>{cert.certificate_code}</strong> · {cert.category} ·{" "}
                     <strong>{cert.medal}</strong> ({cert.status})
                   </div>
                   <button
@@ -1544,7 +1544,7 @@ function StudentWorkspace({
               <option value="">Select Competition</option>
               {competitions.competitions.map((c) => (
                 <option key={c.event_id} value={c.event_id}>
-                  {c.event_code} â€” {c.title}
+                  {c.event_code} — {c.title}
                 </option>
               ))}
             </select>
@@ -1575,9 +1575,9 @@ function StudentWorkspace({
                 style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
               >
                 <strong>
-                  {e.event_code} â€” {e.category}
+                  {e.event_code} — {e.category}
                 </strong>{" "}
-                Â· Status: <strong>{e.status}</strong> Â· BYOC:{" "}
+                · Status: <strong>{e.status}</strong> · BYOC:{" "}
                 <strong>{e.coach_user_code || "None"}</strong> ({e.byoc_status})
               </div>
             ))}
@@ -1606,12 +1606,12 @@ function StudentWorkspace({
               >
                 <div>
                   <strong>
-                    {inv.invoice_number} â€” {inv.description}
+                    {inv.invoice_number} — {inv.description}
                   </strong>
                   <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {inv.currency} {(inv.amount_minor / 100).toFixed(2)} Â·{" "}
+                    {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
                     <strong>{inv.status}</strong>
-                    {inv.payment_ref ? ` Â· Ref: ${inv.payment_ref}` : ""}
+                    {inv.payment_ref ? ` · Ref: ${inv.payment_ref}` : ""}
                   </div>
                 </div>
                 {inv.status === "PENDING" && (
@@ -1673,7 +1673,7 @@ function StudentWorkspace({
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                     <strong>
-                      Checkout Order Â· {activeGatewayOrder.currency}{" "}
+                      Checkout Order · {activeGatewayOrder.currency}{" "}
                       {(activeGatewayOrder.amount_minor / 100).toFixed(2)}
                     </strong>
                     <button
@@ -1691,12 +1691,12 @@ function StudentWorkspace({
                     </button>
                   </div>
                   <div style={{ fontSize: "0.84rem", color: "#4A202E" }}>
-                    Provider: <strong>{activeGatewayOrder.provider}</strong> Â· Ref:{" "}
+                    Provider: <strong>{activeGatewayOrder.provider}</strong> · Ref:{" "}
                     <code>{activeGatewayOrder.transaction_ref}</code>
                     {activeGatewayOrder.order_id ? (
                       <>
                         {" "}
-                        Â· Order ID: <code>{activeGatewayOrder.order_id}</code>
+                        · Order ID: <code>{activeGatewayOrder.order_id}</code>
                       </>
                     ) : null}
                   </div>
@@ -1793,7 +1793,7 @@ function StudentWorkspace({
                   key={rf.refund_id}
                   style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
-                  INR {(rf.amount_minor / 100).toFixed(2)} Â· {rf.reason} Â·{" "}
+                  INR {(rf.amount_minor / 100).toFixed(2)} · {rf.reason} ·{" "}
                   <strong>{rf.status}</strong>
                 </div>
               ))}
@@ -1944,7 +1944,7 @@ function StudentWorkspace({
                   key={n.notification_id}
                   style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
-                  <strong>{n.title}</strong> â€” {n.message} ({n.channel})
+                  <strong>{n.title}</strong> — {n.message} ({n.channel})
                 </div>
               ))}
             </div>
@@ -1958,7 +1958,7 @@ function StudentWorkspace({
                   key={pr.request_id}
                   style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
-                  <strong>{pr.request_type}</strong> Â· {pr.details} Â· <strong>{pr.status}</strong>
+                  <strong>{pr.request_type}</strong> · {pr.details} · <strong>{pr.status}</strong>
                 </div>
               ))}
             </div>
@@ -1972,7 +1972,7 @@ function StudentWorkspace({
                   key={pt.protest_id}
                   style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
                 >
-                  {pt.reason} Â· <strong>{pt.status}</strong>
+                  {pt.reason} · <strong>{pt.status}</strong>
                 </div>
               ))}
             </div>

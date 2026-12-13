@@ -37,7 +37,7 @@ export default function PublicAcademiesPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-ORG Â· Centrally Owned IRSSPL Academies"
+      eyebrow="FR-ORG · Centrally Owned IRSSPL Academies"
       title="Academy Directory"
       subtitle="Explore official IRSSPL roller speed skating academies across Maharashtra, active batch counts, and capacity before applying."
     >
@@ -73,14 +73,14 @@ export default function PublicAcademiesPage() {
             {filtered.map((ac) => (
               <div key={ac.academy_id} style={{ ...cardStyle, display: "grid", gap: 8 }}>
                 <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#536060" }}>
-                  {ac.code} Â· {ac.state}
+                  {ac.code} · {ac.state}
                 </div>
                 <h2 style={{ margin: 0, fontSize: "1.15rem" }}>{ac.name}</h2>
                 <div style={{ fontSize: "0.9rem", color: "#536060" }}>
-                  {ac.address}, {ac.city}, {ac.district} â€” {ac.pin_code}
+                  {ac.address}, {ac.city}, {ac.district} — {ac.pin_code}
                 </div>
                 <div style={{ fontSize: "0.86rem", fontWeight: 600 }}>
-                  Active Batches: {ac.active_batches_count} Â· Capacity: {ac.capacity} athletes
+                  Active Batches: {ac.active_batches_count} · Capacity: {ac.capacity} athletes
                 </div>
                 <div style={{ marginTop: 6 }}>
                   <Link
@@ -93,7 +93,7 @@ export default function PublicAcademiesPage() {
                       padding: "9px 16px",
                     }}
                   >
-                    Apply for This Academy â†’
+                    Apply for This Academy →
                   </Link>
                 </div>
               </div>

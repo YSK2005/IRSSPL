@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import QRCode from "qrcode";
 import {
   accountSecurityApi,
   fetchCurrentUser,
@@ -30,22 +31,22 @@ const SHELL_I18N: Record<
   { online: string; offline: string; light: string; dark: string }
 > = {
   en: {
-    online: "Ã¢â€”Â Online Sync Ready",
-    offline: "Ã¢â€”â€¹ Offline Queue Mode",
+    online: "Ã¢—Â Online Sync Ready",
+    offline: "Ã¢—â€¹ Offline Queue Mode",
     light: "Light",
     dark: "Dark",
   },
   hi: {
-    online: "Ã¢â€”Â Ã Â¤â€˜Ã Â¤Â¨Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤Â¸Ã Â¤Â¿Ã Â¤â€šÃ Â¤â€¢ Ã Â¤Â¤Ã Â¥Ë†Ã Â¤Â¯Ã Â¤Â¾Ã Â¤Â°",
-    offline: "Ã¢â€”â€¹ Ã Â¤â€˜Ã Â¤Â«Ã Â¤Â¼Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤â€¢Ã Â¥ÂÃ Â¤Â¯Ã Â¥â€š Ã Â¤Â®Ã Â¥â€¹Ã Â¤Â¡",
+    online: "Ã¢—Â Ã Â¤â€˜Ã Â¤Â¨Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤Â¸Ã Â¤Â¿Ã Â¤â€šÃ Â¤â€¢ Ã Â¤Â¤Ã Â¥Ë†Ã Â¤Â¯Ã Â¤Â¾Ã Â¤Â°",
+    offline: "Ã¢—â€¹ Ã Â¤â€˜Ã Â¤Â«Ã Â¤Â¼Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤â€¢Ã Â¥ÂÃ Â¤Â¯Ã Â¥â€š Ã Â¤Â®Ã Â¥â€¹Ã Â¤Â¡",
     light: "Ã Â¤Â¹Ã Â¤Â²Ã Â¥ÂÃ Â¤â€¢Ã Â¤Â¾",
-    dark: "Ã Â¤â€”Ã Â¤Â¹Ã Â¤Â°Ã Â¤Â¾",
+    dark: "Ã Â¤—Ã Â¤Â¹Ã Â¤Â°Ã Â¤Â¾",
   },
   mr: {
-    online: "Ã¢â€”Â Ã Â¤â€˜Ã Â¤Â¨Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤Â¸Ã Â¤Â¿Ã Â¤â€šÃ Â¤â€¢ Ã Â¤Â¤Ã Â¤Â¯Ã Â¤Â¾Ã Â¤Â°",
-    offline: "Ã¢â€”â€¹ Ã Â¤â€˜Ã Â¤Â«Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤â€¢Ã Â¥ÂÃ Â¤Â¯Ã Â¥â€š Ã Â¤Â®Ã Â¥â€¹Ã Â¤Â¡",
+    online: "Ã¢—Â Ã Â¤â€˜Ã Â¤Â¨Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤Â¸Ã Â¤Â¿Ã Â¤â€šÃ Â¤â€¢ Ã Â¤Â¤Ã Â¤Â¯Ã Â¤Â¾Ã Â¤Â°",
+    offline: "Ã¢—â€¹ Ã Â¤â€˜Ã Â¤Â«Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤â€¢Ã Â¥ÂÃ Â¤Â¯Ã Â¥â€š Ã Â¤Â®Ã Â¥â€¹Ã Â¤Â¡",
     light: "Ã Â¤â€°Ã Â¤Å“Ã Â¤Â³",
-    dark: "Ã Â¤â€”Ã Â¤Â¡Ã Â¤Â¦",
+    dark: "Ã Â¤—Ã Â¤Â¡Ã Â¤Â¦",
   },
 };
 
@@ -949,7 +950,7 @@ export function ProtectedPortalGate({
               textAlign: "center",
             }}
           >
-            {portalName} Ã‚Â· {roleLabel}
+            {portalName} · {roleLabel}
           </div>
         </div>
 
@@ -1162,7 +1163,7 @@ export function ProtectedPortalGate({
                         >
                           Forgot Password?
                         </a>{" "}
-                        Ã‚Â·{" "}
+                        ·{" "}
                         <a
                           href={`${getPortalUrl("public")}/register/status`}
                           style={{ color: "#B73700", fontWeight: 700 }}
@@ -1190,7 +1191,7 @@ export function ProtectedPortalGate({
   return (
     <PortalShell
       portalName={portalName}
-      roleLabel={`${user.user_code} Ã‚Â· ${user.role}`}
+      roleLabel={`${user.user_code} · ${user.role}`}
       userName={user.full_name}
       portalScope={expectedRole}
       subtitle={subtitle}
@@ -1223,68 +1224,45 @@ export function ProtectedPortalGate({
   );
 }
 
-function deterministicQrCells(seed: string): boolean[][] {
-  const size = 21;
-  const grid: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
-  const drawFinder = (ox: number, oy: number) => {
-    for (let dy = 0; dy < 7; dy++) {
-      for (let dx = 0; dx < 7; dx++) {
-        const border = dx === 0 || dx === 6 || dy === 0 || dy === 6;
-        const center = dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4;
-        grid[oy + dy][ox + dx] = border || center;
-      }
-    }
-  };
-  drawFinder(0, 0);
-  drawFinder(size - 7, 0);
-  drawFinder(0, size - 7);
-
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if ((x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8)) continue;
-      hash ^= x * 31 + y * 17;
-      hash = Math.imul(hash, 16777619);
-      grid[y][x] = ((hash >>> 0) & 1) === 1;
-    }
-  }
-  return grid;
-}
-
 export function QrMatrixSvg({
   value,
   size = 132,
   label = "QR Code",
+  bg = "#FFFFFF",
+  fg = "#000000",
 }: {
   value: string;
   size?: number;
   label?: string;
+  bg?: string;
+  fg?: string;
 }) {
-  const cells = deterministicQrCells(value || "IRSSPL");
+  const qr = QRCode.create(value || "IRSSPL", { errorCorrectionLevel: "M" });
+  const moduleCount = qr.modules.size;
+  const rects: ReactNode[] = [];
+  for (let y = 0; y < moduleCount; y++) {
+    for (let x = 0; x < moduleCount; x++) {
+      if (qr.modules.get(y, x)) {
+        rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={fg} />);
+      }
+    }
+  }
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 21 21"
+      viewBox={`-2 -2 ${moduleCount + 4} ${moduleCount + 4}`}
       role="img"
       aria-label={label}
       style={{
         display: "block",
-        background: "#FFFFFF",
-        padding: 8,
+        background: bg,
         borderRadius: 10,
         border: "1px solid #DDDCD5",
       }}
     >
-      {cells.map((row, y) =>
-        row.map((on, x) =>
-          on ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#303B3B" /> : null
-        )
-      )}
+      <rect x={-2} y={-2} width={moduleCount + 4} height={moduleCount + 4} fill={bg} />
+      {rects}
     </svg>
   );
 }
@@ -1324,8 +1302,12 @@ export function DigitalIdCardView({
   }, [membership]);
 
   const card = membership.card_number ? membership : cachedCard || membership;
-  const qrSeed = card.signed_qr_payload || card.verify_url || card.user_code;
-  const cells = deterministicQrCells(qrSeed);
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://irsspl.vercel.app";
+  const qrValue = card.verify_url
+    ? card.verify_url.startsWith("http")
+      ? card.verify_url
+      : `${origin}${card.verify_url}`
+    : card.signed_qr_payload || `${origin}/certificates?code=${encodeURIComponent(card.card_number || card.user_code)}`;
 
   async function handleDownload(format: "pdf" | "png") {
     setDownloading(format);
@@ -1362,29 +1344,29 @@ export function DigitalIdCardView({
       >
         <div style={{ display: "grid", gap: 6 }}>
           <div style={{ fontSize: "0.74rem", letterSpacing: "0.1em", opacity: 0.85 }}>
-            IRSSPL Ã‚Â· OFFICIAL DIGITAL IDENTITY CARD
+            IRSSPL · OFFICIAL DIGITAL IDENTITY CARD
           </div>
           <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{card.full_name}</div>
           <div style={{ fontSize: "0.9rem" }}>
-            Permanent ID: <strong>{card.user_code}</strong> Ã‚Â· Role:{" "}
+            Permanent ID: <strong>{card.user_code}</strong> · Role:{" "}
             <strong>{card.member_type || "MEMBER"}</strong>
           </div>
           <div style={{ fontSize: "0.88rem" }}>
             Card No: <strong>{card.card_number || "Pending Payment Activation"}</strong>
           </div>
           <div style={{ fontSize: "0.86rem" }}>
-            Academy: <strong>{card.academy_name || "Unassigned"}</strong> Ã‚Â· Discipline:{" "}
+            Academy: <strong>{card.academy_name || "Unassigned"}</strong> · Discipline:{" "}
             <strong>{card.skate_type || "ALL"}</strong>
           </div>
           <div style={{ fontSize: "0.86rem" }}>
             Status: <strong>{card.status}</strong>
             {card.valid_from && card.valid_until
-              ? ` Ã‚Â· Valid ${card.valid_from} Ã¢â€ â€™ ${card.valid_until}`
+              ? ` · Valid ${card.valid_from} → ${card.valid_until}`
               : ""}
           </div>
           {(card.dob || card.blood_group) && (
             <div style={{ fontSize: "0.82rem", opacity: 0.9 }}>
-              DOB: <strong>{card.dob || "N/A"}</strong> Ã‚Â· Blood Group:{" "}
+              DOB: <strong>{card.dob || "N/A"}</strong> · Blood Group:{" "}
               <strong>{card.blood_group || "N/A"}</strong> (Hidden from public QR scans)
             </div>
           )}
@@ -1414,20 +1396,13 @@ export function DigitalIdCardView({
             gap: 6,
           }}
         >
-          <svg
-            width={112}
-            height={112}
-            viewBox="0 0 21 21"
-            role="img"
-            aria-label={`Signed verification QR for ${card.user_code}`}
-          >
-            <rect width={21} height={21} fill="#F3F0E8" />
-            {cells.map((row, y) =>
-              row.map((dark, x) =>
-                dark ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#000000" /> : null
-              )
-            )}
-          </svg>
+          <QrMatrixSvg
+            value={qrValue}
+            size={120}
+            bg="#FFFFFF"
+            fg="#000000"
+            label={`Signed verification QR for ${card.user_code}`}
+          />
           <span style={{ fontSize: "0.68rem", color: "#303B3B", fontFamily: "monospace" }}>
             {card.qr_signature ? `SIG:${card.qr_signature.slice(0, 12)}` : "UNSIGNED"}
           </span>
@@ -1451,7 +1426,7 @@ export function DigitalIdCardView({
             <strong>Last Synced:</strong> {card.last_synced_at || "Not yet synced"}
             {card.verify_url ? (
               <>
-                {" Ã‚Â· "}
+                {" · "}
                 <code>{card.verify_url}</code>
               </>
             ) : null}
@@ -1887,8 +1862,8 @@ export function AccountSecurityPanel({
               }}
             >
               <div style={{ fontSize: "0.82rem" }}>
-                <strong>{s.is_current ? "Current Browser Session" : "Session"}</strong> Ã‚Â·{" "}
-                <code>{s.session_id.slice(0, 8)}</code> Ã‚Â· Expires{" "}
+                <strong>{s.is_current ? "Current Browser Session" : "Session"}</strong> ·{" "}
+                <code>{s.session_id.slice(0, 8)}</code> · Expires{" "}
                 {new Date(s.expires_at).toLocaleString()}
               </div>
               {!s.is_current && (
@@ -2086,7 +2061,7 @@ export function SupportTicketPanel({
                   [{t.category}] {t.subject}
                 </strong>
                 <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#B73700" }}>
-                  {t.priority} Ã‚Â· {t.status}
+                  {t.priority} · {t.status}
                 </span>
               </div>
               {t.description && (

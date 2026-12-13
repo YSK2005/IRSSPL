@@ -33,7 +33,7 @@ export default function PublicCertificateVerifyPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-RES Â· Public Achievement Authenticity"
+      eyebrow="FR-RES · Public Achievement Authenticity"
       title="Verify Competition Certificate"
       subtitle="Verify an IRSSPL QR certificate code to confirm medal, race placement, and active vs. revoked authenticity."
     >
@@ -88,7 +88,7 @@ export default function PublicCertificateVerifyPage() {
                 <strong>Athlete ID:</strong> {cert.athlete_code}
               </div>
               <div>
-                <strong>Category:</strong> {cert.category} Â· <strong>Medal:</strong> {cert.medal}
+                <strong>Category:</strong> {cert.category} · <strong>Medal:</strong> {cert.medal}
               </div>
               <div>
                 <strong>Issued At:</strong> {cert.issued_at}

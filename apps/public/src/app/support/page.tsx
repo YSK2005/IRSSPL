@@ -47,7 +47,7 @@ export default function PublicSupportPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-OPS Â· Help Desk & Grievance Support"
+      eyebrow="FR-OPS · Help Desk & Grievance Support"
       title="IRSSPL Support Center"
       subtitle="Submit a registration, membership, billing, safeguarding, or technical support enquiry."
     >
@@ -55,11 +55,11 @@ export default function PublicSupportPage() {
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, color: "#22543D" }}>Support Ticket Logged</h2>
           <p style={{ color: "#536060" }}>
-            Ticket Reference: <strong>{created.ticket_id}</strong> Â· Status:{" "}
+            Ticket Reference: <strong>{created.ticket_id}</strong> · Status:{" "}
             <strong>{created.status}</strong>
           </p>
           <p style={{ margin: 0, fontSize: "0.9rem" }}>
-            Category: {created.category} Â· Priority: {created.priority}
+            Category: {created.category} · Priority: {created.priority}
           </p>
         </div>
       ) : (
