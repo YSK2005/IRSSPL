@@ -160,7 +160,7 @@ export function PortalShell({
   useEffect(() => {
     if (typeof window === "undefined") return;
     if ("serviceWorker" in window.navigator) {
-      window.navigator.serviceWorker.register("/sw.js").catch(() => {});
+      window.navigator.serviceWorker.register("/sw.js").catch(() => { });
     }
   }, []);
 
@@ -177,12 +177,12 @@ export function PortalShell({
       : []),
     ...(portalScope === "SUPER_ADMIN"
       ? [
-          {
-            href: getPortalUrl("superadmin"),
-            label: "Super Admin Portal",
-            scope: "SUPER_ADMIN" as UserRole,
-          },
-        ]
+        {
+          href: getPortalUrl("superadmin"),
+          label: "Super Admin Portal",
+          scope: "SUPER_ADMIN" as UserRole,
+        },
+      ]
       : []),
   ];
 
@@ -261,65 +261,65 @@ export function PortalShell({
           <nav style={{ display: "grid", gap: 4 }}>
             {navItems && navItems.length > 0
               ? navItems.map((item) => {
-                  const isActive = item.key === activeNavKey;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      className="irsspl-sidebar-item"
-                      onClick={() => {
-                        onSelectNav?.(item.key);
-                        setMobileNavOpen(false);
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        width: "100%",
-                        minHeight: 40,
-                        textAlign: "left",
-                        padding: "9px 12px",
-                        borderRadius: 8,
-                        border: "none",
-                        borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
-                        backgroundColor: isActive ? "#202929" : "transparent",
-                        color: "#FFFFFF",
-                        fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
-                        fontSize: "0.84rem",
-                        fontWeight: isActive ? 700 : 500,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })
+                const isActive = item.key === activeNavKey;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className="irsspl-sidebar-item"
+                    onClick={() => {
+                      onSelectNav?.(item.key);
+                      setMobileNavOpen(false);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      width: "100%",
+                      minHeight: 40,
+                      textAlign: "left",
+                      padding: "9px 12px",
+                      borderRadius: 8,
+                      border: "none",
+                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
+                      backgroundColor: isActive ? "#202929" : "transparent",
+                      color: "#FFFFFF",
+                      fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+                      fontSize: "0.84rem",
+                      fontWeight: isActive ? 700 : 500,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })
               : portalLinks.map((pl) => {
-                  const isActive = pl.scope !== undefined && pl.scope === portalScope;
-                  return (
-                    <a
-                      key={pl.label}
-                      href={pl.href}
-                      className="irsspl-sidebar-item"
-                      onClick={() => setMobileNavOpen(false)}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        minHeight: 40,
-                        padding: "9px 12px",
-                        borderRadius: 8,
-                        borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
-                        backgroundColor: isActive ? "#202929" : "transparent",
-                        color: "#FFFFFF",
-                        textDecoration: "none",
-                        fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
-                        fontSize: "0.84rem",
-                        fontWeight: isActive ? 700 : 500,
-                      }}
-                    >
-                      {pl.label}
-                    </a>
-                  );
-                })}
+                const isActive = pl.scope !== undefined && pl.scope === portalScope;
+                return (
+                  <a
+                    key={pl.label}
+                    href={pl.href}
+                    className="irsspl-sidebar-item"
+                    onClick={() => setMobileNavOpen(false)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      minHeight: 40,
+                      padding: "9px 12px",
+                      borderRadius: 8,
+                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
+                      backgroundColor: isActive ? "#202929" : "transparent",
+                      color: "#FFFFFF",
+                      textDecoration: "none",
+                      fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+                      fontSize: "0.84rem",
+                      fontWeight: isActive ? 700 : 500,
+                    }}
+                  >
+                    {pl.label}
+                  </a>
+                );
+              })}
           </nav>
         </div>
 
@@ -891,7 +891,7 @@ export function ProtectedPortalGate({
 
   const handleLogout = async () => {
     if (token) {
-      await logoutSession(token).catch(() => {});
+      await logoutSession(token).catch(() => { });
     }
     window.localStorage.removeItem(storageKey);
     setToken(null);
@@ -1077,8 +1077,8 @@ export function ProtectedPortalGate({
                     expectedRole === "SUPER_ADMIN"
                       ? "Email Address (superadmin@irsspl.in)"
                       : expectedRole === "ADMIN"
-                      ? "Email Address (admin@irsspl.in)"
-                      : "User ID or Email (e.g. IRSSPL-ST-000001)"
+                        ? "Email Address (admin@irsspl.in)"
+                        : "User ID or Email (e.g. IRSSPL-ST-000001)"
                   }
                   style={{
                     width: "100%",
