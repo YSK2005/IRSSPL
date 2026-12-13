@@ -546,40 +546,44 @@ function StudentWorkspace({
             label: "Top Win",
             value: topWinLabel,
             sub: `${activeCerts.length} verified`,
-            bg: "linear-gradient(135deg, rgba(255, 118, 61, 0.94), rgba(244, 81, 11, 0.92))",
+            bg: "linear-gradient(135deg, #FF8A4C 0%, #F4510B 48%, #FF6E2E 76%, #D94200 100%)",
             fg: "#000000",
-            subColor: "#202929",
-            border: "1px solid rgba(255, 255, 255, 0.35)",
+            subColor: "#1E2626",
+            border: "1px solid rgba(255, 255, 255, 0.48)",
+            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.58), 0 12px 28px rgba(244, 81, 11, 0.22)",
             icon: "★",
           },
           {
             label: "Membership",
             value: membership?.status ?? profile?.account_status ?? "PENDING",
             sub: membership?.card_number || activeCode,
-            bg: "rgba(48, 59, 59, 0.88)",
+            bg: "linear-gradient(135deg, #4B5858 0%, #303B3B 46%, #414F4F 74%, #202929 100%)",
             fg: "#FFFFFF",
-            subColor: "#C5CECA",
-            border: "1px solid rgba(243, 240, 232, 0.2)",
+            subColor: "#D5DCDD",
+            border: "1px solid rgba(226, 232, 236, 0.28)",
+            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 28px rgba(32, 41, 41, 0.18)",
             icon: "ID",
           },
           {
             label: "Attendance Rate",
             value: `${attendancePct}%`,
             sub: `${training?.attendance.length ?? 0} sessions`,
-            bg: "rgba(48, 59, 59, 0.88)",
+            bg: "linear-gradient(135deg, #4B5858 0%, #303B3B 46%, #414F4F 74%, #202929 100%)",
             fg: "#FFFFFF",
-            subColor: "#C5CECA",
-            border: "1px solid rgba(243, 240, 232, 0.2)",
+            subColor: "#D5DCDD",
+            border: "1px solid rgba(226, 232, 236, 0.28)",
+            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 28px rgba(32, 41, 41, 0.18)",
             icon: "✓",
           },
           {
             label: "Personal Best",
             value: bestTimeLabel,
             sub: `${analytics?.training_timings.length ?? 0} runs`,
-            bg: "rgba(48, 59, 59, 0.88)",
+            bg: "linear-gradient(135deg, #4B5858 0%, #303B3B 46%, #414F4F 74%, #202929 100%)",
             fg: "#FFFFFF",
-            subColor: "#C5CECA",
-            border: "1px solid rgba(243, 240, 232, 0.2)",
+            subColor: "#D5DCDD",
+            border: "1px solid rgba(226, 232, 236, 0.28)",
+            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 28px rgba(32, 41, 41, 0.18)",
             icon: "⏱",
           },
         ];
@@ -611,14 +615,12 @@ function StudentWorkspace({
                       background: sc.bg,
                       color: sc.fg,
                       border: sc.border,
-                      backdropFilter: "blur(12px) saturate(140%)",
-                      WebkitBackdropFilter: "blur(12px) saturate(140%)",
                       borderRadius: 16,
                       padding: "16px 18px",
                       display: "grid",
                       gap: 14,
                       alignContent: "space-between",
-                      boxShadow: "0 12px 28px rgba(32, 41, 41, 0.14)",
+                      boxShadow: sc.shadow,
                     }}
                   >
                     <div
@@ -626,8 +628,10 @@ function StudentWorkspace({
                         width: 38,
                         height: 38,
                         borderRadius: "50%",
-                        background: "#FFFFFF",
+                        background: "linear-gradient(145deg, #FFFFFF 0%, #E4E7EB 100%)",
                         color: "#303B3B",
+                        border: "1px solid rgba(255, 255, 255, 0.85)",
+                        boxShadow: "0 4px 10px rgba(0, 0, 0, 0.16)",
                         display: "grid",
                         placeItems: "center",
                         fontWeight: 800,
@@ -663,13 +667,13 @@ function StudentWorkspace({
               {/* Right Card: Progress Bars + Graph */}
               <div
                 style={{
-                  background: "#FFFFFF",
-                  border: "1px solid #DDDCD5",
+                  background: "linear-gradient(145deg, #FFFFFF 0%, #F3F5F7 56%, #FFFFFF 100%)",
+                  border: "1px solid #D4D8DE",
                   borderRadius: 16,
                   padding: 18,
                   display: "grid",
                   gap: 14,
-                  boxShadow: "0 8px 20px rgba(32, 41, 41, 0.05)",
+                  boxShadow: "inset 0 1px 0 #FFFFFF, 0 10px 26px rgba(32, 41, 41, 0.08)",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -730,13 +734,13 @@ function StudentWorkspace({
             >
               <div
                 style={{
-                  background: "#FFFFFF",
-                  border: "1px solid #DDDCD5",
+                  background: "linear-gradient(145deg, #FFFFFF 0%, #F3F5F7 56%, #FFFFFF 100%)",
+                  border: "1px solid #D4D8DE",
                   borderRadius: 16,
                   padding: 18,
                   display: "grid",
                   gap: 12,
-                  boxShadow: "0 8px 20px rgba(32, 41, 41, 0.05)",
+                  boxShadow: "inset 0 1px 0 #FFFFFF, 0 10px 26px rgba(32, 41, 41, 0.08)",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -775,13 +779,13 @@ function StudentWorkspace({
 
               <div
                 style={{
-                  background: "#FFFFFF",
-                  border: "1px solid #DDDCD5",
+                  background: "linear-gradient(145deg, #FFFFFF 0%, #F3F5F7 56%, #FFFFFF 100%)",
+                  border: "1px solid #D4D8DE",
                   borderRadius: 16,
                   padding: 18,
                   display: "grid",
                   gap: 12,
-                  boxShadow: "0 8px 20px rgba(32, 41, 41, 0.05)",
+                  boxShadow: "inset 0 1px 0 #FFFFFF, 0 10px 26px rgba(32, 41, 41, 0.08)",
                 }}
               >
                 <strong style={{ fontSize: "1rem", color: "#303B3B" }}>Quick Overview</strong>
