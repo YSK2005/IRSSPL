@@ -1,0 +1,46 @@
+:root {
+  --primary: #C40018;
+  --primary-hover: #8B0015;
+  --primary-highlight: #E60023;
+
+  --white: #FFFFFF;
+  --off-white: #F8F9FA;
+
+  --black: #000000;
+  --soft-black: #121212;
+
+  --silver: #C0C0C0;
+  --platinum: #E5E7EB;
+  --steel: #8C9199;
+  --graphite: #292D32;
+
+  --background: #FFFFFF;
+  --background-secondary: #F8F9FA;
+  --background-dark: #121212;
+
+  --surface: #FFFFFF;
+  --surface-dark: #292D32;
+
+  --text-primary: #000000;
+  --text-secondary: #52525B;
+  --text-inverse: #FFFFFF;
+
+  --border: #E5E7EB;
+  --border-metallic: #C0C0C0;
+
+  --gradient-silver: linear-gradient(
+    135deg, #8C9199, #E5E7EB, #FFFFFF, #C0C0C0
+  );
+
+  --gradient-red: linear-gradient(
+    135deg, #E60023, #C40018, #8B0015
+  );
+
+  --gradient-dark: linear-gradient(
+    135deg, #292D32, #121212, #000000
+  );
+
+  --gradient-white: linear-gradient(
+    135deg, #FFFFFF, #F8F9FA, #E5E7EB
+  );
+}

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -53,9 +53,9 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid #d9dadd",
-  background: "#edeef0",
-  color: "#111111",
+  border: "1px solid #E5E7EB",
+  background: "#F8F9FA",
+  color: "#000000",
   fontSize: "0.9rem",
   boxSizing: "border-box",
 };
@@ -64,7 +64,7 @@ const btnStyle: React.CSSProperties = {
   padding: "9px 16px",
   borderRadius: 999,
   border: "none",
-  background: "#3772df",
+  background: "#C40018",
   color: "#ffffff",
   fontWeight: 700,
   fontSize: "0.86rem",
@@ -342,7 +342,7 @@ function SuperAdminWorkspace({
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
             Governance Console Â· {user.full_name}
           </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#48494a" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#52525B" }}>
             MFA Verified: <strong>{user.mfa_verified ? "Yes" : "No"}</strong> Â· User ID:{" "}
             <strong>{user.user_code}</strong>
           </p>
@@ -357,7 +357,7 @@ function SuperAdminWorkspace({
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#d92d20",
+            color: "#C40018",
             padding: "10px 14px",
             borderRadius: 10,
             fontWeight: 600,
@@ -402,13 +402,13 @@ function SuperAdminWorkspace({
             <div
               key={label}
               style={{
-                background: "#edeef0",
-                border: "1px solid #d9dadd",
+                background: "#F8F9FA",
+                border: "1px solid #E5E7EB",
                 borderRadius: 14,
                 padding: 14,
               }}
             >
-              <div style={{ fontSize: "0.78rem", color: "#48494a", fontWeight: 600 }}>
+              <div style={{ fontSize: "0.78rem", color: "#52525B", fontWeight: 600 }}>
                 {label}
               </div>
               <div style={{ fontSize: "1.45rem", fontWeight: 800, marginTop: 4 }}>{val}</div>
@@ -425,7 +425,7 @@ function SuperAdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -506,15 +506,15 @@ function SuperAdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#edeef0",
-                  border: "1px solid #d9dadd",
+                  background: "#F8F9FA",
+                  border: "1px solid #E5E7EB",
                 }}
               >
                 <div>
                   <strong>
                     {a.code} â€” {a.name}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                     {a.city}, {a.district}, {a.state} Â· Capacity {a.capacity} Â· Status:{" "}
                     <strong>{a.status}</strong>
                   </div>
@@ -548,7 +548,7 @@ function SuperAdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -572,7 +572,7 @@ function SuperAdminWorkspace({
               Create Central Admin
             </button>
             <div style={{ gridColumn: "1 / -1", display: "grid", gap: 8, marginTop: 4 }}>
-              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#111111" }}>
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#000000" }}>
                 Quick-Assign Central Admin Task Allocation Presets (IRSSPL v1.1)
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -585,9 +585,9 @@ function SuperAdminWorkspace({
                     }
                     style={{
                       borderRadius: 999,
-                      border: "1px solid #d9dadd",
+                      border: "1px solid #E5E7EB",
                       background: "#FFFFFF",
-                      color: "#111111",
+                      color: "#000000",
                       padding: "6px 12px",
                       fontSize: "0.78rem",
                       fontWeight: 600,
@@ -609,7 +609,7 @@ function SuperAdminWorkspace({
                         alignItems: "center",
                         gap: 6,
                         fontSize: "0.8rem",
-                        color: "#111111",
+                        color: "#000000",
                         cursor: "pointer",
                       }}
                     >
@@ -638,18 +638,18 @@ function SuperAdminWorkspace({
                 style={{
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#edeef0",
-                  border: "1px solid #d9dadd",
+                  background: "#F8F9FA",
+                  border: "1px solid #E5E7EB",
                 }}
               >
                 <strong>
                   {ad.user_code} Â· {ad.full_name}
                 </strong>{" "}
-                <span style={{ fontSize: "0.84rem", color: "#48494a" }}>
+                <span style={{ fontSize: "0.84rem", color: "#52525B" }}>
                   ({ad.email || "no-email"}) Â· {ad.status} Â· MFA:{" "}
                   {ad.mfa_enabled ? "Enabled" : "Pending"}
                 </span>
-                <div style={{ fontSize: "0.8rem", color: "#48494a", marginTop: 4 }}>
+                <div style={{ fontSize: "0.8rem", color: "#52525B", marginTop: 4 }}>
                   Permissions: {Object.keys(ad.permissions).join(", ") || "None"}
                 </div>
               </div>
@@ -666,7 +666,7 @@ function SuperAdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -730,14 +730,14 @@ function SuperAdminWorkspace({
                   alignItems: "center",
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#edeef0",
+                  background: "#F8F9FA",
                 }}
               >
                 <div>
                   <strong>
                     {fp.plan_code} â€” {fp.title}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                     {fp.applies_to} Â· {fp.currency} {(fp.amount_minor / 100).toFixed(2)} (
                     {fp.billing_cycle}) Â· {fp.is_active ? "ACTIVE" : "INACTIVE"}
                   </div>
@@ -767,7 +767,7 @@ function SuperAdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -815,14 +815,14 @@ function SuperAdminWorkspace({
                   alignItems: "center",
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#edeef0",
+                  background: "#F8F9FA",
                 }}
               >
                 <div>
                   <strong>
                     {rb.version_code} â€” {rb.title}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                     {rb.discipline} Â· Status: <strong>{rb.status}</strong>
                   </div>
                 </div>
@@ -853,7 +853,7 @@ function SuperAdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -893,10 +893,10 @@ function SuperAdminWorkspace({
             {settings.map((s) => (
               <div
                 key={s.setting_key}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#edeef0" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
               >
                 <strong>{s.setting_key}</strong>: <code>{JSON.stringify(s.setting_value)}</code>
-                <div style={{ fontSize: "0.8rem", color: "#48494a" }}>{s.description}</div>
+                <div style={{ fontSize: "0.8rem", color: "#52525B" }}>{s.description}</div>
               </div>
             ))}
           </div>
@@ -921,7 +921,7 @@ function SuperAdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -960,7 +960,7 @@ function SuperAdminWorkspace({
             </button>
           </form>
 
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", background: "#edeef0", padding: 14, borderRadius: 14 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", background: "#F8F9FA", padding: 14, borderRadius: 14 }}>
             <input
               placeholder="Period Code (YYYY-MM)"
               style={{ ...inputStyle, width: 180 }}
@@ -984,7 +984,7 @@ function SuperAdminWorkspace({
           <div style={{ display: "grid", gap: 8 }}>
             <strong>Category Templates ({templates.length})</strong>
             {templates.map((t) => (
-              <div key={t.template_id} style={{ padding: "8px 12px", borderRadius: 10, background: "#edeef0", fontSize: "0.84rem" }}>
+              <div key={t.template_id} style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}>
                 <strong>{t.template_code}</strong> â€” {t.name} ({t.age_group} Â· {t.skate_type} Â· {t.default_distance_m}m)
               </div>
             ))}
@@ -1001,7 +1001,7 @@ function SuperAdminWorkspace({
                     alignItems: "center",
                     padding: "10px 14px",
                     borderRadius: 12,
-                    background: "#edeef0",
+                    background: "#F8F9FA",
                   }}
                 >
                   <div>
@@ -1034,7 +1034,7 @@ function SuperAdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#edeef0",
+                  background: "#F8F9FA",
                 }}
               >
                 <div>
@@ -1067,7 +1067,7 @@ function SuperAdminWorkspace({
                     alignItems: "center",
                     padding: "10px 14px",
                     borderRadius: 12,
-                    background: "#edeef0",
+                    background: "#F8F9FA",
                   }}
                 >
                   <div>
@@ -1101,7 +1101,7 @@ function SuperAdminWorkspace({
       {tab === "approvals" && (
         <div style={{ display: "grid", gap: 8 }}>
           {approvals.length === 0 ? (
-            <p style={{ margin: 0, color: "#48494a" }}>No approval tasks recorded yet.</p>
+            <p style={{ margin: 0, color: "#52525B" }}>No approval tasks recorded yet.</p>
           ) : (
             approvals.map((ap) => (
               <div
@@ -1114,14 +1114,14 @@ function SuperAdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#edeef0",
+                  background: "#F8F9FA",
                 }}
               >
                 <div>
                   <strong>
                     {ap.task_type} ({ap.object_id})
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                     Status: <strong>{ap.status}</strong> Â· Version {ap.version}
                     {ap.decision_reason ? ` Â· ${ap.decision_reason}` : ""}
                   </div>
@@ -1146,7 +1146,7 @@ function SuperAdminWorkspace({
                     </button>
                     <button
                       type="button"
-                      style={{ ...btnStyle, background: "#d92d20" }}
+                      style={{ ...btnStyle, background: "#C40018" }}
                       onClick={() =>
                         void superAdminApi
                           .decideApproval(
@@ -1179,8 +1179,8 @@ function SuperAdminWorkspace({
               gap: 10,
               padding: "12px 16px",
               borderRadius: 14,
-              background: "#edeef0",
-              border: "1px solid #d9dadd",
+              background: "#F8F9FA",
+              border: "1px solid #E5E7EB",
             }}
           >
             <div style={{ fontSize: "0.86rem" }}>
@@ -1215,9 +1215,9 @@ function SuperAdminWorkspace({
                 type="button"
                 style={{
                   ...btnStyle,
-                  background: "#edeef0",
-                  color: "#3772df",
-                  border: "1px solid #d9dadd",
+                  background: "#F8F9FA",
+                  color: "#C40018",
+                  border: "1px solid #E5E7EB",
                 }}
                 onClick={() => {
                   const rows = [
@@ -1255,12 +1255,12 @@ function SuperAdminWorkspace({
               style={{
                 padding: "10px 14px",
                 borderRadius: 12,
-                background: "#edeef0",
+                background: "#F8F9FA",
                 fontSize: "0.85rem",
               }}
             >
               <strong>{log.action}</strong> Â· {log.entity_type}:{log.entity_id}
-              <div style={{ color: "#48494a", fontSize: "0.78rem", marginTop: 2 }}>
+              <div style={{ color: "#52525B", fontSize: "0.78rem", marginTop: 2 }}>
                 {log.created_at} Â· {JSON.stringify(log.details)}
               </div>
             </div>

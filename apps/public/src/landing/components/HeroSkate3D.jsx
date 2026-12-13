@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
 import { createSkateMaterials } from "./skateMaterials";
@@ -74,8 +74,8 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
     scene.environmentIntensity = 0.65;
     room.dispose();
     pmrem.dispose();
-    scene.add(new THREE.HemisphereLight(0xfff5e7, 0x6b5b4c, 0.5));
-    const keyLight = new THREE.DirectionalLight(0xfff5e7, 2.5);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8c9199, 0.5));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
     keyLight.position.set(-3.5, 5.5, 5);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -242,21 +242,21 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
           <ellipse cx="230" cy="274" rx="165" ry="22" fill="rgba(20,20,20,0.16)" />
           {/* Left skate fallback */}
           <g transform="translate(55,34) scale(0.78)">
-            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#E8D5BC" stroke="#5C1E2E" strokeWidth="3" />
-            <rect x="86" y="176" width="154" height="14" rx="4" fill="#5C1E2E" />
-            <circle cx="106" cy="214" r="24" fill="#611E2F" stroke="#231B1D" strokeWidth="3" />
-            <circle cx="106" cy="214" r="12" fill="#E8D5BC" />
-            <circle cx="216" cy="214" r="24" fill="#611E2F" stroke="#231B1D" strokeWidth="3" />
-            <circle cx="216" cy="214" r="12" fill="#E8D5BC" />
+            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#FFFFFF" stroke="#C40018" strokeWidth="3" />
+            <rect x="86" y="176" width="154" height="14" rx="4" fill="#C40018" />
+            <circle cx="106" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
+            <circle cx="106" cy="214" r="12" fill="#FFFFFF" />
+            <circle cx="216" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
+            <circle cx="216" cy="214" r="12" fill="#FFFFFF" />
           </g>
           {/* Right skate fallback */}
           <g transform="translate(225,22) rotate(-12) scale(0.78)">
-            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#E8D5BC" stroke="#5C1E2E" strokeWidth="3" />
-            <rect x="86" y="176" width="154" height="14" rx="4" fill="#5C1E2E" />
-            <circle cx="106" cy="214" r="24" fill="#611E2F" stroke="#231B1D" strokeWidth="3" />
-            <circle cx="106" cy="214" r="12" fill="#E8D5BC" />
-            <circle cx="216" cy="214" r="24" fill="#611E2F" stroke="#231B1D" strokeWidth="3" />
-            <circle cx="216" cy="214" r="12" fill="#E8D5BC" />
+            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#FFFFFF" stroke="#C40018" strokeWidth="3" />
+            <rect x="86" y="176" width="154" height="14" rx="4" fill="#C40018" />
+            <circle cx="106" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
+            <circle cx="106" cy="214" r="12" fill="#FFFFFF" />
+            <circle cx="216" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
+            <circle cx="216" cy="214" r="12" fill="#FFFFFF" />
           </g>
         </svg>
       </div>
@@ -285,3 +285,4 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
     />
   );
 }
+

@@ -207,9 +207,45 @@ export default function App() {
         {/* 1. Gridded Paper Hero */}
         <div id="hero">
         <section className="hero-section paper-grid">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1440 900"
+            preserveAspectRatio="none"
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              pointerEvents: "none",
+              zIndex: 1,
+            }}
+          >
+            <defs>
+              <linearGradient id="irssplRedArc" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#E60023" />
+                <stop offset="55%" stopColor="#C40018" />
+                <stop offset="100%" stopColor="#8B0015" />
+              </linearGradient>
+              <linearGradient id="irssplSilverArc" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#8C9199" />
+                <stop offset="50%" stopColor="#FFFFFF" />
+                <stop offset="100%" stopColor="#C0C0C0" />
+              </linearGradient>
+            </defs>
+            <path d="M -40 240 Q 160 170 360 0 L 290 0 Q 120 135 -40 195 Z" fill="url(#irssplRedArc)" opacity="0.9" />
+            <path d="M -40 198 Q 125 138 295 0 L 283 0 Q 118 130 -40 188 Z" fill="url(#irssplSilverArc)" opacity="0.95" />
+            <path d="M 1060 900 Q 1260 760 1480 560 L 1480 630 Q 1295 795 1135 900 Z" fill="url(#irssplRedArc)" opacity="0.9" />
+            <path d="M 1040 900 Q 1248 750 1480 545 L 1480 560 Q 1260 760 1060 900 Z" fill="url(#irssplSilverArc)" opacity="0.95" />
+          </svg>
           <h1 className={`hero-headline-split ${logoDrawing ? "dimmed" : ""}`}>
-            <span className="hero-headline-left">{siteConfig.hero.headlineLine1}</span>
-            <span className="hero-headline-right">{siteConfig.hero.headlineLine2}</span>
+            <span className="hero-headline-left">
+              <span style={{ color: "#000000" }}>It </span>
+              <span style={{ color: "#C40018", fontStyle: "italic" }}>begins</span>
+            </span>
+            <span className="hero-headline-right">
+              <span style={{ color: "#000000" }}>with a </span>
+              <span style={{ color: "#C40018", fontStyle: "italic" }}>roll</span>
+            </span>
           </h1>
 
           <div className="hero-stage">

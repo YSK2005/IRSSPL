@@ -1,14 +1,14 @@
-:root {
-  --paper: #9ea9a0;
-  --paper-alt: #efe6d8;
-  --grid-line: rgba(242, 233, 219, 0.34);
-  --grid-line-dark: rgba(232, 213, 188, 0.12);
-  --ink: #4a1422;
-  --muted-ash: #e8d5bc;
-  --terracotta: #5c1e2e;
-  --mint: #b4bfb5;
-  --accent-lime: #e8d5bc;
-  --gray-text: #6b2d3d;
+﻿:root {
+  --paper: #F8F9FA;
+  --paper-alt: #FFFFFF;
+  --grid-line: rgba(140, 145, 153, 0.22);
+  --grid-line-dark: rgba(192, 192, 192, 0.14);
+  --ink: #000000;
+  --muted-ash: #E5E7EB;
+  --terracotta: #C40018;
+  --mint: #C0C0C0;
+  --accent-lime: #E60023;
+  --gray-text: #52525B;
   --font-serif: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "Space Mono", ui-monospace, monospace;
@@ -65,21 +65,22 @@ button {
   border: 0;
 }
 
-/* Tactile paper grid background */
+/* Tactile metallic silver & grey grid background */
 .paper-grid {
   background-color: var(--paper);
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 72px 72px;
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, #FFFFFF 0%, #E5E7EB 58%, #C0C0C0 100%);
+  background-size: 72px 72px, 72px 72px, 100% 100%;
 }
 
 .dark-grid {
-  background-color: #1c1416;
+  background-color: #121212;
   color: var(--paper-alt);
   background-image:
-    linear-gradient(to right, rgba(232, 213, 188, 0.12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(232, 213, 188, 0.12) 1px, transparent 1px);
+    linear-gradient(to right, rgba(192, 192, 192, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(192, 192, 192, 0.14) 1px, transparent 1px);
   background-size: 72px 72px;
 }
 
@@ -478,7 +479,7 @@ button {
   z-index: 2;
   padding: 5px 10px;
   border-radius: 9999px;
-  background: rgba(74, 20, 34, 0.84);
+  background: rgba(0, 0, 0, 0.84);
   color: var(--paper-alt);
   font-family: var(--font-mono);
   font-size: 0.72rem;
@@ -765,7 +766,7 @@ button {
   bottom: 10px;
   padding: 5px 10px;
   border-radius: 9999px;
-  background: rgba(74, 20, 34, 0.86);
+  background: rgba(0, 0, 0, 0.86);
   color: var(--paper-alt);
   font-family: var(--font-mono);
   font-size: 0.72rem;
@@ -1221,3 +1222,4 @@ button {
     animation-duration: 0.01ms !important;
   }
 }
+

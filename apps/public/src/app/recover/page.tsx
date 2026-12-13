@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -83,7 +83,7 @@ export default function RecoverAccountPage() {
             role="alert"
             style={{
               background: "#fef2f2",
-              color: "#d92d20",
+              color: "#C40018",
               padding: "10px 14px",
               borderRadius: 12,
               fontSize: "0.88rem",
@@ -197,12 +197,12 @@ export default function RecoverAccountPage() {
           </form>
         )}
 
-        <div style={{ fontSize: "0.84rem", color: "#48494a", textAlign: "center" }}>
-          <Link href="/login" style={{ color: "#3772df", fontWeight: 700 }}>
+        <div style={{ fontSize: "0.84rem", color: "#52525B", textAlign: "center" }}>
+          <Link href="/login" style={{ color: "#C40018", fontWeight: 700 }}>
             Back to Member Login
           </Link>{" "}
           Â·{" "}
-          <Link href="/register/status" style={{ color: "#3772df", fontWeight: 700 }}>
+          <Link href="/register/status" style={{ color: "#C40018", fontWeight: 700 }}>
             Check Application Status
           </Link>
         </div>

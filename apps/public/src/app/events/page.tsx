@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -79,8 +79,8 @@ export default function PublicEventsAndResultsPage() {
                 style={{
                   padding: "8px 14px",
                   borderRadius: 999,
-                  border: "1.5px solid #3772df",
-                  color: "#111111",
+                  border: "1.5px solid #C40018",
+                  color: "#000000",
                   textDecoration: "none",
                   fontWeight: 700,
                   fontSize: "0.82rem",
@@ -92,17 +92,17 @@ export default function PublicEventsAndResultsPage() {
           </div>
           <div style={{ display: "grid", gap: 8, marginTop: 14 }}>
             {competitions.length === 0 ? (
-              <p style={{ margin: 0, color: "#48494a" }}>No published competitions yet.</p>
+              <p style={{ margin: 0, color: "#52525B" }}>No published competitions yet.</p>
             ) : (
               competitions.map((c) => (
                 <div
                   key={c.event_id}
-                  style={{ padding: "10px 14px", borderRadius: 12, background: "#edeef0" }}
+                  style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
                 >
                   <strong>
                     {c.event_code} â€” {c.title}
                   </strong>
-                  <div style={{ fontSize: "0.84rem", color: "#48494a" }}>
+                  <div style={{ fontSize: "0.84rem", color: "#52525B" }}>
                     {c.venue} Â· Tier: {c.event_tier} Â· Status: <strong>{c.status}</strong>
                   </div>
                 </div>
@@ -121,17 +121,17 @@ export default function PublicEventsAndResultsPage() {
           <div style={cardStyle}>
             <h2 style={{ marginTop: 0, fontSize: "1.15rem" }}>Verified Final Results</h2>
             {results.length === 0 ? (
-              <p style={{ margin: 0, color: "#48494a" }}>No finalized results published yet.</p>
+              <p style={{ margin: 0, color: "#52525B" }}>No finalized results published yet.</p>
             ) : (
               results.map((r) => (
                 <div
                   key={r.result_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#edeef0", marginBottom: 8 }}
+                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", marginBottom: 8 }}
                 >
                   <strong>
                     #{r.position} {r.athlete_name} ({r.athlete_code})
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                     {r.category} Â· {(r.official_time_ms / 1000).toFixed(2)}s Â· {r.points} pts
                   </div>
                 </div>
@@ -143,7 +143,7 @@ export default function PublicEventsAndResultsPage() {
             <h2 style={{ marginTop: 0, fontSize: "1.15rem" }}>Academy & Individual Standings</h2>
             {academyStandings.length > 0 && (
               <div style={{ marginBottom: 12 }}>
-                <strong style={{ fontSize: "0.84rem", color: "#48494a" }}>Academy Standings</strong>
+                <strong style={{ fontSize: "0.84rem", color: "#52525B" }}>Academy Standings</strong>
                 {academyStandings.map((a) => (
                   <div key={a.ranking_id} style={{ fontSize: "0.86rem", marginTop: 4 }}>
                     #{a.rank_position} <strong>{a.subject_name}</strong> Â· {a.points} pts (G:{a.gold}{" "}
@@ -153,7 +153,7 @@ export default function PublicEventsAndResultsPage() {
               </div>
             )}
             {rankings.length === 0 ? (
-              <p style={{ margin: 0, color: "#48494a" }}>Rankings appear after final results.</p>
+              <p style={{ margin: 0, color: "#52525B" }}>Rankings appear after final results.</p>
             ) : (
               rankings.map((rk) => (
                 <div key={rk.ranking_id} style={{ fontSize: "0.86rem", marginTop: 4 }}>
@@ -187,9 +187,9 @@ export default function PublicEventsAndResultsPage() {
               </button>
             </div>
           </form>
-          {certError && <p style={{ color: "#d92d20", fontWeight: 700 }}>{certError}</p>}
+          {certError && <p style={{ color: "#C40018", fontWeight: 700 }}>{certError}</p>}
           {certResult && (
-            <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: "#edeef0" }}>
+            <div style={{ marginTop: 12, padding: 12, borderRadius: 12, background: "#F8F9FA" }}>
               <strong>{certResult.valid ? "VALID CERTIFICATE" : `INVALID (${certResult.status})`}</strong>{" "}
               Â· {certResult.athlete_name} ({certResult.athlete_code}) Â· {certResult.medal} â€”{" "}
               {certResult.category}
@@ -205,7 +205,7 @@ export default function PublicEventsAndResultsPage() {
                 <strong>
                   [{a.category}] {a.title}
                 </strong>
-                <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "#48494a" }}>
+                <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "#52525B" }}>
                   {a.summary}
                 </p>
               </div>

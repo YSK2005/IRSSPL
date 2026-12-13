@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 
 /**
@@ -116,7 +116,7 @@ export default function ShowcaseVisual({
           <circle cx="195" cy="116" r="10" fill="#abcb41" />
           <circle cx="238" cy="144" r="7" fill="#eae6e5" />
           <text x="26" y="232" fill="#eae6e5" fontFamily="Space Mono, monospace" fontSize="11">
-            IRSSPL · {metric}
+            IRSSPL Â· {metric}
           </text>
         </svg>
       </div>
@@ -152,7 +152,7 @@ export default function ShowcaseVisual({
             strokeLinecap="round"
           />
           <text x="24" y="234" fill="#c4dec9" fontFamily="Space Mono, monospace" fontSize="11">
-            INDOOR RHYTHM · {metric}
+            INDOOR RHYTHM Â· {metric}
           </text>
         </svg>
       </div>
@@ -193,9 +193,10 @@ export default function ShowcaseVisual({
         <circle cx="158" cy="204" r="6" fill="#faf8f5" />
         <circle cx="256" cy="204" r="6" fill="#faf8f5" />
         <text x="24" y="236" fill="#141414" fontFamily="Space Mono, monospace" fontSize="11">
-          PARK GEOMETRY · {metric}
+          PARK GEOMETRY Â· {metric}
         </text>
       </svg>
     </div>
   );
 }
+

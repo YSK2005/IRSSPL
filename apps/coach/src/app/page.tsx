@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -63,9 +63,9 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid #d9dadd",
-  background: "#edeef0",
-  color: "#111111",
+  border: "1px solid #E5E7EB",
+  background: "#F8F9FA",
+  color: "#000000",
   fontSize: "0.9rem",
   boxSizing: "border-box",
 };
@@ -74,7 +74,7 @@ const btnStyle: React.CSSProperties = {
   padding: "9px 15px",
   borderRadius: 999,
   border: "none",
-  background: "#3772df",
+  background: "#C40018",
   color: "#ffffff",
   fontWeight: 700,
   fontSize: "0.84rem",
@@ -421,7 +421,7 @@ function CoachWorkspace({
       >
         <div>
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>Coach Workspace Â· {user.full_name}</h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#48494a" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#52525B" }}>
             User ID: <strong>{user.user_code}</strong> Â· Verification:{" "}
             <strong>{overview?.verification_status || user.status}</strong>
           </p>
@@ -436,7 +436,7 @@ function CoachWorkspace({
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#d92d20",
+            color: "#C40018",
             padding: "10px 14px",
             borderRadius: 10,
             fontWeight: 600,
@@ -495,13 +495,13 @@ function CoachWorkspace({
                 <div
                   key={k}
                   style={{
-                    background: "#edeef0",
-                    border: "1px solid #d9dadd",
+                    background: "#F8F9FA",
+                    border: "1px solid #E5E7EB",
                     borderRadius: 14,
                     padding: 14,
                   }}
                 >
-                  <div style={{ fontSize: "0.78rem", color: "#48494a", fontWeight: 600 }}>{k}</div>
+                  <div style={{ fontSize: "0.78rem", color: "#52525B", fontWeight: 600 }}>{k}</div>
                   <div style={{ fontSize: "1.35rem", fontWeight: 800, marginTop: 4 }}>{v}</div>
                 </div>
               ))}
@@ -512,7 +512,7 @@ function CoachWorkspace({
             <div style={{ display: "grid", gap: 8 }}>
               <h3 style={{ margin: "4px 0", fontSize: "1rem" }}>Assigned Batches</h3>
               {batches.length === 0 ? (
-                <p style={{ margin: 0, color: "#48494a" }}>
+                <p style={{ margin: 0, color: "#52525B" }}>
                   {overview?.account_status !== "ACTIVE"
                     ? "Pending Admin verification: internal batch operations unlock once approved."
                     : "No batches assigned yet."}
@@ -521,12 +521,12 @@ function CoachWorkspace({
                 batches.map((b) => (
                   <div
                     key={b.batch_id}
-                    style={{ padding: "12px 14px", borderRadius: 12, background: "#edeef0" }}
+                    style={{ padding: "12px 14px", borderRadius: 12, background: "#F8F9FA" }}
                   >
                     <strong>
                       {b.name} ({b.category})
                     </strong>
-                    <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                       {b.schedule_summary} Â· Capacity {b.capacity}
                     </div>
                   </div>
@@ -561,7 +561,7 @@ function CoachWorkspace({
                     display: "grid",
                     gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
                     gap: 10,
-                    background: "#edeef0",
+                    background: "#F8F9FA",
                     padding: 14,
                     borderRadius: 14,
                     marginTop: 6,
@@ -634,7 +634,7 @@ function CoachWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -683,7 +683,7 @@ function CoachWorkspace({
             {attendance.map((a) => (
               <div
                 key={a.attendance_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#edeef0" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
               >
                 <strong>{a.user_code}</strong> Â· {a.batch_name} Â· {a.session_date} Â·{" "}
                 <strong>{a.status}</strong>
@@ -697,7 +697,7 @@ function CoachWorkspace({
         <div style={{ display: "grid", gap: 16 }}>
           <div
             style={{
-              background: "#3772df",
+              background: "#C40018",
               color: "#ffffff",
               padding: 20,
               borderRadius: 16,
@@ -715,14 +715,14 @@ function CoachWorkspace({
               <button
                 type="button"
                 onClick={handleStartStop}
-                style={{ ...btnStyle, background: "#edeef0", color: "#111111" }}
+                style={{ ...btnStyle, background: "#F8F9FA", color: "#000000" }}
               >
                 {running ? "Pause" : "Start"}
               </button>
               <button
                 type="button"
                 onClick={handleLap}
-                style={{ ...btnStyle, background: "#edeef0", color: "#111111" }}
+                style={{ ...btnStyle, background: "#F8F9FA", color: "#000000" }}
               >
                 Record Lap
               </button>
@@ -732,7 +732,7 @@ function CoachWorkspace({
                 style={{
                   ...btnStyle,
                   background: "transparent",
-                  border: "1.5px solid #edeef0",
+                  border: "1.5px solid #F8F9FA",
                 }}
               >
                 Reset
@@ -748,7 +748,7 @@ function CoachWorkspace({
 
           <div
             style={{
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
               display: "grid",
@@ -856,7 +856,7 @@ function CoachWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -897,7 +897,7 @@ function CoachWorkspace({
             {timings.map((t) => (
               <div
                 key={t.timing_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#edeef0" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
               >
                 <strong>{t.user_code}</strong> Â· {t.session_label} ({t.distance_m}m) Â·{" "}
                 <strong>{formatCentiseconds(t.elapsed_ms)}</strong>
@@ -951,7 +951,7 @@ function CoachWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -999,12 +999,12 @@ function CoachWorkspace({
             {assessments.map((a) => (
               <div
                 key={a.assessment_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#edeef0" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#F8F9FA" }}
               >
                 <strong>
                   {a.athlete_user_code} â€” {a.goal} ({a.rating}/10)
                 </strong>
-                <div style={{ fontSize: "0.82rem", color: "#48494a" }}>{a.feedback}</div>
+                <div style={{ fontSize: "0.82rem", color: "#52525B" }}>{a.feedback}</div>
               </div>
             ))}
           </div>
@@ -1020,9 +1020,9 @@ function CoachWorkspace({
               onError={(msg) => setError(msg)}
             />
           ) : (
-            <div style={{ background: "#edeef0", padding: 16, borderRadius: 14 }}>
+            <div style={{ background: "#F8F9FA", padding: 16, borderRadius: 14 }}>
               <strong>No Coach Membership Initiated Yet</strong>
-              <p style={{ margin: "6px 0 0", fontSize: "0.86rem", color: "#48494a" }}>
+              <p style={{ margin: "6px 0 0", fontSize: "0.86rem", color: "#52525B" }}>
                 Annual IRSSPL coach membership is activated only after verified payment.
               </p>
             </div>
@@ -1121,7 +1121,7 @@ function CoachWorkspace({
               display: "flex",
               gap: 10,
               flexWrap: "wrap",
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1154,7 +1154,7 @@ function CoachWorkspace({
               display: "flex",
               gap: 10,
               flexWrap: "wrap",
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1172,7 +1172,7 @@ function CoachWorkspace({
           </form>
 
           {medResult && (
-            <div style={{ padding: 14, borderRadius: 12, background: "#edeef0", fontSize: "0.86rem" }}>
+            <div style={{ padding: 14, borderRadius: 12, background: "#F8F9FA", fontSize: "0.86rem" }}>
               <strong>{medResult.athlete_user_code}</strong> Â· Clearance:{" "}
               <strong>{medResult.clearance_status}</strong> Â· Blood Group:{" "}
               <strong>{medResult.blood_group || "N/A"}</strong> Â· Emergency:{" "}
@@ -1189,7 +1189,7 @@ function CoachWorkspace({
           {checklists.map((c) => (
             <div
               key={c.checklist_id}
-              style={{ padding: "8px 12px", borderRadius: 10, background: "#edeef0", fontSize: "0.84rem" }}
+              style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}
             >
               <strong>{c.scope_ref}</strong> ({c.scope_type}) Â·{" "}
               <strong>{c.passed ? "PASSED" : "FAILED"}</strong> Â· by {c.inspector_user_code}
@@ -1222,7 +1222,7 @@ function CoachWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#edeef0",
+              background: "#F8F9FA",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1273,10 +1273,10 @@ function CoachWorkspace({
 
       {tab === "offline" && (
         <div style={{ display: "grid", gap: 16 }}>
-          <div style={{ background: "#edeef0", padding: 16, borderRadius: 14, display: "grid", gap: 10 }}>
+          <div style={{ background: "#F8F9FA", padding: 16, borderRadius: 14, display: "grid", gap: 10 }}>
             <strong>Offline IndexedDB Sync Queue ({offlinePending.length} pending â€” survives reload)</strong>
             {offlineCacheSummary && (
-              <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+              <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                 Cached Offline Snapshot: {offlineCacheSummary}
               </div>
             )}
@@ -1329,7 +1329,7 @@ function CoachWorkspace({
               </button>
               <button
                 type="button"
-                style={{ ...btnStyle, background: "#111111" }}
+                style={{ ...btnStyle, background: "#000000" }}
                 onClick={() =>
                   void comPrvOffApi.syncBootstrap(token).then(async (b) => {
                     await offlineCacheStore.put(`bootstrap:${user.user_code}`, b);
@@ -1349,7 +1349,7 @@ function CoachWorkspace({
             {earnings.map((er) => (
               <div
                 key={er.expense_id}
-                style={{ padding: "8px 12px", borderRadius: 10, background: "#edeef0", fontSize: "0.84rem" }}
+                style={{ padding: "8px 12px", borderRadius: 10, background: "#F8F9FA", fontSize: "0.84rem" }}
               >
                 [{er.period_code}] {er.category} Â· INR {(er.amount_minor / 100).toFixed(2)} Â·{" "}
                 {er.description} ({er.status})
@@ -1362,7 +1362,7 @@ function CoachWorkspace({
       {tab === "byoc" && (
         <div style={{ display: "grid", gap: 8 }}>
           {byocList.length === 0 ? (
-            <p style={{ margin: 0, color: "#48494a" }}>No BYOC requests assigned to you yet.</p>
+            <p style={{ margin: 0, color: "#52525B" }}>No BYOC requests assigned to you yet.</p>
           ) : (
             byocList.map((b) => (
               <div
@@ -1375,14 +1375,14 @@ function CoachWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#edeef0",
+                  background: "#F8F9FA",
                 }}
               >
                 <div>
                   <strong>
                     {b.event_code} Â· {b.athlete_user_code} ({b.category})
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  <div style={{ fontSize: "0.82rem", color: "#52525B" }}>
                     BYOC Status: <strong>{b.byoc_status}</strong>
                   </div>
                 </div>
@@ -1401,7 +1401,7 @@ function CoachWorkspace({
                     </button>
                     <button
                       type="button"
-                      style={{ ...btnStyle, background: "#d92d20" }}
+                      style={{ ...btnStyle, background: "#C40018" }}
                       onClick={() =>
                         void coachApi
                           .respondByoc(token, b.entry_id, "DECLINED")

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { publicContentApi, type CertificateVerifyResponse } from "@irsspl/shared";
@@ -58,7 +58,7 @@ export default function PublicCertificateVerifyPage() {
         </form>
 
         {error && (
-          <div style={{ ...cardStyle, background: "#fef2f2", color: "#d92d20", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#C40018", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -71,7 +71,7 @@ export default function PublicCertificateVerifyPage() {
                 padding: "5px 12px",
                 borderRadius: 999,
                 background: cert.valid ? "#E6F4EA" : "#fef2f2",
-                color: cert.valid ? "#1E6B3A" : "#d92d20",
+                color: cert.valid ? "#1E6B3A" : "#C40018",
                 fontWeight: 700,
                 fontSize: "0.84rem",
                 marginBottom: 12,
@@ -80,7 +80,7 @@ export default function PublicCertificateVerifyPage() {
               {cert.valid ? "VALID OFFICIAL CERTIFICATE" : `STATUS: ${cert.status}`}
             </div>
             <h2 style={{ margin: "0 0 8px" }}>{cert.athlete_name}</h2>
-            <div style={{ fontSize: "0.92rem", color: "#48494a", display: "grid", gap: 6 }}>
+            <div style={{ fontSize: "0.92rem", color: "#52525B", display: "grid", gap: 6 }}>
               <div>
                 <strong>Certificate Code:</strong> {cert.certificate_code}
               </div>
@@ -94,7 +94,7 @@ export default function PublicCertificateVerifyPage() {
                 <strong>Issued At:</strong> {cert.issued_at}
               </div>
               {cert.revoked_reason && (
-                <div style={{ color: "#d92d20" }}>
+                <div style={{ color: "#C40018" }}>
                   <strong>Revocation Reason:</strong> {cert.revoked_reason}
                 </div>
               )}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -110,12 +110,12 @@ export default function CraftCube3D({
     };
     updateCamera(width);
 
-    scene.add(new THREE.AmbientLight(0xfaf8f5, 2.1));
+    scene.add(new THREE.AmbientLight(0xffffff, 2.1));
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
     keyLight.position.set(-5, 8, 7);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x5c1e2e, 0.45);
+    const rimLight = new THREE.DirectionalLight(0xc40018, 0.45);
     rimLight.position.set(6, -2, -5);
     scene.add(rimLight);
 
@@ -137,11 +137,11 @@ export default function CraftCube3D({
     );
 
     const matOutline = new THREE.MeshBasicMaterial({
-      color: 0x231b1d,
+      color: 0x121212,
       side: THREE.BackSide,
     });
     const matCrease = new THREE.LineBasicMaterial({
-      color: 0xe8d5bc,
+      color: 0xe5e7eb,
       transparent: true,
       opacity: 0.35,
     });
@@ -163,7 +163,7 @@ export default function CraftCube3D({
     videoTexture.repeat.set(1, videoConfig.repeatY ?? 0.56);
 
     const videoMat = new THREE.MeshStandardMaterial({
-      color: 0x5c1e2e,
+      color: 0xc40018,
       roughness: 0.48,
       metalness: 0.04,
     });
@@ -366,9 +366,9 @@ export default function CraftCube3D({
       <div className="craft-cube-wrap" role="img" aria-label={fallbackLabel}>
         <svg viewBox="0 0 260 240" width="100%" height="100%">
           <g transform="translate(130,120)">
-            <polygon points="0,-88 78,-45 0,-2 -78,-45" fill="#E8D5BC" stroke="#231B1D" strokeWidth="3" />
-            <polygon points="-78,-45 0,-2 0,88 -78,45" fill="#5C1E2E" stroke="#231B1D" strokeWidth="3" />
-            <polygon points="78,-45 0,-2 0,88 78,45" fill="#E8D5BC" stroke="#231B1D" strokeWidth="3" />
+            <polygon points="0,-88 78,-45 0,-2 -78,-45" fill="#E5E7EB" stroke="#121212" strokeWidth="3" />
+            <polygon points="-78,-45 0,-2 0,88 -78,45" fill="#C40018" stroke="#121212" strokeWidth="3" />
+            <polygon points="78,-45 0,-2 0,88 78,45" fill="#E5E7EB" stroke="#121212" strokeWidth="3" />
           </g>
         </svg>
       </div>
@@ -377,3 +377,4 @@ export default function CraftCube3D({
 
   return <div ref={containerRef} className="craft-cube-wrap" role="img" aria-label={fallbackLabel} />;
 }
+

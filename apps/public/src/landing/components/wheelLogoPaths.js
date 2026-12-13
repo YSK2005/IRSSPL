@@ -1,4 +1,4 @@
-import * as THREE from "three";
+﻿import * as THREE from "three";
 
 /**
  * Generates a tileable procedural chevron tire-track texture with bold
@@ -20,7 +20,7 @@ function createTireTrackTexture() {
 
   const rows = 4;
   const rowH = 256 / rows;
-  ctx.fillStyle = "#5C1E2E";
+  ctx.fillStyle = "#C40018";
 
   for (let r = 0; r < rows; r += 1) {
     const y0 = r * rowH;
@@ -132,7 +132,7 @@ function createTrackRibbonGeometry(path, width = 0.42, segments = 160) {
 
 /**
  * Generates 8 full-screen-scale 3D CurvePaths spelling "IRSSPL" across the
- * entire hero viewport (~10.4 units wide × ~3.2 units tall).
+ * entire hero viewport (~10.4 units wide Ã— ~3.2 units tall).
  */
 export function createWheelLogoPaths() {
   const paths = [];
@@ -314,3 +314,4 @@ export function createWheelTrails(paths, approachPaths, group) {
     },
   };
 }
+
