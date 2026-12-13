@@ -80,7 +80,7 @@ export function PublicRouteShell({
           {!hideNav && (
             <nav
               aria-label="Public portal navigation"
-              style={{ display: "flex", flexWrap: "wrap", gap: 6 }}
+              style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
             >
               {NAV_LINKS.map((item) => {
                 const isLogin = item.href === "/login";
@@ -88,15 +88,19 @@ export function PublicRouteShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    className={isLogin ? "irsspl-btn" : "irsspl-nav-pill"}
                     style={{
-                      padding: "6px 12px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      minHeight: 34,
+                      padding: "6px 13px",
                       borderRadius: 9999,
                       border: isLogin ? "none" : "1px solid #C0C0C0",
                       background: isLogin ? "linear-gradient(135deg, #E60023, #C40018, #8B0015)" : "#FFFFFF",
                       color: isLogin ? "#FFFFFF" : "#000000",
                       textDecoration: "none",
                       fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
-                      fontSize: "0.76rem",
+                      fontSize: "0.78rem",
                       fontWeight: 600,
                     }}
                   >
@@ -182,15 +186,15 @@ export const labelStyle: React.CSSProperties = {
 };
 
 export const primaryBtnStyle: React.CSSProperties = {
-  padding: "0 18px",
-  height: 34,
+  padding: "0 20px",
+  height: 38,
   borderRadius: 9999,
   border: "none",
   background: "linear-gradient(135deg, #E60023, #C40018, #8B0015)",
   color: "#FFFFFF",
   fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
   fontWeight: 700,
-  fontSize: "0.82rem",
+  fontSize: "0.84rem",
   cursor: "pointer",
   textDecoration: "none",
   display: "inline-flex",
@@ -199,15 +203,15 @@ export const primaryBtnStyle: React.CSSProperties = {
 };
 
 export const secondaryBtnStyle: React.CSSProperties = {
-  padding: "0 18px",
-  height: 34,
+  padding: "0 20px",
+  height: 38,
   borderRadius: 9999,
   border: "1px solid #C0C0C0",
   background: "#FFFFFF",
   color: "#000000",
   fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
   fontWeight: 700,
-  fontSize: "0.82rem",
+  fontSize: "0.84rem",
   cursor: "pointer",
   textDecoration: "none",
   display: "inline-flex",

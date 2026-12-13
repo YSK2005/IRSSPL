@@ -44,3 +44,67 @@
     135deg, #FFFFFF, #F8F9FA, #E5E7EB
   );
 }
+
+/* Global accessibility, micro-interactions, and responsive helpers */
+.irsspl-btn,
+.irsspl-nav-pill,
+.irsspl-sidebar-item {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+}
+
+.irsspl-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(196, 0, 24, 0.24);
+}
+
+.irsspl-nav-pill:hover {
+  border-color: #C40018 !important;
+  color: #C40018 !important;
+}
+
+.irsspl-sidebar-item:hover {
+  background-color: #292D32 !important;
+}
+
+.irsspl-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.irsspl-portal-mobile-header {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .irsspl-portal-shell {
+    flex-direction: column !important;
+  }
+
+  .irsspl-portal-mobile-header {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #121212;
+    color: #FFFFFF;
+    border-bottom: 2px solid #C40018;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+
+  .irsspl-portal-sidebar {
+    width: 100% !important;
+    flex: none !important;
+    min-height: auto !important;
+    border-right: none !important;
+    border-bottom: 1px solid #292D32 !important;
+  }
+
+  .irsspl-portal-sidebar[data-mobile-open="false"] {
+    display: none !important;
+  }
+}
+

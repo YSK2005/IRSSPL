@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -158,6 +158,8 @@ export function PortalShell({
   actionSlot,
   children,
 }: PortalShellProps) {
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     if ("serviceWorker" in window.navigator) {
@@ -189,6 +191,7 @@ export function PortalShell({
 
   return (
     <div
+      className="irsspl-portal-shell"
       style={{
         minHeight: "100vh",
         display: "flex",
@@ -198,8 +201,42 @@ export function PortalShell({
         fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif",
       }}
     >
+      {/* Mobile Sticky Portal Top Bar */}
+      <div className="irsspl-portal-mobile-header">
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <div style={{ backgroundColor: "#FFFFFF", borderRadius: 6, padding: "4px 8px" }}>
+            <IrssplBrandLogo width={96} />
+          </div>
+          <div style={{ fontSize: "0.85rem", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {portalName}
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-expanded={mobileNavOpen}
+          aria-label="Toggle portal navigation"
+          onClick={() => setMobileNavOpen((prev) => !prev)}
+          style={{
+            minHeight: 36,
+            padding: "6px 14px",
+            borderRadius: 9999,
+            border: "1px solid #C0C0C0",
+            backgroundColor: mobileNavOpen ? "#C40018" : "#292D32",
+            color: "#FFFFFF",
+            fontSize: "0.8rem",
+            fontWeight: 700,
+            cursor: "pointer",
+            flexShrink: 0,
+          }}
+        >
+          {mobileNavOpen ? "Close" : "Menu"}
+        </button>
+      </div>
+
       {/* Left Sidebar (Soft Black & Racing Red) */}
       <aside
+        className="irsspl-portal-sidebar"
+        data-mobile-open={mobileNavOpen ? "true" : "false"}
         aria-label="IRSSPL ecosystem navigation"
         style={{
           flex: "0 0 256px",
@@ -236,10 +273,16 @@ export function PortalShell({
                     <button
                       key={item.key}
                       type="button"
-                      onClick={() => onSelectNav?.(item.key)}
+                      className="irsspl-sidebar-item"
+                      onClick={() => {
+                        onSelectNav?.(item.key);
+                        setMobileNavOpen(false);
+                      }}
                       style={{
-                        display: "block",
+                        display: "flex",
+                        alignItems: "center",
                         width: "100%",
+                        minHeight: 40,
                         textAlign: "left",
                         padding: "9px 12px",
                         borderRadius: 8,
@@ -263,8 +306,12 @@ export function PortalShell({
                     <a
                       key={pl.label}
                       href={pl.href}
+                      className="irsspl-sidebar-item"
+                      onClick={() => setMobileNavOpen(false)}
                       style={{
-                        display: "block",
+                        display: "flex",
+                        alignItems: "center",
+                        minHeight: 40,
                         padding: "9px 12px",
                         borderRadius: 8,
                         borderLeft: isActive ? "3px solid #E60023" : "3px solid transparent",
@@ -324,19 +371,80 @@ export function PortalShell({
         style={{
           flex: "1 1 600px",
           minWidth: 0,
-          padding: "24px 28px 44px",
+          padding: "20px 24px 44px",
           boxSizing: "border-box",
           display: "grid",
           alignContent: "start",
           gap: 16,
+          overflowX: "auto",
         }}
       >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: "14px 18px",
+            backgroundColor: "#FFFFFF",
+            border: "1px solid #E5E7EB",
+            borderRadius: 10,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#000000" }}>
+              {portalName}
+            </div>
+            {subtitle ? (
+              <div style={{ fontSize: "0.82rem", color: "#52525B", marginTop: 2 }}>
+                {subtitle}
+              </div>
+            ) : null}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <a
+              href={getPortalUrl("public") || "/"}
+              className="irsspl-nav-pill"
+              style={{
+                padding: "6px 12px",
+                borderRadius: 9999,
+                border: "1px solid #C0C0C0",
+                backgroundColor: "#FFFFFF",
+                color: "#000000",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              Public Home
+            </a>
+            <a
+              href={`${getPortalUrl("public")}/events`}
+              className="irsspl-nav-pill"
+              style={{
+                padding: "6px 12px",
+                borderRadius: 9999,
+                border: "1px solid #C0C0C0",
+                backgroundColor: "#FFFFFF",
+                color: "#000000",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              Events
+            </a>
+          </div>
+        </div>
+
         <section
           style={{
             backgroundColor: "#ffffff",
             border: "1px solid #E5E7EB",
-            borderRadius: 8,
+            borderRadius: 10,
             padding: "20px",
+            overflowX: "auto",
           }}
         >
           {children}
