@@ -98,6 +98,29 @@
   background-color: var(--slate-dark) !important;
 }
 
+.irsspl-portal-shell {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(244, 81, 11, 0.1), transparent 38%),
+    radial-gradient(circle at 88% 82%, rgba(48, 59, 59, 0.12), transparent 42%),
+    var(--brand-ivory) !important;
+}
+
+.irsspl-glass-light {
+  background: rgba(255, 255, 255, 0.74) !important;
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 12px 32px rgba(48, 59, 59, 0.08);
+}
+
+.irsspl-glass-slate {
+  background: rgba(48, 59, 59, 0.88) !important;
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid rgba(243, 240, 232, 0.18) !important;
+  box-shadow: 0 12px 32px rgba(32, 41, 41, 0.22);
+}
+
 .irsspl-table-wrap {
   width: 100%;
   overflow-x: auto;

@@ -231,7 +231,7 @@ export function PortalShell({
 
       {/* Left Sidebar (Soft Black & Racing Red) */}
       <aside
-        className="irsspl-portal-sidebar"
+        className="irsspl-portal-sidebar irsspl-glass-slate"
         data-mobile-open={mobileNavOpen ? "true" : "false"}
         aria-label="IRSSPL ecosystem navigation"
         style={{
@@ -239,8 +239,10 @@ export function PortalShell({
           width: 256,
           minHeight: "100vh",
           boxSizing: "border-box",
-          backgroundColor: "#303B3B",
-          borderRight: "1px solid #202929",
+          backgroundColor: "rgba(48, 59, 59, 0.88)",
+          backdropFilter: "blur(16px) saturate(150%)",
+          WebkitBackdropFilter: "blur(16px) saturate(150%)",
+          borderRight: "1px solid rgba(243, 240, 232, 0.16)",
           padding: "20px 14px",
           display: "flex",
           flexDirection: "column",
@@ -416,11 +418,15 @@ export function PortalShell({
         }}
       >
         <section
+          className="irsspl-glass-light"
           style={{
-            backgroundColor: "#ffffff",
-            border: "1px solid #DDDCD5",
-            borderRadius: 10,
-            padding: "20px",
+            backgroundColor: "rgba(255, 255, 255, 0.76)",
+            backdropFilter: "blur(14px) saturate(150%)",
+            WebkitBackdropFilter: "blur(14px) saturate(150%)",
+            border: "1px solid rgba(255, 255, 255, 0.75)",
+            borderRadius: 16,
+            padding: "22px",
+            boxShadow: "0 12px 32px rgba(48, 59, 59, 0.08)",
             overflowX: "auto",
           }}
         >

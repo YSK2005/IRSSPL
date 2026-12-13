@@ -42,7 +42,8 @@ export function PublicRouteShell({
     <div
       style={{
         minHeight: "100vh",
-        background: "#F3F0E8",
+        background:
+          "radial-gradient(circle at 10% 8%, rgba(244, 81, 11, 0.1), transparent 38%), radial-gradient(circle at 90% 86%, rgba(48, 59, 59, 0.12), transparent 42%), #F3F0E8",
         color: "#303B3B",
         fontFamily: "'Inter', system-ui, sans-serif",
       }}
@@ -50,9 +51,11 @@ export function PublicRouteShell({
       <header
         style={{
           borderBottom: "2px solid #F4510B",
-          background: "linear-gradient(135deg, #FFFFFF, #F3F0E8)",
+          background: "rgba(255, 255, 255, 0.78)",
+          backdropFilter: "blur(14px) saturate(150%)",
+          WebkitBackdropFilter: "blur(14px) saturate(150%)",
           padding: "12px 20px",
-          boxShadow: "0 4px 18px rgba(48, 59, 59, 0.08)",
+          boxShadow: "0 6px 22px rgba(48, 59, 59, 0.08)",
         }}
       >
         <div
@@ -157,11 +160,13 @@ export function PublicRouteShell({
 }
 
 export const cardStyle: React.CSSProperties = {
-  background: "#FFFFFF",
-  borderRadius: 12,
+  background: "rgba(255, 255, 255, 0.76)",
+  backdropFilter: "blur(14px) saturate(150%)",
+  WebkitBackdropFilter: "blur(14px) saturate(150%)",
+  borderRadius: 14,
   padding: "20px",
-  border: "1px solid #DDDCD5",
-  boxShadow: "0 4px 16px rgba(48, 59, 59, 0.05)",
+  border: "1px solid rgba(255, 255, 255, 0.72)",
+  boxShadow: "0 10px 28px rgba(48, 59, 59, 0.08)",
   color: "#303B3B",
 };
 
