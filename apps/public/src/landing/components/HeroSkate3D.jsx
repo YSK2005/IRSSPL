@@ -242,21 +242,21 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
           <ellipse cx="230" cy="274" rx="165" ry="22" fill="rgba(20,20,20,0.16)" />
           {/* Left skate fallback */}
           <g transform="translate(55,34) scale(0.78)">
-            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#FFFFFF" stroke="#C40018" strokeWidth="3" />
-            <rect x="86" y="176" width="154" height="14" rx="4" fill="#C40018" />
-            <circle cx="106" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
-            <circle cx="106" cy="214" r="12" fill="#FFFFFF" />
-            <circle cx="216" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
-            <circle cx="216" cy="214" r="12" fill="#FFFFFF" />
+            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#EEE9E4" stroke="#C40018" strokeWidth="3" />
+            <rect x="86" y="176" width="154" height="14" rx="4" fill="#6D0007" />
+            <circle cx="106" cy="214" r="24" fill="#6D0007" stroke="#121212" strokeWidth="3" />
+            <circle cx="106" cy="214" r="12" fill="#C0C0C0" />
+            <circle cx="216" cy="214" r="24" fill="#6D0007" stroke="#121212" strokeWidth="3" />
+            <circle cx="216" cy="214" r="12" fill="#C0C0C0" />
           </g>
           {/* Right skate fallback */}
           <g transform="translate(225,22) rotate(-12) scale(0.78)">
-            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#FFFFFF" stroke="#C40018" strokeWidth="3" />
-            <rect x="86" y="176" width="154" height="14" rx="4" fill="#C40018" />
-            <circle cx="106" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
-            <circle cx="106" cy="214" r="12" fill="#FFFFFF" />
-            <circle cx="216" cy="214" r="24" fill="#C40018" stroke="#121212" strokeWidth="3" />
-            <circle cx="216" cy="214" r="12" fill="#FFFFFF" />
+            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#EEE9E4" stroke="#C40018" strokeWidth="3" />
+            <rect x="86" y="176" width="154" height="14" rx="4" fill="#6D0007" />
+            <circle cx="106" cy="214" r="24" fill="#6D0007" stroke="#121212" strokeWidth="3" />
+            <circle cx="106" cy="214" r="12" fill="#C0C0C0" />
+            <circle cx="216" cy="214" r="24" fill="#6D0007" stroke="#121212" strokeWidth="3" />
+            <circle cx="216" cy="214" r="12" fill="#C0C0C0" />
           </g>
         </svg>
       </div>
