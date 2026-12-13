@@ -152,7 +152,7 @@ export default function App() {
           className="top-logo-link"
           aria-label="IRSSPL — Indian Rolling Speed Skating Premier League"
         >
-          <IrssplLogoSvg />
+          <IrssplLogoSvg variant="dark" />
         </a>
 
         <nav className="pill-nav" aria-label={siteConfig.nav.ariaLabel}>

@@ -118,12 +118,12 @@ export function PublicRouteShell({
           {eyebrow ? (
             <div
               style={{
-                fontFamily: "'Rajdhani', 'Sora', sans-serif",
+                fontFamily: "'Manrope', 'Inter', sans-serif",
                 fontSize: "0.78rem",
                 fontWeight: 700,
                 letterSpacing: "0.1em",
                 textTransform: "uppercase",
-                color: "#F4510B",
+                color: "#B73700",
                 marginBottom: 6,
               }}
             >
@@ -167,34 +167,35 @@ export const cardStyle: React.CSSProperties = {
 
 export const inputStyle: React.CSSProperties = {
   width: "100%",
+  minHeight: 44,
   padding: "10px 14px",
-  borderRadius: 9999,
-  border: "1px solid #DDDCD5",
+  borderRadius: 10,
+  border: "1px solid #788482",
   background: "#FFFFFF",
   color: "#303B3B",
-  fontSize: "0.88rem",
+  fontSize: "0.9rem",
   boxSizing: "border-box",
 };
 
 export const labelStyle: React.CSSProperties = {
   display: "block",
   fontFamily: "'Inter', sans-serif",
-  fontSize: "0.8rem",
+  fontSize: "0.82rem",
   fontWeight: 600,
   color: "#303B3B",
   marginBottom: 6,
 };
 
 export const primaryBtnStyle: React.CSSProperties = {
-  padding: "0 20px",
-  height: 38,
+  padding: "0 22px",
+  height: 44,
   borderRadius: 9999,
   border: "none",
   background: "#F4510B",
   color: "#000000",
   fontFamily: "'Inter', sans-serif",
   fontWeight: 700,
-  fontSize: "0.84rem",
+  fontSize: "0.88rem",
   cursor: "pointer",
   textDecoration: "none",
   display: "inline-flex",
@@ -203,15 +204,15 @@ export const primaryBtnStyle: React.CSSProperties = {
 };
 
 export const secondaryBtnStyle: React.CSSProperties = {
-  padding: "0 20px",
-  height: 38,
+  padding: "0 22px",
+  height: 44,
   borderRadius: 9999,
-  border: "1px solid #465454",
+  border: "1px solid #788482",
   background: "#FFFFFF",
   color: "#303B3B",
   fontFamily: "'Inter', sans-serif",
   fontWeight: 700,
-  fontSize: "0.84rem",
+  fontSize: "0.88rem",
   cursor: "pointer",
   textDecoration: "none",
   display: "inline-flex",

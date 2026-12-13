@@ -2,7 +2,12 @@
  * Pure vector SVG recreation of the IRSSPL (Indian Rolling Speed Skating
  * Premier League) emblem and wordmark in Deep Burgundy and Warm Cream Beige.
  */
-export default function IrssplLogoSvg({ className = "top-logo-svg" }) {
+export default function IrssplLogoSvg({
+  className = "top-logo-svg",
+  variant = "light",
+}) {
+  const accent = "#F4510B";
+  const secondary = variant === "dark" ? "#F3F0E8" : "#303B3B";
   return (
     <svg
       className={className}
@@ -62,8 +67,8 @@ export default function IrssplLogoSvg({ className = "top-logo-svg" }) {
       <text
         x="176"
         y="76"
-        fill="#F4510B"
-        fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
+        fill={accent}
+        fontFamily="'Manrope', 'Inter', Arial, sans-serif"
         fontWeight="900"
         fontStyle="italic"
         fontSize="56"
@@ -76,8 +81,8 @@ export default function IrssplLogoSvg({ className = "top-logo-svg" }) {
       <text
         x="176"
         y="99"
-        fill="#303B3B"
-        fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
+        fill={secondary}
+        fontFamily="'Inter', Arial, sans-serif"
         fontWeight="700"
         fontSize="13.5"
         letterSpacing="2.3"
@@ -87,8 +92,8 @@ export default function IrssplLogoSvg({ className = "top-logo-svg" }) {
       <text
         x="176"
         y="116"
-        fill="#303B3B"
-        fontFamily="'Plus Jakarta Sans', Arial, sans-serif"
+        fill={secondary}
+        fontFamily="'Inter', Arial, sans-serif"
         fontWeight="700"
         fontSize="13.5"
         letterSpacing="2.3"

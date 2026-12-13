@@ -12,10 +12,14 @@ const DEFAULT_HEADLINES = [
 
 export function EspnLightLiveTicker() {
   const [open, setOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [events, setEvents] = useState<CompetitionItem[]>([]);
   const [tickerIdx, setTickerIdx] = useState(0);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPaused(true);
+    }
     publicContentApi
       .listCompetitions()
       .then((res) => {
@@ -34,11 +38,12 @@ export function EspnLightLiveTicker() {
       : DEFAULT_HEADLINES;
 
   useEffect(() => {
+    if (paused) return undefined;
     const timer = window.setInterval(() => {
       setTickerIdx((prev) => (prev + 1) % headlines.length);
     }, 4500);
     return () => window.clearInterval(timer);
-  }, [headlines.length]);
+  }, [headlines.length, paused]);
 
   return (
     <div
@@ -278,54 +283,77 @@ export function EspnLightLiveTicker() {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 10,
-          height: 38,
-          maxWidth: "calc(100vw - 32px)",
-          padding: "0 14px",
-          borderRadius: 9999,
-          border: "1px solid #F4510B",
-          background: "#303B3B",
-          color: "#FFFFFF",
-          cursor: "pointer",
-          boxShadow: "0 10px 28px rgba(32, 41, 41, 0.35)",
-        }}
-      >
-        <span
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 6, maxWidth: "calc(100vw - 32px)" }}>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 6,
-            background: "#F4510B",
-            color: "#000000",
+            gap: 10,
+            height: 40,
+            minWidth: 0,
+            padding: "0 14px",
             borderRadius: 9999,
-            padding: "3px 9px",
-            fontSize: "10px",
-            fontWeight: 800,
-            letterSpacing: "0.04em",
+            border: "1px solid #F4510B",
+            background: "#303B3B",
+            color: "#FFFFFF",
+            cursor: "pointer",
+            boxShadow: "0 10px 28px rgba(32, 41, 41, 0.35)",
+          }}
+        >
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              background: "#F4510B",
+              color: "#000000",
+              borderRadius: 9999,
+              padding: "3px 9px",
+              fontSize: "10px",
+              fontWeight: 800,
+              letterSpacing: "0.04em",
+              flexShrink: 0,
+            }}
+          >
+            ● LIVE HUB
+          </span>
+          <span
+            style={{
+              fontSize: "12px",
+              fontWeight: 500,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              maxWidth: 230,
+            }}
+          >
+            {headlines[tickerIdx]}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setPaused((p) => !p)}
+          aria-label={paused ? "Resume live ticker" : "Pause live ticker"}
+          title={paused ? "Resume ticker" : "Pause ticker"}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 9999,
+            border: "1px solid #465454",
+            background: "#303B3B",
+            color: "#F3F0E8",
+            fontSize: "12px",
+            fontWeight: 700,
+            cursor: "pointer",
             flexShrink: 0,
           }}
         >
-          ● LIVE HUB
-        </span>
-        <span
-          style={{
-            fontSize: "12px",
-            fontWeight: 500,
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            maxWidth: 260,
-          }}
-        >
-          {headlines[tickerIdx]}
-        </span>
-      </button>
+          {paused ? "▶" : "❚❚"}
+        </button>
+      </div>
     </div>
   );
 }

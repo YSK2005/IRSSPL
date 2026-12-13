@@ -1,65 +1,97 @@
 :root {
-  /* Brand colours */
-  --deep-slate: #303B3B;
-  --warm-ivory: #F3F0E8;
-  --vibrant-orange: #F4510B;
-
-  /* Neutral colours */
+  color-scheme: light;
+  --brand-slate: #303B3B;
+  --brand-ivory: #F3F0E8;
+  --brand-orange: #F4510B;
   --white: #FFFFFF;
   --black: #000000;
-
-  /* Supporting colours */
   --slate-dark: #202929;
   --slate-light: #465454;
-  --orange-dark: #C83D00;
+  --orange-strong: #B73700;
+  --orange-hover: #C83D00;
+  --orange-tint: #FFF0E8;
+
+  /* Backward-compatible aliases */
+  --deep-slate: var(--brand-slate);
+  --warm-ivory: var(--brand-ivory);
+  --vibrant-orange: var(--brand-orange);
+  --orange-dark: var(--orange-hover);
   --orange-light: #FF763D;
   --border-light: #DDDCD5;
 
-  /* Semantic theme */
-  --primary: var(--vibrant-orange);
-  --primary-hover: var(--orange-dark);
-  --secondary: var(--deep-slate);
-
-  --background: var(--warm-ivory);
-  --background-dark: var(--deep-slate);
+  --background: var(--brand-ivory);
+  --background-dark: var(--brand-slate);
   --surface: var(--white);
-
-  --text-primary: var(--deep-slate);
+  --surface-subtle: #F8F7F3;
+  --text: var(--brand-slate);
+  --text-primary: var(--brand-slate);
+  --text-muted: #536060;
   --text-secondary: #536060;
   --text-inverse: var(--white);
+  --border: #DDDCD5;
+  --border-control: #788482;
+  --primary: var(--brand-orange);
+  --on-primary: var(--black);
   --text-on-primary: var(--black);
+  --primary-hover: var(--orange-hover);
+  --on-primary-hover: var(--white);
+  --link: var(--orange-strong);
+  --focus: var(--orange-strong);
 
-  --border: var(--border-light);
+  --gradient-slate: linear-gradient(135deg, #303B3B, #202929);
+  --gradient-ivory: linear-gradient(135deg, #FFFFFF, #F3F0E8);
+  --gradient-orange: linear-gradient(135deg, #FF763D, #F4510B, #C83D00);
 
-  /* Gradients */
-  --gradient-slate: linear-gradient(
-    135deg, #303B3B, #202929
-  );
-
-  --gradient-ivory: linear-gradient(
-    135deg, #FFFFFF, #F3F0E8
-  );
-
-  --gradient-orange: linear-gradient(
-    135deg, #FF763D, #F4510B, #C83D00
-  );
+  --font-body: Inter, system-ui, sans-serif;
+  --font-heading: Manrope, Inter, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", Manrope, sans-serif;
+  --font-data: Inter, system-ui, sans-serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 2px 8px rgb(32 41 41 / 6%);
+  --shadow-md: 0 8px 24px rgb(32 41 41 / 10%);
+  --duration-fast: 150ms;
+  --duration-normal: 240ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
 }
 
-/* Global accessibility, micro-interactions, and responsive helpers */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
 .irsspl-btn,
 .irsspl-nav-pill,
 .irsspl-sidebar-item {
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .irsspl-btn:hover {
+  background-color: var(--primary-hover) !important;
+  color: var(--on-primary-hover) !important;
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(244, 81, 11, 0.28);
+  box-shadow: var(--shadow-md);
 }
 
 .irsspl-nav-pill:hover {
-  border-color: var(--vibrant-orange) !important;
-  color: var(--vibrant-orange) !important;
+  border-color: var(--orange-strong) !important;
+  color: var(--orange-strong) !important;
 }
 
 .irsspl-sidebar-item:hover {
@@ -87,9 +119,9 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px 16px;
-    background: var(--deep-slate);
+    background: var(--brand-slate);
     color: var(--white);
-    border-bottom: 2px solid var(--vibrant-orange);
+    border-bottom: 2px solid var(--brand-orange);
     position: sticky;
     top: 0;
     z-index: 40;
@@ -109,6 +141,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
   .irsspl-btn,
   .irsspl-nav-pill,
   .irsspl-sidebar-item {
