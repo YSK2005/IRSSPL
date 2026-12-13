@@ -1255,6 +1255,40 @@ function deterministicQrCells(seed: string): boolean[][] {
   return grid;
 }
 
+export function QrMatrixSvg({
+  value,
+  size = 132,
+  label = "QR Code",
+}: {
+  value: string;
+  size?: number;
+  label?: string;
+}) {
+  const cells = deterministicQrCells(value || "IRSSPL");
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 21 21"
+      role="img"
+      aria-label={label}
+      style={{
+        display: "block",
+        background: "#FFFFFF",
+        padding: 8,
+        borderRadius: 10,
+        border: "1px solid #DDDCD5",
+      }}
+    >
+      {cells.map((row, y) =>
+        row.map((on, x) =>
+          on ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#303B3B" /> : null
+        )
+      )}
+    </svg>
+  );
+}
+
 export function DigitalIdCardView({
   membership,
   token,

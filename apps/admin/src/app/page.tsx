@@ -39,6 +39,7 @@ import {
 import {
   AccountSecurityPanel,
   ProtectedPortalGate,
+  QrMatrixSvg,
   SupportTicketPanel,
 } from "@irsspl/ui";
 
@@ -181,6 +182,15 @@ function AdminWorkspace({
     participant_type: "EXTERNAL_ATHLETE" as "EXTERNAL_ATHLETE" | "EXTERNAL_COACH",
     ttl_hours: 24,
   });
+  const [issuedQr, setIssuedQr] = useState<{
+    qr_id: string;
+    qr_token: string;
+    spot_register_url: string;
+    event_code: string;
+    event_title: string;
+    participant_type: string;
+  } | null>(null);
+  const [issuingQr, setIssuingQr] = useState(false);
 
   const [invForm, setInvForm] = useState({
     person_email: "",
@@ -364,12 +374,21 @@ function AdminWorkspace({
     e.preventDefault();
     setError(null);
     setNotice(null);
+    setIssuingQr(true);
     try {
       const created = await adminOpsApi.createVenueQr(token, qrForm);
+      setIssuedQr({
+        ...created,
+        event_code: qrForm.event_code.trim(),
+        event_title: qrForm.event_title.trim(),
+        participant_type: qrForm.participant_type,
+      });
       setNotice(`External-only Venue QR issued: ${created.spot_register_url}`);
       await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create venue QR.");
+    } finally {
+      setIssuingQr(false);
     }
   }
 
@@ -1204,14 +1223,16 @@ function AdminWorkspace({
           >
             <input
               required
-              placeholder="Event Code for QR"
+              minLength={3}
+              placeholder="Event Code for QR (min 3 chars)"
               style={inputStyle}
               value={qrForm.event_code}
               onChange={(e) => setQrForm({ ...qrForm, event_code: e.target.value })}
             />
             <input
               required
-              placeholder="Event Title"
+              minLength={3}
+              placeholder="Event Title (min 3 chars)"
               style={inputStyle}
               value={qrForm.event_title}
               onChange={(e) => setQrForm({ ...qrForm, event_title: e.target.value })}
@@ -1229,10 +1250,87 @@ function AdminWorkspace({
               <option value="EXTERNAL_ATHLETE">EXTERNAL_ATHLETE</option>
               <option value="EXTERNAL_COACH">EXTERNAL_COACH</option>
             </select>
-            <button type="submit" style={btnStyle}>
-              Issue External Venue QR
+            <button type="submit" disabled={issuingQr} style={btnStyle}>
+              {issuingQr ? "Issuing QR..." : "Issue External Venue QR"}
             </button>
           </form>
+
+          {issuedQr && (
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 18,
+                padding: 16,
+                borderRadius: 12,
+                background: "#303B3B",
+                color: "#FFFFFF",
+                border: "1px solid #465454",
+              }}
+            >
+              <QrMatrixSvg
+                value={
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}${issuedQr.spot_register_url}`
+                    : issuedQr.spot_register_url
+                }
+                size={128}
+                label={`Venue QR for ${issuedQr.event_code}`}
+              />
+              <div style={{ display: "grid", gap: 6, minWidth: 220, flex: 1 }}>
+                <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#FF763D", textTransform: "uppercase" }}>
+                  External-Only Venue QR Ready
+                </div>
+                <div style={{ fontSize: "1.02rem", fontWeight: 800 }}>
+                  {issuedQr.event_code} · {issuedQr.event_title}
+                </div>
+                <div style={{ fontSize: "0.84rem", color: "#F3F0E8" }}>
+                  Participant Type: <strong>{issuedQr.participant_type}</strong>
+                </div>
+                <div style={{ fontSize: "0.78rem", fontFamily: "monospace", color: "#C5CECA", wordBreak: "break-all" }}>
+                  {issuedQr.spot_register_url}
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
+                  <a
+                    href={issuedQr.spot_register_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      ...btnStyle,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      textDecoration: "none",
+                    }}
+                  >
+                    Open Spot-Register Page
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== "undefined" && window.navigator?.clipboard) {
+                        const fullUrl = `${window.location.origin}${issuedQr.spot_register_url}`;
+                        void window.navigator.clipboard.writeText(fullUrl);
+                        setNotice(`Copied QR URL: ${fullUrl}`);
+                      }
+                    }}
+                    style={{
+                      borderRadius: 9999,
+                      border: "1px solid #F3F0E8",
+                      background: "transparent",
+                      color: "#F3F0E8",
+                      padding: "8px 14px",
+                      fontSize: "0.82rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Copy QR URL
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div style={{ display: "grid", gap: 8 }}>
             {competitions.map((c) => (
@@ -1315,7 +1413,7 @@ function AdminWorkspace({
                 <strong>
                   QR: {q.event_code} ({q.participant_type})
                 </strong>{" "}
-                Â· {q.status}
+                · {q.status}
               </div>
             ))}
             {results.map((r) => (
