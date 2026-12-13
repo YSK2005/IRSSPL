@@ -373,65 +373,6 @@ export function PortalShell({
           overflowX: "auto",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            padding: "14px 18px",
-            backgroundColor: "#FFFFFF",
-            border: "1px solid #DDDCD5",
-            borderRadius: 10,
-          }}
-        >
-          <div>
-            <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#303B3B" }}>
-              {portalName}
-            </div>
-            {subtitle ? (
-              <div style={{ fontSize: "0.82rem", color: "#536060", marginTop: 2 }}>
-                {subtitle}
-              </div>
-            ) : null}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <a
-              href={getPortalUrl("public") || "/"}
-              className="irsspl-nav-pill"
-              style={{
-                padding: "6px 12px",
-                borderRadius: 9999,
-                border: "1px solid #465454",
-                backgroundColor: "#FFFFFF",
-                color: "#303B3B",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
-            >
-              Public Home
-            </a>
-            <a
-              href={`${getPortalUrl("public")}/events`}
-              className="irsspl-nav-pill"
-              style={{
-                padding: "6px 12px",
-                borderRadius: 9999,
-                border: "1px solid #465454",
-                backgroundColor: "#FFFFFF",
-                color: "#303B3B",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
-            >
-              Events
-            </a>
-          </div>
-        </div>
-
         <section
           style={{
             backgroundColor: "#ffffff",

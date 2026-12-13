@@ -421,8 +421,8 @@ function StudentWorkspace({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
-            Athlete Workspace · {profile?.full_name || user.full_name}
+          <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, color: "#303B3B" }}>
+            {profile?.full_name || user.full_name}
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
             Active User ID: <strong>{activeCode}</strong>
@@ -479,79 +479,171 @@ function StudentWorkspace({
         </div>
       )}
 
-      {tab === "overview" && (
-        <div style={{ display: "grid", gap: 16 }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))",
-              gap: 12,
-            }}
-          >
-            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Membership Status</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                {membership?.status ?? profile?.account_status ?? "PENDING"}
-              </div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Attendance Rate</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                {training ? `${training.attendance_percentage}%` : "0%"}
-              </div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Training Personal Best</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                {analytics && analytics.training_timings.length > 0
-                  ? `${(
-                      Math.min(...analytics.training_timings.map((t) => t.elapsed_ms)) / 1000
-                    ).toFixed(2)}s`
-                  : "No runs yet"}
-              </div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Pending Dues</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                INR{" "}
-                {(
-                  invoices
-                    .filter((i) => i.status === "PENDING")
-                    .reduce((acc, i) => acc + i.amount_minor, 0) / 100
-                ).toFixed(2)}
-              </div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Upcoming Competitions</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                {competitions?.competitions.length ?? 0} open · {competitions?.my_entries.length ?? 0} entered
-              </div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-              <div style={{ fontSize: "0.78rem", color: "#536060" }}>Alerts & Notifications</div>
-              <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                {notifications.length} alerts{" "}
-                {sseUnreadCount !== null ? `· Live SSE (${sseUnreadCount} unread)` : ""}
-              </div>
-            </div>
-          </div>
+      {tab === "overview" && (() => {
+        const medalRank: Record<string, number> = { GOLD: 1, SILVER: 2, BRONZE: 3, PARTICIPATION: 4 };
+        const activeCerts = certificates.filter((c) => c.status === "ACTIVE");
+        const sortedCerts = [...activeCerts].sort(
+          (a, b) => (medalRank[a.medal] ?? 9) - (medalRank[b.medal] ?? 9)
+        );
+        const podiumResults = (analytics?.official_results ?? [])
+          .filter((r) => r.position > 0)
+          .sort((a, b) => a.position - b.position);
+        const topWinLabel =
+          sortedCerts.length > 0
+            ? `${sortedCerts[0].medal} · ${sortedCerts[0].category}`
+            : podiumResults.length > 0
+            ? `#${podiumResults[0].position} · ${podiumResults[0].category}`
+            : "No wins yet";
+        const recentWins =
+          activeCerts.length > 0
+            ? activeCerts.slice(0, 4).map((c) => ({
+                id: c.certificate_id,
+                title: `${c.medal} — ${c.category}`,
+                meta: `Certificate ${c.certificate_code} · ${c.issued_at.slice(0, 10)}`,
+              }))
+            : podiumResults.slice(0, 4).map((r) => ({
+                id: r.result_id,
+                title: `#${r.position} — ${r.category}`,
+                meta: `${(r.official_time_ms / 1000).toFixed(2)}s · ${r.result_status}`,
+              }));
+        const progressPoints =
+          analytics && analytics.training_timings.length > 0
+            ? analytics.training_timings.slice(0, 10).map((t) => ({
+                label: t.session_label,
+                value: t.elapsed_ms,
+                subtitle: `${t.distance_m}m`,
+              }))
+            : (analytics?.official_results ?? []).slice(0, 10).map((r) => ({
+                label: r.category,
+                value: r.official_time_ms,
+                subtitle: `#${r.position} · ${r.result_status}`,
+              }));
 
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button type="button" style={btnStyle} onClick={() => onSwitchTab("membership")}>
-              View Digital ID Card
-            </button>
-            <button type="button" style={btnStyle} onClick={() => onSwitchTab("invoices")}>
-              Pay Pending Invoices
-            </button>
-            <button type="button" style={btnStyle} onClick={() => onSwitchTab("competitions")}>
-              Enter Competitions
-            </button>
-            <button type="button" style={btnStyle} onClick={() => onSwitchTab("support")}>
-              Contact Support
-            </button>
+        return (
+          <div style={{ display: "grid", gap: 16 }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Top Win</div>
+                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#B73700", marginTop: 4 }}>
+                  {topWinLabel}
+                </div>
+              </div>
+              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Membership Status</div>
+                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
+                  {membership?.status ?? profile?.account_status ?? "PENDING"}
+                </div>
+              </div>
+              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Attendance Rate</div>
+                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
+                  {training ? `${training.attendance_percentage}%` : "0%"}
+                </div>
+              </div>
+              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Training Personal Best</div>
+                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
+                  {analytics && analytics.training_timings.length > 0
+                    ? `${(
+                        Math.min(...analytics.training_timings.map((t) => t.elapsed_ms)) / 1000
+                      ).toFixed(2)}s`
+                    : "No runs yet"}
+                </div>
+              </div>
+              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Pending Dues</div>
+                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
+                  INR{" "}
+                  {(
+                    invoices
+                      .filter((i) => i.status === "PENDING")
+                      .reduce((acc, i) => acc + i.amount_minor, 0) / 100
+                  ).toFixed(2)}
+                </div>
+              </div>
+              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
+                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Upcoming Competitions</div>
+                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
+                  {competitions?.competitions.length ?? 0} open · {competitions?.my_entries.length ?? 0} entered
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
+                gap: 16,
+                alignItems: "start",
+              }}
+            >
+              <div
+                style={{
+                  padding: 16,
+                  borderRadius: 12,
+                  background: "#F3F0E8",
+                  border: "1px solid #DDDCD5",
+                  display: "grid",
+                  gap: 10,
+                }}
+              >
+                <strong style={{ fontSize: "0.95rem", color: "#303B3B" }}>Recent Wins</strong>
+                {recentWins.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "0.86rem", color: "#536060" }}>
+                    No recent competition wins recorded yet.
+                  </p>
+                ) : (
+                  recentWins.map((w) => (
+                    <div
+                      key={w.id}
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: 8,
+                        background: "#FFFFFF",
+                        border: "1px solid #DDDCD5",
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#303B3B" }}>
+                        {w.title}
+                      </div>
+                      <div style={{ fontSize: "0.78rem", color: "#536060", marginTop: 2 }}>
+                        {w.meta}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <PerformanceTrendChart
+                title="Progress Graph"
+                unit="ms"
+                points={progressPoints}
+              />
+            </div>
+
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button type="button" style={btnStyle} onClick={() => onSwitchTab("membership")}>
+                View Digital ID Card
+              </button>
+              <button type="button" style={btnStyle} onClick={() => onSwitchTab("invoices")}>
+                Pay Pending Invoices
+              </button>
+              <button type="button" style={btnStyle} onClick={() => onSwitchTab("competitions")}>
+                Enter Competitions
+              </button>
+              <button type="button" style={btnStyle} onClick={() => onSwitchTab("support")}>
+                Contact Support
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {tab === "profile" && profile && (
         <div
