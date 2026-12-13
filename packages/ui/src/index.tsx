@@ -239,24 +239,24 @@ export function PortalShell({
           width: 256,
           minHeight: "100vh",
           boxSizing: "border-box",
-          backgroundColor: "#F3F0E8",
-          borderRight: "1px solid #DDDCD5",
+          backgroundColor: "#303B3B",
+          borderRight: "1px solid #202929",
           padding: "20px 14px",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
           gap: 20,
-          color: "#303B3B",
+          color: "#FFFFFF",
         }}
       >
         <div style={{ display: "grid", gap: 16 }}>
           <div
             style={{
               padding: "6px 6px 14px",
-              borderBottom: "1px solid #DDDCD5",
+              borderBottom: "1px solid #465454",
             }}
           >
-            <IrssplBrandLogo width={182} variant="light" />
+            <IrssplBrandLogo width={182} variant="dark" />
           </div>
 
           <nav style={{ display: "grid", gap: 6 }}>
@@ -267,6 +267,7 @@ export function PortalShell({
                   <button
                     key={item.key}
                     type="button"
+                    className="irsspl-sidebar-item"
                     onClick={() => {
                       onSelectNav?.(item.key);
                       setMobileNavOpen(false);
@@ -280,10 +281,10 @@ export function PortalShell({
                       textAlign: "left",
                       padding: "8px 12px",
                       borderRadius: 12,
-                      border: isActive ? "1px solid #DDDCD5" : "1px solid transparent",
-                      backgroundColor: isActive ? "#FFFFFF" : "transparent",
-                      boxShadow: isActive ? "0 8px 20px rgba(48, 59, 59, 0.08)" : "none",
-                      color: isActive ? "#303B3B" : "#536060",
+                      border: "none",
+                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
+                      backgroundColor: isActive ? "#202929" : "transparent",
+                      color: "#FFFFFF",
                       fontFamily: "'Inter', sans-serif",
                       fontSize: "0.84rem",
                       fontWeight: isActive ? 700 : 500,
@@ -300,9 +301,9 @@ export function PortalShell({
                         alignItems: "center",
                         justifyContent: "center",
                         flexShrink: 0,
-                        backgroundColor: isActive ? "#F4510B" : "#FFFFFF",
-                        color: isActive ? "#000000" : "#303B3B",
-                        border: isActive ? "none" : "1px solid #DDDCD5",
+                        backgroundColor: isActive ? "#F4510B" : "#202929",
+                        color: isActive ? "#000000" : "#F3F0E8",
+                        border: isActive ? "none" : "1px solid #465454",
                         fontSize: "0.72rem",
                         fontWeight: 800,
                       }}
@@ -319,6 +320,7 @@ export function PortalShell({
                   <a
                     key={pl.label}
                     href={pl.href}
+                    className="irsspl-sidebar-item"
                     onClick={() => setMobileNavOpen(false)}
                     style={{
                       display: "flex",
@@ -327,10 +329,10 @@ export function PortalShell({
                       minHeight: 42,
                       padding: "8px 12px",
                       borderRadius: 12,
-                      border: isActive ? "1px solid #DDDCD5" : "1px solid transparent",
-                      backgroundColor: isActive ? "#FFFFFF" : "transparent",
-                      boxShadow: isActive ? "0 8px 20px rgba(48, 59, 59, 0.08)" : "none",
-                      color: isActive ? "#303B3B" : "#536060",
+                      border: "none",
+                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
+                      backgroundColor: isActive ? "#202929" : "transparent",
+                      color: "#FFFFFF",
                       textDecoration: "none",
                       fontFamily: "'Inter', sans-serif",
                       fontSize: "0.84rem",
@@ -347,9 +349,9 @@ export function PortalShell({
                         alignItems: "center",
                         justifyContent: "center",
                         flexShrink: 0,
-                        backgroundColor: isActive ? "#F4510B" : "#FFFFFF",
-                        color: isActive ? "#000000" : "#303B3B",
-                        border: isActive ? "none" : "1px solid #DDDCD5",
+                        backgroundColor: isActive ? "#F4510B" : "#202929",
+                        color: isActive ? "#000000" : "#F3F0E8",
+                        border: isActive ? "none" : "1px solid #465454",
                         fontSize: "0.72rem",
                         fontWeight: 800,
                       }}
@@ -366,6 +368,7 @@ export function PortalShell({
         {/* Pinned Bottom User Profile Card */}
         <div
           style={{
+            borderTop: "1px solid #465454",
             paddingTop: 14,
             display: "grid",
             gap: 10,
@@ -375,11 +378,11 @@ export function PortalShell({
             style={{
               padding: "12px 14px",
               borderRadius: 14,
-              backgroundColor: "#303B3B",
+              backgroundColor: "#202929",
+              border: "1px solid #465454",
               color: "#FFFFFF",
               display: "grid",
               gap: 4,
-              boxShadow: "0 8px 20px rgba(32, 41, 41, 0.14)",
             }}
           >
             <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#FFFFFF" }}>
