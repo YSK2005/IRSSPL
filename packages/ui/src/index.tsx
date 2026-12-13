@@ -193,7 +193,7 @@ export function PortalShell({
       style={{
         minHeight: "100vh",
         display: "flex",
-        flexWrap: "wrap",
+        flexWrap: "nowrap",
         backgroundColor: "#F3F0E8",
         color: "#303B3B",
         fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif",

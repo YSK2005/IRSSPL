@@ -586,7 +586,7 @@ function StudentWorkspace({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
                 gap: 16,
                 alignItems: "stretch",
               }}
@@ -594,8 +594,10 @@ function StudentWorkspace({
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gridAutoRows: "1fr",
                   gap: 14,
+                  height: "100%",
                 }}
               >
                 {statCards.map((sc) => (
@@ -714,9 +716,9 @@ function StudentWorkspace({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
                 gap: 16,
-                alignItems: "start",
+                alignItems: "stretch",
               }}
             >
               <div
