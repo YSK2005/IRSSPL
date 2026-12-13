@@ -239,27 +239,27 @@ export function PortalShell({
           width: 256,
           minHeight: "100vh",
           boxSizing: "border-box",
-          backgroundColor: "#303B3B",
-          borderRight: "1px solid #202929",
+          backgroundColor: "#F3F0E8",
+          borderRight: "1px solid #DDDCD5",
           padding: "20px 14px",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
           gap: 20,
-          color: "#FFFFFF",
+          color: "#303B3B",
         }}
       >
         <div style={{ display: "grid", gap: 16 }}>
           <div
             style={{
               padding: "6px 6px 14px",
-              borderBottom: "1px solid #465454",
+              borderBottom: "1px solid #DDDCD5",
             }}
           >
-            <IrssplBrandLogo width={178} variant="dark" />
+            <IrssplBrandLogo width={182} variant="light" />
           </div>
 
-          <nav style={{ display: "grid", gap: 4 }}>
+          <nav style={{ display: "grid", gap: 6 }}>
             {navItems && navItems.length > 0
               ? navItems.map((item) => {
                 const isActive = item.key === activeNavKey;
@@ -267,7 +267,6 @@ export function PortalShell({
                   <button
                     key={item.key}
                     type="button"
-                    className="irsspl-sidebar-item"
                     onClick={() => {
                       onSelectNav?.(item.key);
                       setMobileNavOpen(false);
@@ -275,22 +274,42 @@ export function PortalShell({
                     style={{
                       display: "flex",
                       alignItems: "center",
+                      gap: 10,
                       width: "100%",
-                      minHeight: 40,
+                      minHeight: 42,
                       textAlign: "left",
-                      padding: "9px 12px",
-                      borderRadius: 8,
-                      border: "none",
-                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
-                      backgroundColor: isActive ? "#202929" : "transparent",
-                      color: "#FFFFFF",
-                      fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+                      padding: "8px 12px",
+                      borderRadius: 12,
+                      border: isActive ? "1px solid #DDDCD5" : "1px solid transparent",
+                      backgroundColor: isActive ? "#FFFFFF" : "transparent",
+                      boxShadow: isActive ? "0 8px 20px rgba(48, 59, 59, 0.08)" : "none",
+                      color: isActive ? "#303B3B" : "#536060",
+                      fontFamily: "'Inter', sans-serif",
                       fontSize: "0.84rem",
                       fontWeight: isActive ? 700 : 500,
                       cursor: "pointer",
                     }}
                   >
-                    {item.label}
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                        backgroundColor: isActive ? "#F4510B" : "#FFFFFF",
+                        color: isActive ? "#000000" : "#303B3B",
+                        border: isActive ? "none" : "1px solid #DDDCD5",
+                        fontSize: "0.72rem",
+                        fontWeight: 800,
+                      }}
+                    >
+                      {item.label.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span style={{ minWidth: 0 }}>{item.label}</span>
                   </button>
                 );
               })
@@ -300,24 +319,44 @@ export function PortalShell({
                   <a
                     key={pl.label}
                     href={pl.href}
-                    className="irsspl-sidebar-item"
                     onClick={() => setMobileNavOpen(false)}
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      minHeight: 40,
-                      padding: "9px 12px",
-                      borderRadius: 8,
-                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
-                      backgroundColor: isActive ? "#202929" : "transparent",
-                      color: "#FFFFFF",
+                      gap: 10,
+                      minHeight: 42,
+                      padding: "8px 12px",
+                      borderRadius: 12,
+                      border: isActive ? "1px solid #DDDCD5" : "1px solid transparent",
+                      backgroundColor: isActive ? "#FFFFFF" : "transparent",
+                      boxShadow: isActive ? "0 8px 20px rgba(48, 59, 59, 0.08)" : "none",
+                      color: isActive ? "#303B3B" : "#536060",
                       textDecoration: "none",
-                      fontFamily: "'Inter', 'Plus Jakarta Sans', sans-serif",
+                      fontFamily: "'Inter', sans-serif",
                       fontSize: "0.84rem",
                       fontWeight: isActive ? 700 : 500,
                     }}
                   >
-                    {pl.label}
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                        backgroundColor: isActive ? "#F4510B" : "#FFFFFF",
+                        color: isActive ? "#000000" : "#303B3B",
+                        border: isActive ? "none" : "1px solid #DDDCD5",
+                        fontSize: "0.72rem",
+                        fontWeight: 800,
+                      }}
+                    >
+                      {pl.label.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span>{pl.label}</span>
                   </a>
                 );
               })}
@@ -327,7 +366,6 @@ export function PortalShell({
         {/* Pinned Bottom User Profile Card */}
         <div
           style={{
-            borderTop: "1px solid #202929",
             paddingTop: 14,
             display: "grid",
             gap: 10,
@@ -335,12 +373,13 @@ export function PortalShell({
         >
           <div
             style={{
-              padding: "10px 12px",
-              borderRadius: 8,
-              backgroundColor: "#202929",
-              border: "1px solid rgba(192, 192, 192, 0.25)",
+              padding: "12px 14px",
+              borderRadius: 14,
+              backgroundColor: "#303B3B",
+              color: "#FFFFFF",
               display: "grid",
-              gap: 3,
+              gap: 4,
+              boxShadow: "0 8px 20px rgba(32, 41, 41, 0.14)",
             }}
           >
             <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#FFFFFF" }}>
@@ -350,7 +389,7 @@ export function PortalShell({
               style={{
                 fontSize: "0.74rem",
                 fontFamily: "monospace",
-                color: "#465454",
+                color: "#C5CECA",
               }}
             >
               {roleLabel}

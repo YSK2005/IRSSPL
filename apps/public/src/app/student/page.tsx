@@ -494,17 +494,39 @@ function StudentWorkspace({
             : podiumResults.length > 0
             ? `#${podiumResults[0].position} · ${podiumResults[0].category}`
             : "No wins yet";
+        const attendancePct = training ? training.attendance_percentage : 0;
+        const bestTimeLabel =
+          analytics && analytics.training_timings.length > 0
+            ? `${(Math.min(...analytics.training_timings.map((t) => t.elapsed_ms)) / 1000).toFixed(2)}s`
+            : "No runs yet";
+        const pendingDues = (
+          invoices
+            .filter((i) => i.status === "PENDING")
+            .reduce((acc, i) => acc + i.amount_minor, 0) / 100
+        ).toFixed(2);
+        const totalInvoices = invoices.length;
+        const paidPct =
+          totalInvoices > 0
+            ? Math.round((invoices.filter((i) => i.status === "PAID").length / totalInvoices) * 100)
+            : 100;
+        const enteredComps = competitions?.my_entries.length ?? 0;
+        const openComps = competitions?.competitions.length ?? 0;
+        const compPct = openComps > 0 ? Math.min(100, Math.round((enteredComps / openComps) * 100)) : 0;
         const recentWins =
           activeCerts.length > 0
-            ? activeCerts.slice(0, 4).map((c) => ({
+            ? activeCerts.slice(0, 5).map((c) => ({
                 id: c.certificate_id,
                 title: `${c.medal} — ${c.category}`,
-                meta: `Certificate ${c.certificate_code} · ${c.issued_at.slice(0, 10)}`,
+                code: c.certificate_code,
+                date: c.issued_at.slice(0, 10),
+                status: c.status,
               }))
-            : podiumResults.slice(0, 4).map((r) => ({
+            : podiumResults.slice(0, 5).map((r) => ({
                 id: r.result_id,
                 title: `#${r.position} — ${r.category}`,
-                meta: `${(r.official_time_ms / 1000).toFixed(2)}s · ${r.result_status}`,
+                code: `${(r.official_time_ms / 1000).toFixed(2)}s`,
+                date: r.result_status,
+                status: r.result_status,
               }));
         const progressPoints =
           analytics && analytics.training_timings.length > 0
@@ -519,62 +541,176 @@ function StudentWorkspace({
                 subtitle: `#${r.position} · ${r.result_status}`,
               }));
 
+        const statCards = [
+          {
+            label: "Top Win",
+            value: topWinLabel,
+            sub: `${activeCerts.length} verified`,
+            bg: "#F4510B",
+            fg: "#000000",
+            subColor: "#202929",
+            icon: "★",
+          },
+          {
+            label: "Membership",
+            value: membership?.status ?? profile?.account_status ?? "PENDING",
+            sub: membership?.card_number || activeCode,
+            bg: "#303B3B",
+            fg: "#FFFFFF",
+            subColor: "#C5CECA",
+            icon: "ID",
+          },
+          {
+            label: "Attendance Rate",
+            value: `${attendancePct}%`,
+            sub: `${training?.attendance.length ?? 0} sessions`,
+            bg: "#303B3B",
+            fg: "#FFFFFF",
+            subColor: "#C5CECA",
+            icon: "✓",
+          },
+          {
+            label: "Personal Best",
+            value: bestTimeLabel,
+            sub: `${analytics?.training_timings.length ?? 0} runs`,
+            bg: "#303B3B",
+            fg: "#FFFFFF",
+            subColor: "#C5CECA",
+            icon: "⏱",
+          },
+        ];
+
         return (
-          <div style={{ display: "grid", gap: 16 }}>
+          <div style={{ display: "grid", gap: 18 }}>
+            {/* Top Soft-UI Row: 2x2 Stat Cards + Progress Card */}
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))",
-                gap: 12,
+                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+                gap: 16,
+                alignItems: "stretch",
               }}
             >
-              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Top Win</div>
-                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#B73700", marginTop: 4 }}>
-                  {topWinLabel}
-                </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+                  gap: 14,
+                }}
+              >
+                {statCards.map((sc) => (
+                  <div
+                    key={sc.label}
+                    style={{
+                      background: sc.bg,
+                      color: sc.fg,
+                      borderRadius: 16,
+                      padding: "16px 18px",
+                      display: "grid",
+                      gap: 14,
+                      alignContent: "space-between",
+                      boxShadow: "0 10px 24px rgba(32, 41, 41, 0.1)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: "50%",
+                        background: "#FFFFFF",
+                        color: "#303B3B",
+                        display: "grid",
+                        placeItems: "center",
+                        fontWeight: 800,
+                        fontSize: "0.86rem",
+                      }}
+                    >
+                      {sc.icon}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "1.18rem", fontWeight: 800, lineHeight: 1.2 }}>
+                        {sc.value}
+                      </div>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 8,
+                          marginTop: 6,
+                          fontSize: "0.78rem",
+                          color: sc.subColor,
+                          fontWeight: 600,
+                        }}
+                      >
+                        <span>{sc.label}</span>
+                        <span>{sc.sub}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Membership Status</div>
-                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                  {membership?.status ?? profile?.account_status ?? "PENDING"}
+
+              {/* Right Card: Progress Bars + Graph */}
+              <div
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #DDDCD5",
+                  borderRadius: 16,
+                  padding: 18,
+                  display: "grid",
+                  gap: 14,
+                  boxShadow: "0 8px 20px rgba(32, 41, 41, 0.05)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong style={{ fontSize: "1rem", color: "#303B3B" }}>Progress Overview</strong>
+                  <button
+                    type="button"
+                    onClick={() => onSwitchTab("analytics")}
+                    style={{
+                      border: "none",
+                      background: "#303B3B",
+                      color: "#FFFFFF",
+                      borderRadius: 10,
+                      padding: "7px 14px",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    View Analytics
+                  </button>
                 </div>
-              </div>
-              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Attendance Rate</div>
-                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                  {training ? `${training.attendance_percentage}%` : "0%"}
-                </div>
-              </div>
-              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Training Personal Best</div>
-                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                  {analytics && analytics.training_timings.length > 0
-                    ? `${(
-                        Math.min(...analytics.training_timings.map((t) => t.elapsed_ms)) / 1000
-                      ).toFixed(2)}s`
-                    : "No runs yet"}
-                </div>
-              </div>
-              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Pending Dues</div>
-                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                  INR{" "}
-                  {(
-                    invoices
-                      .filter((i) => i.status === "PENDING")
-                      .reduce((acc, i) => acc + i.amount_minor, 0) / 100
-                  ).toFixed(2)}
-                </div>
-              </div>
-              <div style={{ padding: 14, borderRadius: 14, background: "#F3F0E8" }}>
-                <div style={{ fontSize: "0.78rem", color: "#536060" }}>Upcoming Competitions</div>
-                <div style={{ fontSize: "1.12rem", fontWeight: 800, color: "#303B3B", marginTop: 4 }}>
-                  {competitions?.competitions.length ?? 0} open · {competitions?.my_entries.length ?? 0} entered
-                </div>
+
+                {[
+                  { label: "Training Attendance", pct: attendancePct },
+                  { label: "Competition Entries", pct: compPct },
+                  { label: "Invoices Cleared", pct: paidPct },
+                ].map((bar) => (
+                  <div key={bar.label} style={{ display: "grid", gap: 5 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", color: "#536060", fontWeight: 600 }}>
+                      <span>{bar.label}</span>
+                      <span>{bar.pct}%</span>
+                    </div>
+                    <div style={{ height: 6, borderRadius: 9999, background: "#F3F0E8", overflow: "hidden" }}>
+                      <div
+                        style={{
+                          width: `${Math.max(4, Math.min(100, bar.pct))}%`,
+                          height: "100%",
+                          borderRadius: 9999,
+                          background: "linear-gradient(90deg, #FF763D, #F4510B)",
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <PerformanceTrendChart title="Progress Graph" unit="ms" points={progressPoints} />
               </div>
             </div>
 
+            {/* Bottom Soft-UI Row: Recent Wins Table + Activity Overview */}
             <div
               style={{
                 display: "grid",
@@ -585,61 +721,89 @@ function StudentWorkspace({
             >
               <div
                 style={{
-                  padding: 16,
-                  borderRadius: 12,
-                  background: "#F3F0E8",
+                  background: "#FFFFFF",
                   border: "1px solid #DDDCD5",
+                  borderRadius: 16,
+                  padding: 18,
                   display: "grid",
-                  gap: 10,
+                  gap: 12,
+                  boxShadow: "0 8px 20px rgba(32, 41, 41, 0.05)",
                 }}
               >
-                <strong style={{ fontSize: "0.95rem", color: "#303B3B" }}>Recent Wins</strong>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong style={{ fontSize: "1rem", color: "#303B3B" }}>Recent Wins</strong>
+                  <span style={{ fontSize: "0.78rem", color: "#536060", fontWeight: 600 }}>
+                    {recentWins.length} recorded
+                  </span>
+                </div>
                 {recentWins.length === 0 ? (
                   <p style={{ margin: 0, fontSize: "0.86rem", color: "#536060" }}>
                     No recent competition wins recorded yet.
                   </p>
                 ) : (
-                  recentWins.map((w) => (
-                    <div
-                      key={w.id}
-                      style={{
-                        padding: "10px 12px",
-                        borderRadius: 8,
-                        background: "#FFFFFF",
-                        border: "1px solid #DDDCD5",
-                      }}
-                    >
-                      <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#303B3B" }}>
-                        {w.title}
-                      </div>
-                      <div style={{ fontSize: "0.78rem", color: "#536060", marginTop: 2 }}>
-                        {w.meta}
-                      </div>
-                    </div>
-                  ))
+                  <div className="irsspl-table-wrap">
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.84rem" }}>
+                      <thead>
+                        <tr style={{ borderBottom: "1px solid #DDDCD5", textAlign: "left", color: "#536060", fontSize: "0.74rem", textTransform: "uppercase" }}>
+                          <th style={{ padding: "8px 6px" }}>Win / Event</th>
+                          <th style={{ padding: "8px 6px" }}>Ref / Time</th>
+                          <th style={{ padding: "8px 6px" }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentWins.map((w) => (
+                          <tr key={w.id} style={{ borderBottom: "1px solid #F3F0E8" }}>
+                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#303B3B" }}>{w.title}</td>
+                            <td style={{ padding: "10px 6px", color: "#536060" }}>{w.code} · {w.date}</td>
+                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#B73700" }}>{w.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </div>
 
-              <PerformanceTrendChart
-                title="Progress Graph"
-                unit="ms"
-                points={progressPoints}
-              />
-            </div>
-
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button type="button" style={btnStyle} onClick={() => onSwitchTab("membership")}>
-                View Digital ID Card
-              </button>
-              <button type="button" style={btnStyle} onClick={() => onSwitchTab("invoices")}>
-                Pay Pending Invoices
-              </button>
-              <button type="button" style={btnStyle} onClick={() => onSwitchTab("competitions")}>
-                Enter Competitions
-              </button>
-              <button type="button" style={btnStyle} onClick={() => onSwitchTab("support")}>
-                Contact Support
-              </button>
+              <div
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #DDDCD5",
+                  borderRadius: 16,
+                  padding: 18,
+                  display: "grid",
+                  gap: 12,
+                  boxShadow: "0 8px 20px rgba(32, 41, 41, 0.05)",
+                }}
+              >
+                <strong style={{ fontSize: "1rem", color: "#303B3B" }}>Quick Overview</strong>
+                <div style={{ display: "grid", gap: 10 }}>
+                  <div style={{ borderLeft: "2px solid #F4510B", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "#303B3B" }}>Pending Dues: INR {pendingDues}</div>
+                    <div style={{ fontSize: "0.76rem", color: "#536060" }}>{invoices.filter((i) => i.status === "PENDING").length} pending invoices</div>
+                  </div>
+                  <div style={{ borderLeft: "2px solid #303B3B", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "#303B3B" }}>Competitions: {openComps} open · {enteredComps} entered</div>
+                    <div style={{ fontSize: "0.76rem", color: "#536060" }}>Official circuit schedule</div>
+                  </div>
+                  <div style={{ borderLeft: "2px solid #465454", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "#303B3B" }}>
+                      Alerts: {notifications.length} {sseUnreadCount !== null ? `· ${sseUnreadCount} unread` : ""}
+                    </div>
+                    <div style={{ fontSize: "0.76rem", color: "#536060" }}>Live notification stream</div>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+                  <button type="button" style={btnStyle} onClick={() => onSwitchTab("membership")}>
+                    Digital ID
+                  </button>
+                  <button type="button" style={btnStyle} onClick={() => onSwitchTab("invoices")}>
+                    Invoices
+                  </button>
+                  <button type="button" style={btnStyle} onClick={() => onSwitchTab("competitions")}>
+                    Competitions
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         );
