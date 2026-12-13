@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -73,9 +73,9 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid rgba(74, 20, 34, 0.24)",
-  background: "#FAF6F0",
-  color: "#4A1422",
+  border: "1px solid #d9dadd",
+  background: "#edeef0",
+  color: "#111111",
   fontSize: "0.9rem",
   boxSizing: "border-box",
 };
@@ -84,8 +84,8 @@ const btnStyle: React.CSSProperties = {
   padding: "9px 15px",
   borderRadius: 999,
   border: "none",
-  background: "#5C1E2E",
-  color: "#EFE6D8",
+  background: "#3772df",
+  color: "#ffffff",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",
@@ -409,9 +409,9 @@ function AdminWorkspace({
       >
         <div>
           <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
-            Central Admin Operations · {user.full_name}
+            Central Admin Operations Â· {user.full_name}
           </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#6B2D3D" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#48494a" }}>
             Permissions: <strong>{Object.keys(user.permissions).join(", ") || "Base Admin"}</strong>
           </p>
         </div>
@@ -424,8 +424,8 @@ function AdminWorkspace({
         <div
           role="alert"
           style={{
-            background: "#FDECEC",
-            color: "#7A1C24",
+            background: "#fef2f2",
+            color: "#d92d20",
             padding: "10px 14px",
             borderRadius: 10,
             fontWeight: 600,
@@ -468,13 +468,13 @@ function AdminWorkspace({
             <div
               key={label}
               style={{
-                background: "#FAF6F0",
-                border: "1px solid rgba(74, 20, 34, 0.16)",
+                background: "#edeef0",
+                border: "1px solid #d9dadd",
                 borderRadius: 14,
                 padding: 14,
               }}
             >
-              <div style={{ fontSize: "0.78rem", color: "#6B2D3D", fontWeight: 600 }}>
+              <div style={{ fontSize: "0.78rem", color: "#48494a", fontWeight: 600 }}>
                 {label}
               </div>
               <div style={{ fontSize: "1.45rem", fontWeight: 800, marginTop: 4 }}>{val}</div>
@@ -486,7 +486,7 @@ function AdminWorkspace({
       {tab === "tasks" && (
         <div style={{ display: "grid", gap: 8 }}>
           {tasks.length === 0 ? (
-            <p style={{ margin: 0, color: "#6B2D3D" }}>
+            <p style={{ margin: 0, color: "#48494a" }}>
               No claimable tasks (or `admin.tasks.manage` permission not assigned).
             </p>
           ) : (
@@ -501,15 +501,15 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     {t.task_type} ({t.object_id})
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    Status: <strong>{t.status}</strong> · Version {t.version}
+                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    Status: <strong>{t.status}</strong> Â· Version {t.version}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -556,9 +556,9 @@ function AdminWorkspace({
                       type="button"
                       style={{
                         ...btnStyle,
-                        background: "#FAF6F0",
-                        color: "#5C1E2E",
-                        border: "1px solid rgba(92,30,46,0.3)",
+                        background: "#edeef0",
+                        color: "#3772df",
+                        border: "1px solid #d9dadd",
                       }}
                       onClick={() =>
                         void adminOpsApi
@@ -590,7 +590,7 @@ function AdminWorkspace({
       {tab === "registrations" && (
         <div style={{ display: "grid", gap: 10 }}>
           {registrations.length === 0 ? (
-            <p style={{ margin: 0, color: "#6B2D3D" }}>No registration applications yet.</p>
+            <p style={{ margin: 0, color: "#48494a" }}>No registration applications yet.</p>
           ) : (
             registrations.map((r) => (
               <div
@@ -603,18 +603,18 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     [{r.application_type}] {r.full_name}
                   </strong>{" "}
-                  <span style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    ({r.google_email} · {r.mobile})
+                  <span style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    ({r.google_email} Â· {r.mobile})
                   </span>
-                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    Status: <strong>{r.status}</strong> · Duplicate Flag:{" "}
+                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    Status: <strong>{r.status}</strong> Â· Duplicate Flag:{" "}
                     <strong>{r.duplicate_flag ? "YES" : "No"}</strong>
                   </div>
                 </div>
@@ -655,15 +655,15 @@ function AdminWorkspace({
                 alignItems: "center",
                 padding: "12px 14px",
                 borderRadius: 12,
-                background: "#FAF6F0",
+                background: "#edeef0",
               }}
             >
               <div>
                 <strong>
-                  {gl.guardian_name} ({gl.relationship}) → {gl.athlete_name}
+                  {gl.guardian_name} ({gl.relationship}) â†’ {gl.athlete_name}
                 </strong>
-                <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                  {gl.guardian_email} · Status: <strong>{gl.verification_status}</strong>
+                <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  {gl.guardian_email} Â· Status: <strong>{gl.verification_status}</strong>
                 </div>
               </div>
               <button
@@ -694,7 +694,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -708,7 +708,7 @@ function AdminWorkspace({
               <option value="">Select Academy</option>
               {academies.map((a) => (
                 <option key={a.academy_id} value={a.academy_id}>
-                  {a.code} — {a.name}
+                  {a.code} â€” {a.name}
                 </option>
               ))}
             </select>
@@ -752,13 +752,13 @@ function AdminWorkspace({
             {batches.map((b) => (
               <div
                 key={b.batch_id}
-                style={{ padding: "12px 14px", borderRadius: 12, background: "#FAF6F0" }}
+                style={{ padding: "12px 14px", borderRadius: 12, background: "#edeef0" }}
               >
                 <strong>
                   {b.name} ({b.category})
                 </strong>
-                <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                  {b.schedule_summary} · Capacity {b.capacity} · Coach:{" "}
+                <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  {b.schedule_summary} Â· Capacity {b.capacity} Â· Coach:{" "}
                   <strong>{b.coach_user_code || "Unassigned"}</strong>
                 </div>
               </div>
@@ -786,7 +786,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -841,17 +841,17 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
-                    {tr.athlete_user_code}: {tr.from_academy_name || "Unassigned"} →{" "}
+                    {tr.athlete_user_code}: {tr.from_academy_name || "Unassigned"} â†’{" "}
                     {tr.to_academy_name || tr.to_academy_id}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    Status: <strong>{tr.status}</strong> · Releasing: {tr.releasing_check_status} ·
-                    Receiving: {tr.receiving_check_status} · v{tr.version}
+                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    Status: <strong>{tr.status}</strong> Â· Releasing: {tr.releasing_check_status} Â·
+                    Receiving: {tr.receiving_check_status} Â· v{tr.version}
                   </div>
                 </div>
                 {tr.status === "PENDING" && (
@@ -917,14 +917,14 @@ function AdminWorkspace({
                       alignItems: "center",
                       padding: "10px 14px",
                       borderRadius: 12,
-                      background: "#FAF6F0",
+                      background: "#edeef0",
                     }}
                   >
                     <div>
                       <strong>
-                        {pc.athlete_user_code} ↔ {pc.coach_user_code}
+                        {pc.athlete_user_code} â†” {pc.coach_user_code}
                       </strong>{" "}
-                      ({pc.academy_name}) · <strong>{pc.status}</strong>
+                      ({pc.academy_name}) Â· <strong>{pc.status}</strong>
                     </div>
                     {pc.status === "REQUESTED" && (
                       <button
@@ -964,7 +964,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1022,7 +1022,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1036,7 +1036,7 @@ function AdminWorkspace({
               <option value="">Select Season</option>
               {seasons.map((s) => (
                 <option key={s.season_id} value={s.season_id}>
-                  {s.season_code} — {s.name}
+                  {s.season_code} â€” {s.name}
                 </option>
               ))}
             </select>
@@ -1083,14 +1083,14 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     {tm.name} ({tm.category})
                   </strong>{" "}
-                  · {tm.academy_name} · <strong>{tm.status}</strong>
+                  Â· {tm.academy_name} Â· <strong>{tm.status}</strong>
                 </div>
                 {tm.status !== "LOCKED" && (
                   <button
@@ -1121,14 +1121,14 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     [{inc.severity}] {inc.athlete_user_code} ({inc.scope_type})
                   </strong>{" "}
-                  · {inc.description} · <strong>{inc.status}</strong>
+                  Â· {inc.description} Â· <strong>{inc.status}</strong>
                 </div>
                 {inc.status !== "RESOLVED" && (
                   <button
@@ -1161,7 +1161,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1198,7 +1198,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1247,15 +1247,15 @@ function AdminWorkspace({
                   gap: 8,
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
-                    {c.event_code} — {c.title}
+                    {c.event_code} â€” {c.title}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    {c.venue} · Tier: {c.event_tier} · {c.status}
+                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    {c.venue} Â· Tier: {c.event_tier} Â· {c.status}
                   </div>
                 </div>
                 {c.status !== "PUBLISHED" && (
@@ -1283,11 +1283,11 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
-                  <strong>Protest by {pt.submitted_by_user_code}</strong>: {pt.reason} ·{" "}
+                  <strong>Protest by {pt.submitted_by_user_code}</strong>: {pt.reason} Â·{" "}
                   <strong>{pt.status}</strong>
                 </div>
                 {pt.status === "SUBMITTED" && (
@@ -1311,12 +1311,12 @@ function AdminWorkspace({
             {venueQrs.map((q) => (
               <div
                 key={q.qr_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#FAF6F0" }}
+                style={{ padding: "10px 14px", borderRadius: 12, background: "#edeef0" }}
               >
                 <strong>
                   QR: {q.event_code} ({q.participant_type})
                 </strong>{" "}
-                · {q.status}
+                Â· {q.status}
               </div>
             ))}
             {results.map((r) => (
@@ -1328,14 +1328,14 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     #{r.position} {r.athlete_name} ({r.athlete_code})
                   </strong>{" "}
-                  · {r.official_time_ms}ms · {r.result_status}
+                  Â· {r.official_time_ms}ms Â· {r.result_status}
                 </div>
                 {!r.qualification_confirmed && (
                   <button
@@ -1362,7 +1362,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1414,15 +1414,15 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
-                    {inv.invoice_number} — {inv.description}
+                    {inv.invoice_number} â€” {inv.description}
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    {inv.person_email} · {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
+                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    {inv.person_email} Â· {inv.currency} {(inv.amount_minor / 100).toFixed(2)} Â·{" "}
                     <strong>{inv.status}</strong>
                   </div>
                 </div>
@@ -1456,17 +1456,17 @@ function AdminWorkspace({
                   gap: 10,
                   padding: "12px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     {m.full_name} ({m.user_code})
                   </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                    {m.member_type} · Status: <strong>{m.status}</strong>
-                    {m.card_number ? ` · Card: ${m.card_number}` : ""}
-                    {m.academy_name ? ` · ${m.academy_name}` : ""}
+                  <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                    {m.member_type} Â· Status: <strong>{m.status}</strong>
+                    {m.card_number ? ` Â· Card: ${m.card_number}` : ""}
+                    {m.academy_name ? ` Â· ${m.academy_name}` : ""}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -1489,7 +1489,7 @@ function AdminWorkspace({
                   {m.status === "ACTIVE" && (
                     <button
                       type="button"
-                      style={{ ...btnStyle, background: "#7A1C24" }}
+                      style={{ ...btnStyle, background: "#d92d20" }}
                       onClick={() =>
                         void membershipApi
                           .revokeCredential(token, m.user_code, "Revoked by Central Admin")
@@ -1508,11 +1508,11 @@ function AdminWorkspace({
           </div>
 
           {reconcile && (
-            <div style={{ padding: 14, borderRadius: 12, background: "#FAF6F0", fontSize: "0.86rem" }}>
+            <div style={{ padding: 14, borderRadius: 12, background: "#edeef0", fontSize: "0.86rem" }}>
               <strong>Double-Entry Ledger Reconciliation:</strong>{" "}
-              {reconcile.ledger_balanced ? "BALANCED" : "UNBALANCED"} · Debits: INR{" "}
-              {(reconcile.ledger_debits_minor / 100).toFixed(2)} · Credits: INR{" "}
-              {(reconcile.ledger_credits_minor / 100).toFixed(2)} · Net Cash: INR{" "}
+              {reconcile.ledger_balanced ? "BALANCED" : "UNBALANCED"} Â· Debits: INR{" "}
+              {(reconcile.ledger_debits_minor / 100).toFixed(2)} Â· Credits: INR{" "}
+              {(reconcile.ledger_credits_minor / 100).toFixed(2)} Â· Net Cash: INR{" "}
               {(reconcile.net_cash_minor / 100).toFixed(2)}
             </div>
           )}
@@ -1529,12 +1529,12 @@ function AdminWorkspace({
                     alignItems: "center",
                     padding: "10px 14px",
                     borderRadius: 12,
-                    background: "#FAF6F0",
+                    background: "#edeef0",
                   }}
                 >
                   <div>
-                    <strong>{rf.requested_by_user_code}</strong> · INR{" "}
-                    {(rf.amount_minor / 100).toFixed(2)} · {rf.reason} ·{" "}
+                    <strong>{rf.requested_by_user_code}</strong> Â· INR{" "}
+                    {(rf.amount_minor / 100).toFixed(2)} Â· {rf.reason} Â·{" "}
                     <strong>{rf.status}</strong>
                   </div>
                   {rf.status === "REQUESTED" && (
@@ -1585,10 +1585,10 @@ function AdminWorkspace({
             {contracts.map((c) => (
               <div
                 key={c.contract_id}
-                style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF6F0", fontSize: "0.84rem" }}
+                style={{ padding: "8px 12px", borderRadius: 10, background: "#edeef0", fontSize: "0.84rem" }}
               >
-                <strong>{c.contract_code}</strong> · {c.sponsor_name} ({c.industry}) ·{" "}
-                {c.exclusive ? "EXCLUSIVE" : "Non-Exclusive"} · <strong>{c.status}</strong>
+                <strong>{c.contract_code}</strong> Â· {c.sponsor_name} ({c.industry}) Â·{" "}
+                {c.exclusive ? "EXCLUSIVE" : "Non-Exclusive"} Â· <strong>{c.status}</strong>
               </div>
             ))}
           </div>
@@ -1613,7 +1613,7 @@ function AdminWorkspace({
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: 10,
-              background: "#FAF6F0",
+              background: "#edeef0",
               padding: 16,
               borderRadius: 14,
             }}
@@ -1662,14 +1662,14 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     [{pr.request_type}] {pr.user_code}
                   </strong>{" "}
-                  · {pr.details} · <strong>{pr.status}</strong>
+                  Â· {pr.details} Â· <strong>{pr.status}</strong>
                 </div>
                 {pr.status === "SUBMITTED" && (
                   <button
@@ -1701,14 +1701,14 @@ function AdminWorkspace({
                   alignItems: "center",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div>
                   <strong>
                     {sc.entity_type} ({sc.device_id})
                   </strong>{" "}
-                  · {sc.conflict_reason}
+                  Â· {sc.conflict_reason}
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button
@@ -1727,7 +1727,7 @@ function AdminWorkspace({
                   </button>
                   <button
                     type="button"
-                    style={{ ...btnStyle, background: "#FAF6F0", color: "#5C1E2E", border: "1px solid rgba(92,30,46,0.3)" }}
+                    style={{ ...btnStyle, background: "#edeef0", color: "#3772df", border: "1px solid #d9dadd" }}
                     onClick={() =>
                       void comPrvOffApi
                         .resolveSyncConflict(token, sc.operation_id, {
@@ -1757,12 +1757,12 @@ function AdminWorkspace({
                   flexWrap: "wrap",
                   padding: "10px 14px",
                   borderRadius: 12,
-                  background: "#FAF6F0",
+                  background: "#edeef0",
                 }}
               >
                 <div style={{ fontSize: "0.86rem" }}>
-                  <strong>[{f.category}]</strong> {f.original_filename} ·{" "}
-                  {f.user_code || "Public"} · {f.status} ({f.size_bytes} bytes)
+                  <strong>[{f.category}]</strong> {f.original_filename} Â·{" "}
+                  {f.user_code || "Public"} Â· {f.status} ({f.size_bytes} bytes)
                 </div>
                 <button
                   type="button"
@@ -1828,3 +1828,4 @@ export default function AdminPortalPage() {
     </ProtectedPortalGate>
   );
 }
+

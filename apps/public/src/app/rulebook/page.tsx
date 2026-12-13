@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { publicCatalogApi, type PublicRulebooksPayload } from "@irsspl/shared";
@@ -19,13 +19,13 @@ export default function PublicRulebookPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-RES · Sporting Rules & Categories"
+      eyebrow="FR-RES Â· Sporting Rules & Categories"
       title="Official IRSSPL Rulebook"
       subtitle="Versioned competition scoring rules, heat formats, and centrally managed age/skate category templates."
     >
       <div style={{ display: "grid", gap: 20 }}>
         {error && (
-          <div style={{ ...cardStyle, background: "#FDECEC", color: "#7A1C24", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#d92d20", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -42,30 +42,30 @@ export default function PublicRulebookPage() {
                     <div
                       key={rb.rule_version_id}
                       style={{
-                        background: "#FAF6F0",
+                        background: "#edeef0",
                         padding: 14,
                         borderRadius: 12,
-                        border: "1px solid rgba(74, 20, 34, 0.14)",
+                        border: "1px solid #d9dadd",
                       }}
                     >
                       <div style={{ fontWeight: 800 }}>
                         {rb.title} ({rb.version_code})
                       </div>
-                      <div style={{ fontSize: "0.86rem", color: "#6B2D3D", marginTop: 4 }}>
+                      <div style={{ fontSize: "0.86rem", color: "#48494a", marginTop: 4 }}>
                         Discipline: {rb.discipline}
-                        {rb.effective_at ? ` · Effective: ${rb.effective_at}` : ""}
+                        {rb.effective_at ? ` Â· Effective: ${rb.effective_at}` : ""}
                       </div>
                       <div style={{ fontSize: "0.84rem", marginTop: 8 }}>
                         Position Points:{" "}
                         {Object.entries(rb.scoring_rules || {})
                           .map(([pos, pts]) => `#${pos}: ${pts} pts`)
-                          .join(" · ") || "Standard placement scoring"}
+                          .join(" Â· ") || "Standard placement scoring"}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, color: "#6B2D3D" }}>No published rulebooks yet.</p>
+                <p style={{ margin: 0, color: "#48494a" }}>No published rulebooks yet.</p>
               )}
             </div>
 
@@ -77,7 +77,7 @@ export default function PublicRulebookPage() {
                     <div
                       key={ct.template_id}
                       style={{
-                        background: "#FAF6F0",
+                        background: "#edeef0",
                         padding: 12,
                         borderRadius: 10,
                         display: "flex",
@@ -89,15 +89,15 @@ export default function PublicRulebookPage() {
                       <div>
                         <strong>{ct.name}</strong> ({ct.template_code})
                       </div>
-                      <div style={{ fontSize: "0.85rem", color: "#6B2D3D", fontWeight: 600 }}>
-                        {ct.age_group} · {ct.gender} · {ct.skate_type} · {ct.default_distance_m}m ·{" "}
+                      <div style={{ fontSize: "0.85rem", color: "#48494a", fontWeight: 600 }}>
+                        {ct.age_group} Â· {ct.gender} Â· {ct.skate_type} Â· {ct.default_distance_m}m Â·{" "}
                         {ct.race_format}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, color: "#6B2D3D" }}>No category templates configured yet.</p>
+                <p style={{ margin: 0, color: "#48494a" }}>No category templates configured yet.</p>
               )}
             </div>
           </>
@@ -106,3 +106,4 @@ export default function PublicRulebookPage() {
     </PublicRouteShell>
   );
 }
+

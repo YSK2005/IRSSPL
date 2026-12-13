@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -34,9 +34,9 @@ const pillInputStyle: React.CSSProperties = {
   boxSizing: "border-box",
   padding: "12px 18px",
   borderRadius: 9999,
-  border: "1px solid rgba(74, 20, 34, 0.2)",
-  background: "#FAF6F0",
-  color: "#4A1422",
+  border: "1px solid #d9dadd",
+  background: "#edeef0",
+  color: "#111111",
   fontSize: "0.92rem",
 };
 
@@ -45,8 +45,8 @@ const pillBtnStyle: React.CSSProperties = {
   padding: "12px 18px",
   borderRadius: 9999,
   border: "none",
-  background: "#5C1E2E",
-  color: "#EFE6D8",
+  background: "#3772df",
+  color: "#ffffff",
   fontWeight: 700,
   fontSize: "0.94rem",
   cursor: "pointer",
@@ -121,9 +121,9 @@ export default function PublicLoginPage() {
       <div
         style={{
           position: "relative",
-          backgroundColor: "#9EA9A0",
+          backgroundColor: "#ffffff",
           backgroundImage:
-            "linear-gradient(to right, rgba(242, 233, 219, 0.34) 1px, transparent 1px), linear-gradient(to bottom, rgba(242, 233, 219, 0.34) 1px, transparent 1px)",
+            "linear-gradient(to right, #d9dadd 1px, transparent 1px), linear-gradient(to bottom, #d9dadd 1px, transparent 1px)",
           backgroundSize: "72px 72px",
           display: "flex",
           flexDirection: "column",
@@ -141,11 +141,11 @@ export default function PublicLoginPage() {
             left: 24,
             fontSize: "0.86rem",
             fontWeight: 700,
-            color: "#4A1422",
+            color: "#111111",
             textDecoration: "none",
           }}
         >
-          ← Back to Home
+          â† Back to Home
         </Link>
 
         <IrssplBrandLogo width={340} />
@@ -156,7 +156,7 @@ export default function PublicLoginPage() {
         style={{
           position: "relative",
           overflow: "hidden",
-          backgroundColor: "#5C1E2E",
+          backgroundColor: "#111111",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -176,8 +176,8 @@ export default function PublicLoginPage() {
             opacity: 0.22,
           }}
         >
-          <circle cx="180" cy="180" r="110" fill="none" stroke="#EFE6D8" strokeWidth="1.5" />
-          <circle cx="180" cy="180" r="145" fill="none" stroke="#EFE6D8" strokeWidth="1.5" />
+          <circle cx="180" cy="180" r="110" fill="none" stroke="#3772df" strokeWidth="1.5" />
+          <circle cx="180" cy="180" r="145" fill="none" stroke="#3772df" strokeWidth="1.5" />
         </svg>
 
         <div
@@ -190,11 +190,11 @@ export default function PublicLoginPage() {
             borderRadius: 18,
             padding: "34px 30px",
             boxShadow: "0 20px 50px rgba(26, 6, 12, 0.28)",
-            color: "#4A1422",
+            color: "#111111",
           }}
         >
           <h1 style={{ margin: "0 0 6px", fontSize: "1.55rem", fontWeight: 800 }}>Hello!</h1>
-          <p style={{ margin: "0 0 14px", fontSize: "0.9rem", color: "#6B2D3D" }}>
+          <p style={{ margin: "0 0 14px", fontSize: "0.9rem", color: "#48494a" }}>
             Sign in with your IRSSPL User ID, Google account, or verified External Coach pass.
           </p>
           <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
@@ -208,9 +208,9 @@ export default function PublicLoginPage() {
                 flex: 1,
                 padding: "8px 10px",
                 borderRadius: 9999,
-                border: "1px solid rgba(92,30,46,0.22)",
-                background: loginMode === "member" ? "#5C1E2E" : "#FAF6F0",
-                color: loginMode === "member" ? "#EFE6D8" : "#5C1E2E",
+                border: "1px solid #d9dadd",
+                background: loginMode === "member" ? "#3772df" : "#edeef0",
+                color: loginMode === "member" ? "#ffffff" : "#48494a",
                 fontWeight: 700,
                 fontSize: "0.8rem",
                 cursor: "pointer",
@@ -228,9 +228,9 @@ export default function PublicLoginPage() {
                 flex: 1,
                 padding: "8px 10px",
                 borderRadius: 9999,
-                border: "1px solid rgba(92,30,46,0.22)",
-                background: loginMode === "external_coach" ? "#5C1E2E" : "#FAF6F0",
-                color: loginMode === "external_coach" ? "#EFE6D8" : "#5C1E2E",
+                border: "1px solid #d9dadd",
+                background: loginMode === "external_coach" ? "#3772df" : "#edeef0",
+                color: loginMode === "external_coach" ? "#ffffff" : "#48494a",
                 fontWeight: 700,
                 fontSize: "0.8rem",
                 cursor: "pointer",
@@ -244,8 +244,8 @@ export default function PublicLoginPage() {
             <div
               role="alert"
               style={{
-                background: "#FDECEC",
-                color: "#7A1C24",
+                background: "#fef2f2",
+                color: "#d92d20",
                 padding: "10px 14px",
                 borderRadius: 12,
                 marginBottom: 14,
@@ -272,7 +272,7 @@ export default function PublicLoginPage() {
                   boxSizing: "border-box",
                 }}
               >
-                Open {verifiedRole} Portal →
+                Open {verifiedRole} Portal â†’
               </a>
             </div>
           ) : pendingToken ? (
@@ -355,7 +355,7 @@ export default function PublicLoginPage() {
 
               <div
                 style={{
-                  borderTop: "1px solid rgba(92,30,46,0.14)",
+                  borderTop: "1px solid #d9dadd",
                   paddingTop: 12,
                   marginTop: 4,
                   display: "grid",
@@ -381,23 +381,23 @@ export default function PublicLoginPage() {
                   }}
                   onError={(msg) => setError(msg)}
                 />
-                <div style={{ fontSize: "0.82rem", color: "#6B2D3D", textAlign: "center", display: "grid", gap: 4 }}>
+                <div style={{ fontSize: "0.82rem", color: "#48494a", textAlign: "center", display: "grid", gap: 4 }}>
                   <div>
                     New here?{" "}
-                    <Link href="/register/student" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                    <Link href="/register/student" style={{ color: "#3772df", fontWeight: 700 }}>
                       Register Student
                     </Link>{" "}
-                    ·{" "}
-                    <Link href="/register/coach" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                    Â·{" "}
+                    <Link href="/register/coach" style={{ color: "#3772df", fontWeight: 700 }}>
                       Register Coach
                     </Link>
                   </div>
                   <div>
-                    <Link href="/recover" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                    <Link href="/recover" style={{ color: "#3772df", fontWeight: 700 }}>
                       Forgot Password?
                     </Link>{" "}
-                    ·{" "}
-                    <Link href="/register/status" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+                    Â·{" "}
+                    <Link href="/register/status" style={{ color: "#3772df", fontWeight: 700 }}>
                       Application Status
                     </Link>
                   </div>
@@ -410,3 +410,5 @@ export default function PublicLoginPage() {
     </div>
   );
 }
+
+

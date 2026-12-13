@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { publicContentApi, type CertificateVerifyResponse } from "@irsspl/shared";
@@ -33,7 +33,7 @@ export default function PublicCertificateVerifyPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-RES · Public Achievement Authenticity"
+      eyebrow="FR-RES Â· Public Achievement Authenticity"
       title="Verify Competition Certificate"
       subtitle="Verify an IRSSPL QR certificate code to confirm medal, race placement, and active vs. revoked authenticity."
     >
@@ -58,7 +58,7 @@ export default function PublicCertificateVerifyPage() {
         </form>
 
         {error && (
-          <div style={{ ...cardStyle, background: "#FDECEC", color: "#7A1C24", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#d92d20", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -70,8 +70,8 @@ export default function PublicCertificateVerifyPage() {
                 display: "inline-block",
                 padding: "5px 12px",
                 borderRadius: 999,
-                background: cert.valid ? "#E6F4EA" : "#FDECEC",
-                color: cert.valid ? "#1E6B3A" : "#7A1C24",
+                background: cert.valid ? "#E6F4EA" : "#fef2f2",
+                color: cert.valid ? "#1E6B3A" : "#d92d20",
                 fontWeight: 700,
                 fontSize: "0.84rem",
                 marginBottom: 12,
@@ -80,7 +80,7 @@ export default function PublicCertificateVerifyPage() {
               {cert.valid ? "VALID OFFICIAL CERTIFICATE" : `STATUS: ${cert.status}`}
             </div>
             <h2 style={{ margin: "0 0 8px" }}>{cert.athlete_name}</h2>
-            <div style={{ fontSize: "0.92rem", color: "#6B2D3D", display: "grid", gap: 6 }}>
+            <div style={{ fontSize: "0.92rem", color: "#48494a", display: "grid", gap: 6 }}>
               <div>
                 <strong>Certificate Code:</strong> {cert.certificate_code}
               </div>
@@ -88,13 +88,13 @@ export default function PublicCertificateVerifyPage() {
                 <strong>Athlete ID:</strong> {cert.athlete_code}
               </div>
               <div>
-                <strong>Category:</strong> {cert.category} · <strong>Medal:</strong> {cert.medal}
+                <strong>Category:</strong> {cert.category} Â· <strong>Medal:</strong> {cert.medal}
               </div>
               <div>
                 <strong>Issued At:</strong> {cert.issued_at}
               </div>
               {cert.revoked_reason && (
-                <div style={{ color: "#7A1C24" }}>
+                <div style={{ color: "#d92d20" }}>
                   <strong>Revocation Reason:</strong> {cert.revoked_reason}
                 </div>
               )}
@@ -105,3 +105,4 @@ export default function PublicCertificateVerifyPage() {
     </PublicRouteShell>
   );
 }
+

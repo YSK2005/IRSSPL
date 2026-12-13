@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -82,8 +82,8 @@ export default function RecoverAccountPage() {
           <div
             role="alert"
             style={{
-              background: "#FDECEC",
-              color: "#7A1C24",
+              background: "#fef2f2",
+              color: "#d92d20",
               padding: "10px 14px",
               borderRadius: 12,
               fontSize: "0.88rem",
@@ -116,7 +116,7 @@ export default function RecoverAccountPage() {
                 textDecoration: "none",
               }}
             >
-              Return to Member Login →
+              Return to Member Login â†’
             </Link>
           </div>
         ) : recoveryToken ? (
@@ -197,12 +197,12 @@ export default function RecoverAccountPage() {
           </form>
         )}
 
-        <div style={{ fontSize: "0.84rem", color: "#6B2D3D", textAlign: "center" }}>
-          <Link href="/login" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+        <div style={{ fontSize: "0.84rem", color: "#48494a", textAlign: "center" }}>
+          <Link href="/login" style={{ color: "#3772df", fontWeight: 700 }}>
             Back to Member Login
           </Link>{" "}
-          ·{" "}
-          <Link href="/register/status" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+          Â·{" "}
+          <Link href="/register/status" style={{ color: "#3772df", fontWeight: 700 }}>
             Check Application Status
           </Link>
         </div>
@@ -210,3 +210,4 @@ export default function RecoverAccountPage() {
     </PublicRouteShell>
   );
 }
+

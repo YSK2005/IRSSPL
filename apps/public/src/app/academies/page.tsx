@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -37,7 +37,7 @@ export default function PublicAcademiesPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-ORG · Centrally Owned IRSSPL Academies"
+      eyebrow="FR-ORG Â· Centrally Owned IRSSPL Academies"
       title="Academy Directory"
       subtitle="Explore official IRSSPL roller speed skating academies across Maharashtra, active batch counts, and capacity before applying."
     >
@@ -53,7 +53,7 @@ export default function PublicAcademiesPage() {
         </div>
 
         {error && (
-          <div style={{ ...cardStyle, background: "#FDECEC", color: "#7A1C24", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#d92d20", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -72,15 +72,15 @@ export default function PublicAcademiesPage() {
           >
             {filtered.map((ac) => (
               <div key={ac.academy_id} style={{ ...cardStyle, display: "grid", gap: 8 }}>
-                <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#6B2D3D" }}>
-                  {ac.code} · {ac.state}
+                <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#48494a" }}>
+                  {ac.code} Â· {ac.state}
                 </div>
                 <h2 style={{ margin: 0, fontSize: "1.15rem" }}>{ac.name}</h2>
-                <div style={{ fontSize: "0.9rem", color: "#6B2D3D" }}>
-                  {ac.address}, {ac.city}, {ac.district} — {ac.pin_code}
+                <div style={{ fontSize: "0.9rem", color: "#48494a" }}>
+                  {ac.address}, {ac.city}, {ac.district} â€” {ac.pin_code}
                 </div>
                 <div style={{ fontSize: "0.86rem", fontWeight: 600 }}>
-                  Active Batches: {ac.active_batches_count} · Capacity: {ac.capacity} athletes
+                  Active Batches: {ac.active_batches_count} Â· Capacity: {ac.capacity} athletes
                 </div>
                 <div style={{ marginTop: 6 }}>
                   <Link
@@ -93,7 +93,7 @@ export default function PublicAcademiesPage() {
                       padding: "9px 16px",
                     }}
                   >
-                    Apply for This Academy →
+                    Apply for This Academy â†’
                   </Link>
                 </div>
               </div>
@@ -104,3 +104,4 @@ export default function PublicAcademiesPage() {
     </PublicRouteShell>
   );
 }
+

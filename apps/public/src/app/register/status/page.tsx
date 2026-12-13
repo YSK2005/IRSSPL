@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
@@ -78,8 +78,8 @@ function RegistrationStatusInner() {
           <div
             role="alert"
             style={{
-              background: "#FDECEC",
-              color: "#7A1C24",
+              background: "#fef2f2",
+              color: "#d92d20",
               padding: "10px 14px",
               borderRadius: 12,
               fontSize: "0.88rem",
@@ -93,10 +93,10 @@ function RegistrationStatusInner() {
         {result && (
           <div
             style={{
-              background: "#FAF6F0",
+              background: "#edeef0",
               borderRadius: 14,
               padding: 18,
-              border: "1px solid rgba(74, 20, 34, 0.14)",
+              border: "1px solid #d9dadd",
               display: "grid",
               gap: 12,
             }}
@@ -104,8 +104,8 @@ function RegistrationStatusInner() {
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>{result.full_name}</div>
-                <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                  Type: <strong>{result.application_type}</strong> · Submitted{" "}
+                <div style={{ fontSize: "0.82rem", color: "#48494a" }}>
+                  Type: <strong>{result.application_type}</strong> Â· Submitted{" "}
                   {new Date(result.created_at).toLocaleDateString()}
                 </div>
               </div>
@@ -117,14 +117,14 @@ function RegistrationStatusInner() {
                     result.status === "APPROVED"
                       ? "#E7F4EC"
                       : result.status === "REJECTED"
-                      ? "#FDECEC"
-                      : "#EFE6D8",
+                      ? "#fef2f2"
+                      : "#edeef0",
                   color:
                     result.status === "APPROVED"
                       ? "#22543D"
                       : result.status === "REJECTED"
-                      ? "#7A1C24"
-                      : "#5C1E2E",
+                      ? "#d92d20"
+                      : "#3772df",
                   fontWeight: 800,
                   fontSize: "0.82rem",
                   height: "fit-content",
@@ -158,15 +158,15 @@ function RegistrationStatusInner() {
                     background: "#FFFFFF",
                     padding: "10px 12px",
                     borderRadius: 10,
-                    border: "1px solid rgba(74, 20, 34, 0.1)",
+                    border: "1px solid #d9dadd",
                     fontSize: "0.84rem",
                   }}
                 >
                   <strong>
-                    {item.from_status ? `${item.from_status} → ` : ""}
+                    {item.from_status ? `${item.from_status} â†’ ` : ""}
                     {item.to_status}
                   </strong>{" "}
-                  <span style={{ color: "#6B2D3D" }}>
+                  <span style={{ color: "#48494a" }}>
                     ({new Date(item.created_at).toLocaleString()})
                   </span>
                   {item.note && <div style={{ marginTop: 4 }}>{item.note}</div>}
@@ -176,16 +176,16 @@ function RegistrationStatusInner() {
           </div>
         )}
 
-        <div style={{ fontSize: "0.84rem", color: "#6B2D3D", textAlign: "center" }}>
-          <Link href="/login" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+        <div style={{ fontSize: "0.84rem", color: "#48494a", textAlign: "center" }}>
+          <Link href="/login" style={{ color: "#3772df", fontWeight: 700 }}>
             Member Login
           </Link>{" "}
-          ·{" "}
-          <Link href="/register/student" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+          Â·{" "}
+          <Link href="/register/student" style={{ color: "#3772df", fontWeight: 700 }}>
             Student Registration
           </Link>{" "}
-          ·{" "}
-          <Link href="/register/coach" style={{ color: "#5C1E2E", fontWeight: 700 }}>
+          Â·{" "}
+          <Link href="/register/coach" style={{ color: "#3772df", fontWeight: 700 }}>
             Coach Registration
           </Link>
         </div>
@@ -201,3 +201,4 @@ export default function RegistrationStatusPage() {
     </Suspense>
   );
 }
+

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,7 +24,7 @@ export default function MembershipPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-MEM · Annual Memberships & Verification"
+      eyebrow="FR-MEM Â· Annual Memberships & Verification"
       title="IRSSPL Memberships"
       subtitle="Account onboarding and paid annual memberships are separate stages. Verified full payment activates digital ID cards and academy/competition benefits."
     >
@@ -35,11 +35,11 @@ export default function MembershipPage() {
           gap: 20,
         }}
       >
-        <div style={{ ...cardStyle, background: "#5C1E2E", color: "#EFE6D8" }}>
+        <div style={{ ...cardStyle, background: "#3772df", color: "#ffffff" }}>
           <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.85 }}>
             ANNUAL STUDENT PASS
           </div>
-          <h2 style={{ margin: "8px 0 10px", fontSize: "1.5rem", color: "#EFE6D8" }}>
+          <h2 style={{ margin: "8px 0 10px", fontSize: "1.5rem", color: "#ffffff" }}>
             Student Membership
           </h2>
           <p style={{ fontSize: "0.92rem", lineHeight: 1.6, opacity: 0.92 }}>
@@ -49,7 +49,7 @@ export default function MembershipPage() {
           <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7 }}>
             <li>Permanent `IRSSPL-ST-XXXXXX` User ID</li>
             <li>Verified guardian linking for minor athletes</li>
-            <li>Manual annual renewal — never auto-activated on unpaid invoices</li>
+            <li>Manual annual renewal â€” never auto-activated on unpaid invoices</li>
           </ul>
           <Link
             href="/register/student"
@@ -58,27 +58,27 @@ export default function MembershipPage() {
               marginTop: 14,
               padding: "11px 20px",
               borderRadius: 999,
-              background: "#EFE6D8",
-              color: "#4A1422",
+              background: "#edeef0",
+              color: "#111111",
               fontWeight: 700,
               textDecoration: "none",
               fontSize: "0.9rem",
             }}
           >
-            Register as Student →
+            Register as Student â†’
           </Link>
         </div>
 
         <div style={cardStyle}>
-          <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#6B2D3D" }}>
+          <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#48494a" }}>
             CERTIFIED ACCREDITATION
           </div>
           <h2 style={{ margin: "8px 0 10px", fontSize: "1.5rem" }}>Coach Membership</h2>
-          <p style={{ fontSize: "0.92rem", lineHeight: 1.6, color: "#6B2D3D" }}>
+          <p style={{ fontSize: "0.92rem", lineHeight: 1.6, color: "#48494a" }}>
             For coaches leading squads, recording stopwatch & lap splits, and accompanying
             athletes at IRSSPL competitions.
           </p>
-          <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7, color: "#6B2D3D" }}>
+          <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7, color: "#48494a" }}>
             <li>Permanent `IRSSPL-CO-XXXXXX` User ID</li>
             <li>Background & safeguarding check required before batch access</li>
             <li>Annual IRSSPL coach credential & digital ID card</li>
@@ -92,14 +92,14 @@ export default function MembershipPage() {
               textDecoration: "none",
             }}
           >
-            Register as Coach →
+            Register as Coach â†’
           </Link>
         </div>
       </div>
 
       <div style={{ ...cardStyle, marginTop: 22 }}>
         <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Verify a Digital ID Card</h2>
-        <p style={{ color: "#6B2D3D", fontSize: "0.92rem", lineHeight: 1.55 }}>
+        <p style={{ color: "#48494a", fontSize: "0.92rem", lineHeight: 1.55 }}>
           Enter the QR verification token from an IRSSPL digital ID card to inspect limited
           public authenticity and validity (DOB and blood group are never exposed publicly).
         </p>
@@ -130,3 +130,4 @@ export default function MembershipPage() {
     </PublicRouteShell>
   );
 }
+

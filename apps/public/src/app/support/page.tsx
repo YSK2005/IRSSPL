@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { supportApi, type SupportTicketItem } from "@irsspl/shared";
@@ -47,25 +47,25 @@ export default function PublicSupportPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-OPS · Help Desk & Grievance Support"
+      eyebrow="FR-OPS Â· Help Desk & Grievance Support"
       title="IRSSPL Support Center"
       subtitle="Submit a registration, membership, billing, safeguarding, or technical support enquiry."
     >
       {created ? (
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, color: "#22543D" }}>Support Ticket Logged</h2>
-          <p style={{ color: "#6B2D3D" }}>
-            Ticket Reference: <strong>{created.ticket_id}</strong> · Status:{" "}
+          <p style={{ color: "#48494a" }}>
+            Ticket Reference: <strong>{created.ticket_id}</strong> Â· Status:{" "}
             <strong>{created.status}</strong>
           </p>
           <p style={{ margin: 0, fontSize: "0.9rem" }}>
-            Category: {created.category} · Priority: {created.priority}
+            Category: {created.category} Â· Priority: {created.priority}
           </p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 14 }}>
           {error && (
-            <div style={{ background: "#FDECEC", color: "#7A1C24", padding: 12, borderRadius: 10 }}>
+            <div style={{ background: "#fef2f2", color: "#d92d20", padding: 12, borderRadius: 10 }}>
               {error}
             </div>
           )}
@@ -181,3 +181,4 @@ export default function PublicSupportPage() {
     </PublicRouteShell>
   );
 }
+
