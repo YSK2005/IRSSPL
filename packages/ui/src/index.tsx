@@ -291,27 +291,6 @@ export function PortalShell({
                       cursor: "pointer",
                     }}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={isActive ? "irsspl-gloss-orange" : undefined}
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 8,
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                        backgroundColor: isActive ? "#F4510B" : "#202929",
-                        color: isActive ? "#000000" : "#F3F0E8",
-                        border: isActive ? "none" : "1px solid rgba(255, 255, 255, 0.18)",
-                        boxShadow: isActive ? undefined : "inset 0 1px 1px rgba(255, 255, 255, 0.28)",
-                        fontSize: "0.72rem",
-                        fontWeight: 800,
-                      }}
-                    >
-                      {item.label.slice(0, 1).toUpperCase()}
-                    </span>
                     <span style={{ minWidth: 0 }}>{item.label}</span>
                   </button>
                 );
@@ -327,8 +306,7 @@ export function PortalShell({
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 10,
-                      minHeight: 42,
+                      minHeight: 40,
                       padding: "8px 12px",
                       borderRadius: 12,
                       border: "none",
@@ -341,27 +319,6 @@ export function PortalShell({
                       fontWeight: isActive ? 700 : 500,
                     }}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={isActive ? "irsspl-gloss-orange" : undefined}
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 8,
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                        backgroundColor: isActive ? "#F4510B" : "#202929",
-                        color: isActive ? "#000000" : "#F3F0E8",
-                        border: isActive ? "none" : "1px solid rgba(255, 255, 255, 0.18)",
-                        boxShadow: isActive ? undefined : "inset 0 1px 1px rgba(255, 255, 255, 0.28)",
-                        fontSize: "0.72rem",
-                        fontWeight: 800,
-                      }}
-                    >
-                      {pl.label.slice(0, 1).toUpperCase()}
-                    </span>
                     <span>{pl.label}</span>
                   </a>
                 );
