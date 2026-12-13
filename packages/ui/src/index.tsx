@@ -231,7 +231,7 @@ export function PortalShell({
 
       {/* Left Sidebar (Soft Black & Racing Red) */}
       <aside
-        className="irsspl-portal-sidebar irsspl-glass-slate"
+        className="irsspl-portal-sidebar irsspl-gloss-slate"
         data-mobile-open={mobileNavOpen ? "true" : "false"}
         aria-label="IRSSPL ecosystem navigation"
         style={{
@@ -239,10 +239,8 @@ export function PortalShell({
           width: 256,
           minHeight: "100vh",
           boxSizing: "border-box",
-          backgroundColor: "rgba(48, 59, 59, 0.88)",
-          backdropFilter: "blur(16px) saturate(150%)",
-          WebkitBackdropFilter: "blur(16px) saturate(150%)",
-          borderRight: "1px solid rgba(243, 240, 232, 0.16)",
+          borderRadius: 0,
+          borderRight: "1px solid rgba(255, 255, 255, 0.22)",
           padding: "20px 14px",
           display: "flex",
           flexDirection: "column",
@@ -295,6 +293,7 @@ export function PortalShell({
                   >
                     <span
                       aria-hidden="true"
+                      className={isActive ? "irsspl-gloss-orange" : undefined}
                       style={{
                         width: 28,
                         height: 28,
@@ -305,7 +304,8 @@ export function PortalShell({
                         flexShrink: 0,
                         backgroundColor: isActive ? "#F4510B" : "#202929",
                         color: isActive ? "#000000" : "#F3F0E8",
-                        border: isActive ? "none" : "1px solid #465454",
+                        border: isActive ? "none" : "1px solid rgba(255, 255, 255, 0.18)",
+                        boxShadow: isActive ? undefined : "inset 0 1px 1px rgba(255, 255, 255, 0.28)",
                         fontSize: "0.72rem",
                         fontWeight: 800,
                       }}
@@ -343,6 +343,7 @@ export function PortalShell({
                   >
                     <span
                       aria-hidden="true"
+                      className={isActive ? "irsspl-gloss-orange" : undefined}
                       style={{
                         width: 28,
                         height: 28,
@@ -353,7 +354,8 @@ export function PortalShell({
                         flexShrink: 0,
                         backgroundColor: isActive ? "#F4510B" : "#202929",
                         color: isActive ? "#000000" : "#F3F0E8",
-                        border: isActive ? "none" : "1px solid #465454",
+                        border: isActive ? "none" : "1px solid rgba(255, 255, 255, 0.18)",
+                        boxShadow: isActive ? undefined : "inset 0 1px 1px rgba(255, 255, 255, 0.28)",
                         fontSize: "0.72rem",
                         fontWeight: 800,
                       }}
