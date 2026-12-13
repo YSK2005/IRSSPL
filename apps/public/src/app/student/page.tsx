@@ -546,44 +546,36 @@ function StudentWorkspace({
             label: "Top Win",
             value: topWinLabel,
             sub: `${activeCerts.length} verified`,
-            bg: "linear-gradient(135deg, #FF8A4C 0%, #F4510B 48%, #FF6E2E 76%, #D94200 100%)",
+            glossClass: "irsspl-gloss-orange",
             fg: "#000000",
             subColor: "#1E2626",
-            border: "1px solid rgba(255, 255, 255, 0.48)",
-            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.58), 0 12px 28px rgba(244, 81, 11, 0.22)",
             icon: "★",
           },
           {
             label: "Membership",
             value: membership?.status ?? profile?.account_status ?? "PENDING",
             sub: membership?.card_number || activeCode,
-            bg: "linear-gradient(135deg, #4B5858 0%, #303B3B 46%, #414F4F 74%, #202929 100%)",
+            glossClass: "irsspl-gloss-slate",
             fg: "#FFFFFF",
             subColor: "#D5DCDD",
-            border: "1px solid rgba(226, 232, 236, 0.28)",
-            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 28px rgba(32, 41, 41, 0.18)",
             icon: "ID",
           },
           {
             label: "Attendance Rate",
             value: `${attendancePct}%`,
             sub: `${training?.attendance.length ?? 0} sessions`,
-            bg: "linear-gradient(135deg, #4B5858 0%, #303B3B 46%, #414F4F 74%, #202929 100%)",
+            glossClass: "irsspl-gloss-slate",
             fg: "#FFFFFF",
             subColor: "#D5DCDD",
-            border: "1px solid rgba(226, 232, 236, 0.28)",
-            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 28px rgba(32, 41, 41, 0.18)",
             icon: "✓",
           },
           {
             label: "Personal Best",
             value: bestTimeLabel,
             sub: `${analytics?.training_timings.length ?? 0} runs`,
-            bg: "linear-gradient(135deg, #4B5858 0%, #303B3B 46%, #414F4F 74%, #202929 100%)",
+            glossClass: "irsspl-gloss-slate",
             fg: "#FFFFFF",
             subColor: "#D5DCDD",
-            border: "1px solid rgba(226, 232, 236, 0.28)",
-            shadow: "inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 12px 28px rgba(32, 41, 41, 0.18)",
             icon: "⏱",
           },
         ];
@@ -611,16 +603,14 @@ function StudentWorkspace({
                 {statCards.map((sc) => (
                   <div
                     key={sc.label}
+                    className={sc.glossClass}
                     style={{
-                      background: sc.bg,
                       color: sc.fg,
-                      border: sc.border,
                       borderRadius: 16,
-                      padding: "16px 18px",
+                      padding: "18px 18px 16px",
                       display: "grid",
                       gap: 14,
                       alignContent: "space-between",
-                      boxShadow: sc.shadow,
                     }}
                   >
                     <div
