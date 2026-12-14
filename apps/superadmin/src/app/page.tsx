@@ -74,10 +74,12 @@ function SuperAdminWorkspace({
   user,
   token,
   activeTab,
+  onSwitchTab,
 }: {
   user: AuthUser;
   token: string;
   activeTab: TabKey;
+  onSwitchTab: (next: TabKey) => void;
 }) {
   const tab = activeTab;
   const [loading, setLoading] = useState(true);
@@ -338,15 +340,55 @@ function SuperAdminWorkspace({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.25rem" }}>
-            Governance Console · {user.full_name}
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: "'Manrope', 'Inter', sans-serif",
+              fontSize: "clamp(1.75rem, 2.5vw, 2.2rem)",
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+              color: "#101820",
+            }}
+          >
+            {user.full_name}
           </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
-            MFA Verified: <strong>{user.mfa_verified ? "Yes" : "No"}</strong> · User ID:{" "}
-            <strong>{user.user_code}</strong>
+          <p style={{ margin: "4px 0 8px", fontSize: "0.88rem", color: "#526060" }}>
+            Super Admin · MFA Verified: <strong style={{ color: "#101820" }}>{user.mfa_verified ? "Yes" : "No"}</strong> · User ID:{" "}
+            <strong style={{ color: "#101820" }}>{user.user_code}</strong>
           </p>
+          <div
+            aria-hidden="true"
+            style={{
+              width: 56,
+              height: 4,
+              borderRadius: 9999,
+              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+            }}
+          />
         </div>
-        <button type="button" onClick={() => void refreshAll()} style={btnStyle}>
+        <button
+          type="button"
+          onClick={() => void refreshAll()}
+          className="irsspl-btn"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            borderRadius: 9999,
+            border: "none",
+            background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+            color: "#FFFFFF",
+            padding: "10px 18px",
+            fontSize: "0.86rem",
+            fontWeight: 700,
+            cursor: "pointer",
+            boxShadow: "0 8px 24px rgba(244, 81, 11, 0.22)",
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
           {loading ? "Refreshing..." : "Refresh Data"}
         </button>
       </div>
@@ -383,36 +425,187 @@ function SuperAdminWorkspace({
       )}
 
       {tab === "overview" && overview && (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-            gap: 12,
-          }}
-        >
-          {[
-            ["Active Academies", `${overview.academies_active} / ${overview.academies_total}`],
-            ["Central Admins", String(overview.admin_accounts)],
-            ["Active Fee Plans", String(overview.active_fee_plans)],
-            ["Published Rulebooks", String(overview.published_rulebooks)],
-            ["Pending Approvals", String(overview.pending_approvals)],
-            ["Audit Events", String(overview.audit_events)],
-          ].map(([label, val]) => (
+        <div style={{ display: "grid", gap: 20 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))",
+              gap: 18,
+              alignItems: "stretch",
+            }}
+          >
             <div
-              key={label}
               style={{
-                background: "#F3F0E8",
-                border: "1px solid #DDDCD5",
-                borderRadius: 14,
-                padding: 14,
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gridAutoRows: "1fr",
+                gap: 14,
+                height: "100%",
               }}
             >
-              <div style={{ fontSize: "0.78rem", color: "#536060", fontWeight: 600 }}>
-                {label}
+              {/* A. Orange Performance Card: Pending Approvals */}
+              <div className="irsspl-kpi-card irsspl-card-orange" style={{ color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                <div style={{ width: 38, height: 38, borderRadius: "50%", background: "#FFFFFF", color: "#F4510B", display: "grid", placeItems: "center", fontWeight: 800 }}>
+                  !
+                </div>
+                <div>
+                  <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
+                    {overview.pending_approvals}
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#FFF0E1", fontWeight: 600 }}>
+                    <span>Pending Approvals</span>
+                    <span>Critical</span>
+                  </div>
+                </div>
               </div>
-              <div style={{ fontSize: "1.45rem", fontWeight: 800, marginTop: 4 }}>{val}</div>
+
+              {/* B. Dark Sports Card: Active Academies */}
+              <div className="irsspl-kpi-card irsspl-card-dark" style={{ position: "relative", overflow: "hidden", color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
+                  <path d="M 110 120 Q 150 55 210 25" fill="none" stroke="#F4510B" strokeWidth="2.5" />
+                </svg>
+                <div style={{ position: "relative", zIndex: 1, width: 38, height: 38, borderRadius: "50%", background: "#FFFFFF", color: "#14282E", display: "grid", placeItems: "center", fontWeight: 800, fontSize: "0.8rem" }}>
+                  AC
+                </div>
+                <div style={{ position: "relative", zIndex: 1 }}>
+                  <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
+                    {overview.academies_active} / {overview.academies_total}
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#C5CECA", fontWeight: 600 }}>
+                    <span>Active Academies</span>
+                    <span>Master</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* C. Clean White Card: Central Admins */}
+              <div className="irsspl-kpi-card irsspl-card-clean" style={{ color: "#101820", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                <div style={{ width: 38, height: 38, borderRadius: "50%", background: "#FFF0E1", color: "#F4510B", display: "grid", placeItems: "center", fontWeight: 800, fontSize: "0.8rem" }}>
+                  AD
+                </div>
+                <div>
+                  <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
+                    {overview.admin_accounts}
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#526060", fontWeight: 600 }}>
+                    <span>Central Admins</span>
+                    <span>{overview.active_fee_plans} fee plans</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* B. Dark Sports Card: Audit Events */}
+              <div className="irsspl-kpi-card irsspl-card-dark" style={{ position: "relative", overflow: "hidden", color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
+                  <path d="M 105 120 Q 145 55 205 22" fill="none" stroke="#F4510B" strokeWidth="2.5" />
+                </svg>
+                <div style={{ position: "relative", zIndex: 1, width: 38, height: 38, borderRadius: "50%", background: "#FFFFFF", color: "#14282E", display: "grid", placeItems: "center", fontWeight: 800, fontSize: "0.8rem" }}>
+                  AU
+                </div>
+                <div style={{ position: "relative", zIndex: 1 }}>
+                  <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
+                    {overview.audit_events}
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#C5CECA", fontWeight: 600 }}>
+                    <span>Audit Events</span>
+                    <span>{overview.published_rulebooks} rulebooks</span>
+                  </div>
+                </div>
+              </div>
             </div>
-          ))}
+
+            {/* Right Card: Governance Overview */}
+            <div className="irsspl-card-clean" style={{ padding: 22, display: "grid", gap: 14, alignContent: "space-between" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                  Governance Overview
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => onSwitchTab("audit")}
+                  style={{
+                    border: "none",
+                    background: "linear-gradient(145deg, #303B3B 0%, #14282E 100%)",
+                    color: "#FFFFFF",
+                    borderRadius: 10,
+                    padding: "8px 14px",
+                    fontSize: "0.8rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  View Audit Log
+                </button>
+              </div>
+              <div style={{ display: "grid", gap: 12 }}>
+                <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                    Active Fee Plans &amp; Rulebooks: {overview.active_fee_plans} plans · {overview.published_rulebooks} rulebooks
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "#526060" }}>Organization-wide policy controls</div>
+                </div>
+                <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                    Critical Approvals: {overview.pending_approvals} awaiting sign-off
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "#526060" }}>Major competitions, sponsorships &amp; financial overrides</div>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="irsspl-btn"
+                  onClick={() => onSwitchTab("admins")}
+                  style={{
+                    borderRadius: 9999,
+                    border: "none",
+                    background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+                    color: "#FFFFFF",
+                    padding: "10px 18px",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Manage Admins
+                </button>
+                <button
+                  type="button"
+                  className="irsspl-nav-pill"
+                  onClick={() => onSwitchTab("academies")}
+                  style={{
+                    borderRadius: 9999,
+                    border: "1.5px solid #F4510B",
+                    background: "#FFFFFF",
+                    color: "#B73700",
+                    padding: "9px 16px",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Academies
+                </button>
+                <button
+                  type="button"
+                  className="irsspl-nav-pill"
+                  onClick={() => onSwitchTab("approvals")}
+                  style={{
+                    borderRadius: 9999,
+                    border: "1.5px solid #F4510B",
+                    background: "#FFFFFF",
+                    color: "#B73700",
+                    padding: "9px 16px",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Critical Approvals
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1280,8 +1473,8 @@ export default function SuperAdminPortalPage() {
       navItems={TABS}
       defaultNavKey="overview"
     >
-      {(user, token, activeTab) => (
-        <SuperAdminWorkspace user={user} token={token} activeTab={activeTab as TabKey} />
+      {(user, token, activeTab, setActiveNavKey) => (
+        <SuperAdminWorkspace user={user} token={token} activeTab={activeTab as TabKey} onSwitchTab={(next) => setActiveNavKey(next)} />
       )}
     </ProtectedPortalGate>
   );

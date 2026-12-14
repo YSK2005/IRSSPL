@@ -96,10 +96,12 @@ function CoachWorkspace({
   user,
   token,
   activeTab,
+  onSwitchTab,
 }: {
   user: AuthUser;
   token: string;
   activeTab: TabKey;
+  onSwitchTab: (next: TabKey) => void;
 }) {
   const tab = activeTab;
   const [loading, setLoading] = useState(true);
@@ -419,13 +421,61 @@ function CoachWorkspace({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.25rem" }}>Coach Workspace · {user.full_name}</h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
-            User ID: <strong>{user.user_code}</strong> · Verification:{" "}
-            <strong>{overview?.verification_status || user.status}</strong>
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: "'Manrope', 'Inter', sans-serif",
+              fontSize: "clamp(1.75rem, 2.5vw, 2.2rem)",
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+              color: "#101820",
+            }}
+          >
+            {user.full_name}
+          </h2>
+          <p style={{ margin: "4px 0 8px", fontSize: "0.88rem", color: "#526060" }}>
+            Coach ID: <strong style={{ color: "#101820" }}>{user.user_code}</strong> · Verification:{" "}
+            <strong style={{ color: "#101820" }}>
+              {String(overview?.verification_status || user.status)
+                .toLowerCase()
+                .split("_")
+                .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(" ")}
+            </strong>
           </p>
+          <div
+            aria-hidden="true"
+            style={{
+              width: 56,
+              height: 4,
+              borderRadius: 9999,
+              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+            }}
+          />
         </div>
-        <button type="button" onClick={() => void refreshAll()} style={btnStyle}>
+        <button
+          type="button"
+          onClick={() => void refreshAll()}
+          className="irsspl-btn"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            borderRadius: 9999,
+            border: "none",
+            background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+            color: "#FFFFFF",
+            padding: "10px 18px",
+            fontSize: "0.86rem",
+            fontWeight: 700,
+            cursor: "pointer",
+            boxShadow: "0 8px 24px rgba(244, 81, 11, 0.22)",
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
           {loading ? "Refreshing..." : "Refresh"}
         </button>
       </div>
@@ -481,29 +531,144 @@ function CoachWorkspace({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-                gap: 12,
+                gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))",
+                gap: 18,
+                alignItems: "stretch",
               }}
             >
-              {[
-                ["Assigned Batches", String(overview.assigned_batches)],
-                ["Pending BYOC", String(overview.pending_byoc)],
-                ["Assessments Logged", String(overview.assessments_count)],
-                ["Verification", overview.verification_status],
-              ].map(([k, v]) => (
-                <div
-                  key={k}
-                  style={{
-                    background: "#F3F0E8",
-                    border: "1px solid #DDDCD5",
-                    borderRadius: 14,
-                    padding: 14,
-                  }}
-                >
-                  <div style={{ fontSize: "0.78rem", color: "#536060", fontWeight: 600 }}>{k}</div>
-                  <div style={{ fontSize: "1.35rem", fontWeight: 800, marginTop: 4 }}>{v}</div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gridAutoRows: "1fr",
+                  gap: 14,
+                  height: "100%",
+                }}
+              >
+                {/* A. Orange Performance Card: Assigned Batches */}
+                <div className="irsspl-kpi-card irsspl-card-orange" style={{ color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                  <div style={{ width: 38, height: 38, borderRadius: "50%", background: "#FFFFFF", color: "#F4510B", display: "grid", placeItems: "center" }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 3L2 8l10 5 10-5-10-5z" />
+                      <path d="M6 10.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
+                      {overview.assigned_batches}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#FFF0E1", fontWeight: 600 }}>
+                      <span>Assigned Batches</span>
+                      <span>Active</span>
+                    </div>
+                  </div>
                 </div>
-              ))}
+
+                {/* B. Dark Sports Card: Verification */}
+                <div className="irsspl-kpi-card irsspl-card-dark" style={{ position: "relative", overflow: "hidden", color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                  <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
+                    <path d="M 110 120 Q 150 55 210 25" fill="none" stroke="#F4510B" strokeWidth="2.5" />
+                  </svg>
+                  <div style={{ position: "relative", zIndex: 1, width: 38, height: 38, borderRadius: "50%", background: "#FFFFFF", color: "#14282E", display: "grid", placeItems: "center", fontWeight: 800, fontSize: "0.8rem" }}>
+                    ID
+                  </div>
+                  <div style={{ position: "relative", zIndex: 1 }}>
+                    <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.35rem", fontWeight: 700, lineHeight: 1.15 }}>
+                      {String(overview.verification_status).toLowerCase().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.76rem", color: "#C5CECA", fontWeight: 600 }}>
+                      <span>Verification</span>
+                      <span>{user.user_code}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* C. Clean White Card: Assessments Logged */}
+                <div className="irsspl-kpi-card irsspl-card-clean" style={{ position: "relative", overflow: "hidden", color: "#101820", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                  <div style={{ width: 38, height: 38, borderRadius: "50%", background: "#FFF0E1", color: "#F4510B", display: "grid", placeItems: "center" }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
+                      {overview.assessments_count}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#526060", fontWeight: 600 }}>
+                      <span>Assessments Logged</span>
+                      <span>Total</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* B. Dark Sports Card: Pending BYOC */}
+                <div className="irsspl-kpi-card irsspl-card-dark" style={{ position: "relative", overflow: "hidden", color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
+                  <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
+                    <path d="M 105 120 Q 145 55 205 22" fill="none" stroke="#F4510B" strokeWidth="2.5" />
+                  </svg>
+                  <div style={{ position: "relative", zIndex: 1, width: 38, height: 38, borderRadius: "50%", background: "#FFFFFF", color: "#14282E", display: "grid", placeItems: "center" }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
+                      <path d="M12 13v5M8 20h8" />
+                    </svg>
+                  </div>
+                  <div style={{ position: "relative", zIndex: 1 }}>
+                    <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
+                      {overview.pending_byoc}
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#C5CECA", fontWeight: 600 }}>
+                      <span>Pending BYOC</span>
+                      <span>Requests</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Card: Coach Operations Overview */}
+              <div className="irsspl-card-clean" style={{ padding: 22, display: "grid", gap: 14, alignContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                    Coaching Overview
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => onSwitchTab("stopwatch")}
+                    style={{
+                      border: "none",
+                      background: "linear-gradient(145deg, #303B3B 0%, #14282E 100%)",
+                      color: "#FFFFFF",
+                      borderRadius: 10,
+                      padding: "8px 14px",
+                      fontSize: "0.8rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Open Stopwatch
+                  </button>
+                </div>
+                <div style={{ display: "grid", gap: 12 }}>
+                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                      Assigned Batches: {overview.assigned_batches}
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                      Manage attendance, training logs, and leave reviews
+                    </div>
+                  </div>
+                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                      BYOC Confirmations: {overview.pending_byoc} pending
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                      Event-scoped athlete coaching associations
+                    </div>
+                  </div>
+                </div>
+                <div style={{ padding: "12px 14px", borderRadius: 12, background: "#FFF0E1", border: "1px solid rgba(244, 81, 11, 0.22)", fontSize: "0.82rem", color: "#526060" }}>
+                  <strong style={{ color: "#B73700" }}>Live Coaching Tip:</strong> Record multi-athlete stopwatch laps and submit skill assessments directly from your assigned batch view.
+                </div>
+              </div>
             </div>
           )}
 
@@ -1436,8 +1601,8 @@ export default function CoachPortalPage() {
       }
       defaultNavKey="overview"
     >
-      {(user, token, activeTab) => (
-        <CoachWorkspace user={user} token={token} activeTab={activeTab as TabKey} />
+      {(user, token, activeTab, setActiveNavKey) => (
+        <CoachWorkspace user={user} token={token} activeTab={activeTab as TabKey} onSwitchTab={(next) => setActiveNavKey(next)} />
       )}
     </ProtectedPortalGate>
   );
