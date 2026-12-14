@@ -144,6 +144,126 @@ export interface PortalShellProps {
   children?: ReactNode;
 }
 
+function SidebarOutlineIcon({ navKey }: { navKey: string }) {
+  const k = navKey.toLowerCase();
+  const common = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.85,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+    style: { flexShrink: 0 },
+  };
+  if (k.includes("overview") || k.includes("dashboard")) {
+    return (
+      <svg {...common}>
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+  if (k.includes("profile") || k.includes("guardian") || k.includes("admin")) {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 20c1.8-3.6 5-5 8-5s6.2 1.4 8 5" />
+      </svg>
+    );
+  }
+  if (k.includes("member") || k.includes("id")) {
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <circle cx="9" cy="12" r="2" />
+        <path d="M14 10h4M14 14h4" />
+      </svg>
+    );
+  }
+  if (k.includes("academ") || k.includes("batch") || k.includes("transfer")) {
+    return (
+      <svg {...common}>
+        <path d="M12 3L2 8l10 5 10-5-10-5z" />
+        <path d="M6 10.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5" />
+      </svg>
+    );
+  }
+  if (k.includes("safe") || k.includes("med") || k.includes("security")) {
+    return (
+      <svg {...common}>
+        <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z" />
+      </svg>
+    );
+  }
+  if (k.includes("league") || k.includes("team")) {
+    return (
+      <svg {...common}>
+        <circle cx="9" cy="8" r="3" />
+        <circle cx="16.5" cy="9.5" r="2.5" />
+        <path d="M3 19c1.2-2.8 3.5-4 6-4s4.8 1.2 6 4M15.5 15.5c2 0 3.7 1 4.5 3" />
+      </svg>
+    );
+  }
+  if (k.includes("train") || k.includes("attend") || k.includes("leave")) {
+    return (
+      <svg {...common}>
+        <rect x="3" y="4" width="18" height="17" rx="2" />
+        <path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4" />
+      </svg>
+    );
+  }
+  if (k.includes("analytic") || k.includes("perf") || k.includes("stopwatch")) {
+    return (
+      <svg {...common}>
+        <path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6" />
+      </svg>
+    );
+  }
+  if (k.includes("comp") || k.includes("event") || k.includes("trial") || k.includes("byoc")) {
+    return (
+      <svg {...common}>
+        <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
+        <path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3M12 13v5M8 20h8" />
+      </svg>
+    );
+  }
+  if (k.includes("inv") || k.includes("fin") || k.includes("fee") || k.includes("pay")) {
+    return (
+      <svg {...common}>
+        <rect x="3" y="6" width="18" height="12" rx="2" />
+        <path d="M3 10h18M7 14h4" />
+      </svg>
+    );
+  }
+  if (k.includes("notif") || k.includes("cms") || k.includes("prv")) {
+    return (
+      <svg {...common}>
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
+        <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+      </svg>
+    );
+  }
+  if (k.includes("support") || k.includes("task")) {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9.5a2.5 2.5 0 0 1 5 1c0 1.5-2.5 2-2.5 3.5M12 17h.01" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.31.13.65.2.99.2H21a2 2 0 1 1 0 4h-.09c-.66 0-1.26.39-1.51 1z" />
+    </svg>
+  );
+}
+
 export function PortalShell({
   portalName,
   roleLabel,
@@ -157,6 +277,7 @@ export function PortalShell({
   children,
 }: PortalShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -229,37 +350,64 @@ export function PortalShell({
         </button>
       </div>
 
-      {/* Left Sidebar (Soft Black & Racing Red) */}
+      {/* Left Sidebar (Midnight Slate Gradient + Racing Stripes) */}
       <aside
-        className="irsspl-portal-sidebar irsspl-gloss-slate"
+        className="irsspl-portal-sidebar"
         data-mobile-open={mobileNavOpen ? "true" : "false"}
         aria-label="IRSSPL ecosystem navigation"
         style={{
-          flex: "0 0 256px",
-          width: 256,
+          position: "relative",
+          overflow: "hidden",
+          flex: sidebarCollapsed ? "0 0 80px" : "0 0 264px",
+          width: sidebarCollapsed ? 80 : 264,
           minHeight: "100vh",
           boxSizing: "border-box",
-          borderRadius: 0,
-          borderRight: "1px solid rgba(255, 255, 255, 0.22)",
-          padding: "20px 14px",
+          background: "linear-gradient(145deg, #303B3B 0%, #14282E 100%)",
+          borderRight: "1px solid rgba(255, 255, 255, 0.08)",
+          padding: sidebarCollapsed ? "18px 10px 44px" : "18px 14px 44px",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          gap: 20,
+          gap: 18,
           color: "#FFFFFF",
+          transition: "width 200ms ease, flex-basis 200ms ease",
         }}
       >
-        <div style={{ display: "grid", gap: 16 }}>
+        <div style={{ display: "grid", gap: 14, position: "relative", zIndex: 1 }}>
           <div
             style={{
-              padding: "6px 6px 14px",
-              borderBottom: "1px solid #465454",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: sidebarCollapsed ? "center" : "space-between",
+              gap: 8,
+              padding: "4px 4px 14px",
+              borderBottom: "1px solid rgba(255, 255, 255, 0.12)",
             }}
           >
-            <IrssplBrandLogo width={182} variant="dark" />
+            {!sidebarCollapsed && <IrssplBrandLogo width={176} variant="dark" />}
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 8,
+                border: "1px solid rgba(255, 255, 255, 0.18)",
+                background: "rgba(255, 255, 255, 0.06)",
+                color: "#F3F0E8",
+                fontSize: "0.78rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              {sidebarCollapsed ? "»" : "«"}
+            </button>
           </div>
 
-          <nav style={{ display: "grid", gap: 6 }}>
+          <nav style={{ display: "grid", gap: 5 }}>
             {navItems && navItems.length > 0
               ? navItems.map((item) => {
                 const isActive = item.key === activeNavKey;
@@ -267,7 +415,8 @@ export function PortalShell({
                   <button
                     key={item.key}
                     type="button"
-                    className="irsspl-sidebar-item"
+                    title={sidebarCollapsed ? item.label : undefined}
+                    className={isActive ? "irsspl-sidebar-active" : "irsspl-sidebar-item"}
                     onClick={() => {
                       onSelectNav?.(item.key);
                       setMobileNavOpen(false);
@@ -275,23 +424,24 @@ export function PortalShell({
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 10,
+                      justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                      gap: 11,
                       width: "100%",
                       minHeight: 42,
                       textAlign: "left",
-                      padding: "8px 12px",
-                      borderRadius: 12,
+                      padding: sidebarCollapsed ? "9px" : "9px 13px",
+                      borderRadius: 13,
                       border: "none",
-                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
-                      backgroundColor: isActive ? "#202929" : "transparent",
+                      backgroundColor: "transparent",
                       color: "#FFFFFF",
                       fontFamily: "'Inter', sans-serif",
-                      fontSize: "0.84rem",
+                      fontSize: "0.875rem",
                       fontWeight: isActive ? 700 : 500,
                       cursor: "pointer",
                     }}
                   >
-                    <span style={{ minWidth: 0 }}>{item.label}</span>
+                    <SidebarOutlineIcon navKey={item.key} />
+                    {!sidebarCollapsed && <span style={{ minWidth: 0 }}>{item.label}</span>}
                   </button>
                 );
               })
@@ -301,25 +451,28 @@ export function PortalShell({
                   <a
                     key={pl.label}
                     href={pl.href}
-                    className="irsspl-sidebar-item"
+                    title={sidebarCollapsed ? pl.label : undefined}
+                    className={isActive ? "irsspl-sidebar-active" : "irsspl-sidebar-item"}
                     onClick={() => setMobileNavOpen(false)}
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      minHeight: 40,
-                      padding: "8px 12px",
-                      borderRadius: 12,
+                      justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                      gap: 11,
+                      minHeight: 42,
+                      padding: sidebarCollapsed ? "9px" : "9px 13px",
+                      borderRadius: 13,
                       border: "none",
-                      borderLeft: isActive ? "3px solid #F4510B" : "3px solid transparent",
-                      backgroundColor: isActive ? "#202929" : "transparent",
+                      backgroundColor: "transparent",
                       color: "#FFFFFF",
                       textDecoration: "none",
                       fontFamily: "'Inter', sans-serif",
-                      fontSize: "0.84rem",
+                      fontSize: "0.875rem",
                       fontWeight: isActive ? 700 : 500,
                     }}
                   >
-                    <span>{pl.label}</span>
+                    <SidebarOutlineIcon navKey={pl.label} />
+                    {!sidebarCollapsed && <span>{pl.label}</span>}
                   </a>
                 );
               })}
@@ -329,68 +482,117 @@ export function PortalShell({
         {/* Pinned Bottom User Profile Card */}
         <div
           style={{
-            borderTop: "1px solid #465454",
+            position: "relative",
+            zIndex: 1,
+            borderTop: "1px solid rgba(255, 255, 255, 0.12)",
             paddingTop: 14,
             display: "grid",
             gap: 10,
           }}
         >
-          <div
-            style={{
-              padding: "12px 14px",
-              borderRadius: 14,
-              backgroundColor: "#202929",
-              border: "1px solid #465454",
-              color: "#FFFFFF",
-              display: "grid",
-              gap: 4,
-            }}
-          >
-            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#FFFFFF" }}>
-              {userName || portalName}
-            </div>
+          {!sidebarCollapsed && (
             <div
               style={{
-                fontSize: "0.74rem",
-                fontFamily: "monospace",
-                color: "#C5CECA",
+                padding: "12px 14px",
+                borderRadius: 14,
+                backgroundColor: "rgba(255, 255, 255, 0.06)",
+                border: "1px solid rgba(255, 255, 255, 0.12)",
+                color: "#FFFFFF",
+                display: "grid",
+                gap: 4,
               }}
             >
-              {roleLabel}
+              <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#FFFFFF" }}>
+                {userName || portalName}
+              </div>
+              <div
+                style={{
+                  fontSize: "0.74rem",
+                  fontFamily: "monospace",
+                  color: "#C5CECA",
+                }}
+              >
+                {roleLabel}
+              </div>
             </div>
-          </div>
+          )}
           {actionSlot}
         </div>
+
+        {/* Subtle bottom orange & ivory racing stripes */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 264 72"
+          preserveAspectRatio="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: "100%",
+            height: 64,
+            pointerEvents: "none",
+            zIndex: 0,
+          }}
+        >
+          <polygon points="0,72 170,72 264,18 264,34 198,72 0,72" fill="#F3F0E8" opacity="0.88" />
+          <polygon points="0,72 198,72 264,34 264,72" fill="#F4510B" />
+        </svg>
       </aside>
 
       {/* Main Content Workspace */}
       <main
         style={{
+          position: "relative",
           flex: "1 1 600px",
           minWidth: 0,
-          padding: "20px 24px 44px",
+          padding: "24px 28px 48px",
           boxSizing: "border-box",
           display: "grid",
           alignContent: "start",
-          gap: 16,
+          gap: 18,
           overflowX: "auto",
         }}
       >
-        <section
-          className="irsspl-glass-light"
+        {/* Subtle top-right orange racing accent */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 560 120"
+          preserveAspectRatio="none"
           style={{
-            backgroundColor: "rgba(255, 255, 255, 0.76)",
-            backdropFilter: "blur(14px) saturate(150%)",
-            WebkitBackdropFilter: "blur(14px) saturate(150%)",
-            border: "1px solid rgba(255, 255, 255, 0.75)",
-            borderRadius: 16,
-            padding: "22px",
-            boxShadow: "0 12px 32px rgba(48, 59, 59, 0.08)",
-            overflowX: "auto",
+            position: "absolute",
+            top: 0,
+            right: 0,
+            width: "min(520px, 55%)",
+            height: 110,
+            pointerEvents: "none",
+            zIndex: 0,
           }}
         >
-          {children}
-        </section>
+          <polygon points="180,0 560,0 560,120 430,0" fill="#F4510B" opacity="0.16" />
+          <polygon points="320,0 560,0 480,76" fill="#FF6D00" opacity="0.88" />
+          <polygon points="240,0 310,0 385,48 340,48" fill="#E2E5E7" opacity="0.65" />
+        </svg>
+
+        {activeNavKey === "overview" ? (
+          <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
+        ) : (
+          <section
+            className="irsspl-card-clean"
+            style={{
+              position: "relative",
+              zIndex: 1,
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E2E5E7",
+              borderRadius: 20,
+              padding: "24px",
+              boxShadow: "0 4px 12px rgba(16, 24, 32, 0.05), 0 12px 28px rgba(16, 24, 32, 0.06)",
+              overflowX: "auto",
+            }}
+          >
+            {children}
+          </section>
+        )}
       </main>
     </div>
   );

@@ -421,19 +421,46 @@ function StudentWorkspace({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, color: "#303B3B" }}>
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: "'Manrope', 'Inter', sans-serif",
+              fontSize: "clamp(1.75rem, 2.5vw, 2.2rem)",
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+              color: "#101820",
+            }}
+          >
             {profile?.full_name || user.full_name}
           </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#536060" }}>
-            Active User ID: <strong>{activeCode}</strong>
+          <p style={{ margin: "4px 0 8px", fontSize: "0.88rem", color: "#526060" }}>
+            Active User ID: <strong style={{ color: "#101820" }}>{activeCode}</strong>
           </p>
+          <div
+            aria-hidden="true"
+            style={{
+              width: 56,
+              height: 4,
+              borderRadius: 9999,
+              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+            }}
+          />
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           {profiles.length > 1 && (
             <select
               aria-label="Switch athlete profile"
-              style={{ ...inputStyle, width: "auto" }}
+              style={{
+                ...inputStyle,
+                width: "auto",
+                background: "#FFFFFF",
+                border: "1px solid #E2E5E7",
+                borderRadius: 12,
+                color: "#101820",
+                fontWeight: 600,
+                boxShadow: "0 2px 8px rgba(16, 24, 32, 0.04)",
+              }}
               value={activeCode}
               onChange={(e) => setActiveCode(e.target.value)}
             >
@@ -444,7 +471,29 @@ function StudentWorkspace({
               ))}
             </select>
           )}
-          <button type="button" onClick={() => void refreshData()} style={btnStyle}>
+          <button
+            type="button"
+            onClick={() => void refreshData()}
+            className="irsspl-btn"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              borderRadius: 9999,
+              border: "none",
+              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+              color: "#FFFFFF",
+              padding: "10px 18px",
+              fontSize: "0.86rem",
+              fontWeight: 700,
+              cursor: "pointer",
+              boxShadow: "0 8px 24px rgba(244, 81, 11, 0.22)",
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
             {loading ? "Refreshing..." : "Refresh"}
           </button>
         </div>
@@ -480,6 +529,12 @@ function StudentWorkspace({
       )}
 
       {tab === "overview" && (() => {
+        const formatStatus = (raw: string) =>
+          raw
+            .toLowerCase()
+            .split("_")
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(" ");
         const medalRank: Record<string, number> = { GOLD: 1, SILVER: 2, BRONZE: 3, PARTICIPATION: 4 };
         const activeCerts = certificates.filter((c) => c.status === "ACTIVE");
         const sortedCerts = [...activeCerts].sort(
@@ -494,7 +549,9 @@ function StudentWorkspace({
             : podiumResults.length > 0
             ? `#${podiumResults[0].position} · ${podiumResults[0].category}`
             : "No wins yet";
-        const attendancePct = training ? training.attendance_percentage : 0;
+        const sessionCount = training?.attendance.length ?? 0;
+        const attendancePct = sessionCount > 0 && training ? training.attendance_percentage : 0;
+        const attendanceValue = sessionCount > 0 ? `${attendancePct}%` : "No sessions";
         const bestTimeLabel =
           analytics && analytics.training_timings.length > 0
             ? `${(Math.min(...analytics.training_timings.map((t) => t.elapsed_ms)) / 1000).toFixed(2)}s`
@@ -508,10 +565,11 @@ function StudentWorkspace({
         const paidPct =
           totalInvoices > 0
             ? Math.round((invoices.filter((i) => i.status === "PAID").length / totalInvoices) * 100)
-            : 100;
+            : 0;
         const enteredComps = competitions?.my_entries.length ?? 0;
         const openComps = competitions?.competitions.length ?? 0;
         const compPct = openComps > 0 ? Math.min(100, Math.round((enteredComps / openComps) * 100)) : 0;
+        const rawMembershipStatus = membership?.status ?? profile?.account_status ?? "PENDING";
         const recentWins =
           activeCerts.length > 0
             ? activeCerts.slice(0, 5).map((c) => ({
@@ -519,14 +577,14 @@ function StudentWorkspace({
                 title: `${c.medal} — ${c.category}`,
                 code: c.certificate_code,
                 date: c.issued_at.slice(0, 10),
-                status: c.status,
+                status: formatStatus(c.status),
               }))
             : podiumResults.slice(0, 5).map((r) => ({
                 id: r.result_id,
                 title: `#${r.position} — ${r.category}`,
                 code: `${(r.official_time_ms / 1000).toFixed(2)}s`,
-                date: r.result_status,
-                status: r.result_status,
+                date: formatStatus(r.result_status),
+                status: formatStatus(r.result_status),
               }));
         const progressPoints =
           analytics && analytics.training_timings.length > 0
@@ -541,53 +599,14 @@ function StudentWorkspace({
                 subtitle: `#${r.position} · ${r.result_status}`,
               }));
 
-        const statCards = [
-          {
-            label: "Top Win",
-            value: topWinLabel,
-            sub: `${activeCerts.length} verified`,
-            bg: "#F4510B",
-            fg: "#000000",
-            subColor: "#202929",
-            icon: "★",
-          },
-          {
-            label: "Membership",
-            value: membership?.status ?? profile?.account_status ?? "PENDING",
-            sub: membership?.card_number || activeCode,
-            bg: "#303B3B",
-            fg: "#FFFFFF",
-            subColor: "#C5CECA",
-            icon: "ID",
-          },
-          {
-            label: "Attendance Rate",
-            value: `${attendancePct}%`,
-            sub: `${training?.attendance.length ?? 0} sessions`,
-            bg: "#303B3B",
-            fg: "#FFFFFF",
-            subColor: "#C5CECA",
-            icon: "✓",
-          },
-          {
-            label: "Personal Best",
-            value: bestTimeLabel,
-            sub: `${analytics?.training_timings.length ?? 0} runs`,
-            bg: "#303B3B",
-            fg: "#FFFFFF",
-            subColor: "#C5CECA",
-            icon: "⏱",
-          },
-        ];
-
         return (
-          <div style={{ display: "grid", gap: 18 }}>
-            {/* Top Soft-UI Row: 2x2 Stat Cards + Progress Card */}
+          <div style={{ display: "grid", gap: 20 }}>
+            {/* Top Row: 3 Distinct KPI Card Styles (2x2) + Progress Overview */}
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-                gap: 16,
+                gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))",
+                gap: 18,
                 alignItems: "stretch",
               }}
             >
@@ -600,155 +619,410 @@ function StudentWorkspace({
                   height: "100%",
                 }}
               >
-                {statCards.map((sc) => (
+                {/* A. Orange Performance Card: Top Win */}
+                <div
+                  className="irsspl-kpi-card irsspl-card-orange"
+                  style={{
+                    color: "#FFFFFF",
+                    padding: "18px",
+                    display: "grid",
+                    gap: 14,
+                    alignContent: "space-between",
+                  }}
+                >
                   <div
-                    key={sc.label}
                     style={{
-                      background: sc.bg,
-                      color: sc.fg,
-                      borderRadius: 16,
-                      padding: "18px 18px 16px",
+                      width: 38,
+                      height: 38,
+                      borderRadius: "50%",
+                      background: "#FFFFFF",
+                      color: "#F4510B",
                       display: "grid",
-                      gap: 14,
-                      alignContent: "space-between",
-                      boxShadow: "0 10px 24px rgba(32, 41, 41, 0.1)",
+                      placeItems: "center",
                     }}
                   >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                    </svg>
+                  </div>
+                  <div>
                     <div
                       style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: "50%",
-                        background: "linear-gradient(145deg, #FFFFFF 0%, #E4E7EB 100%)",
-                        color: "#303B3B",
-                        border: "1px solid rgba(255, 255, 255, 0.85)",
-                        boxShadow: "0 4px 10px rgba(0, 0, 0, 0.16)",
-                        display: "grid",
-                        placeItems: "center",
-                        fontWeight: 800,
-                        fontSize: "0.86rem",
+                        fontFamily: "'Rajdhani', 'Manrope', sans-serif",
+                        fontSize: "1.45rem",
+                        fontWeight: 700,
+                        lineHeight: 1.15,
+                        textShadow: "0 1px 2px rgba(16, 24, 32, 0.25)",
                       }}
                     >
-                      {sc.icon}
+                      {topWinLabel}
                     </div>
-                    <div>
-                      <div style={{ fontSize: "1.18rem", fontWeight: 800, lineHeight: 1.2 }}>
-                        {sc.value}
-                      </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          gap: 8,
-                          marginTop: 6,
-                          fontSize: "0.78rem",
-                          color: sc.subColor,
-                          fontWeight: 600,
-                        }}
-                      >
-                        <span>{sc.label}</span>
-                        <span>{sc.sub}</span>
-                      </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        marginTop: 8,
+                        fontSize: "0.78rem",
+                        color: "#FFF0E1",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>Top Win</span>
+                      <span>{activeCerts.length} verified</span>
                     </div>
                   </div>
-                ))}
+                </div>
+
+                {/* B. Dark Sports Card: Membership */}
+                <div
+                  className="irsspl-kpi-card irsspl-card-dark"
+                  style={{
+                    position: "relative",
+                    overflow: "hidden",
+                    color: "#FFFFFF",
+                    padding: "18px",
+                    display: "grid",
+                    gap: 14,
+                    alignContent: "space-between",
+                  }}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
+                    <path d="M 110 120 Q 150 55 210 25" fill="none" stroke="#F4510B" strokeWidth="2.5" />
+                    <path d="M 135 120 Q 170 70 215 48" fill="none" stroke="#F3F0E8" strokeWidth="1.5" opacity="0.5" />
+                  </svg>
+                  <div
+                    style={{
+                      position: "relative",
+                      zIndex: 1,
+                      width: 38,
+                      height: 38,
+                      borderRadius: "50%",
+                      background: "#FFFFFF",
+                      color: "#14282E",
+                      display: "grid",
+                      placeItems: "center",
+                      fontWeight: 800,
+                      fontSize: "0.8rem",
+                    }}
+                  >
+                    ID
+                  </div>
+                  <div style={{ position: "relative", zIndex: 1 }}>
+                    <div
+                      style={{
+                        fontFamily: "'Rajdhani', 'Manrope', sans-serif",
+                        fontSize: "1.35rem",
+                        fontWeight: 700,
+                        lineHeight: 1.15,
+                      }}
+                    >
+                      {formatStatus(rawMembershipStatus)}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        marginTop: 8,
+                        fontSize: "0.76rem",
+                        color: "#C5CECA",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>Membership</span>
+                      <span>{membership?.card_number || activeCode}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* C. Clean White Card: Attendance Rate */}
+                <div
+                  className="irsspl-kpi-card irsspl-card-clean"
+                  style={{
+                    position: "relative",
+                    overflow: "hidden",
+                    color: "#101820",
+                    padding: "18px",
+                    display: "grid",
+                    gap: 14,
+                    alignContent: "space-between",
+                  }}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 180 120" style={{ position: "absolute", right: 0, top: 0, width: "65%", height: "100%", pointerEvents: "none" }}>
+                    <polygon points="90,0 180,0 180,90" fill="#E2E5E7" opacity="0.45" />
+                  </svg>
+                  <div
+                    style={{
+                      position: "relative",
+                      zIndex: 1,
+                      width: 38,
+                      height: 38,
+                      borderRadius: "50%",
+                      background: "#FFF0E1",
+                      color: "#F4510B",
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </div>
+                  <div style={{ position: "relative", zIndex: 1 }}>
+                    <div
+                      style={{
+                        fontFamily: "'Rajdhani', 'Manrope', sans-serif",
+                        fontSize: "1.65rem",
+                        fontWeight: 700,
+                        lineHeight: 1.1,
+                        color: "#101820",
+                      }}
+                    >
+                      {attendanceValue}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        marginTop: 8,
+                        fontSize: "0.78rem",
+                        color: "#526060",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>Attendance Rate</span>
+                      <span>{sessionCount} sessions</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* B. Dark Sports Card: Personal Best */}
+                <div
+                  className="irsspl-kpi-card irsspl-card-dark"
+                  style={{
+                    position: "relative",
+                    overflow: "hidden",
+                    color: "#FFFFFF",
+                    padding: "18px",
+                    display: "grid",
+                    gap: 14,
+                    alignContent: "space-between",
+                  }}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
+                    <path d="M 105 120 Q 145 55 205 22" fill="none" stroke="#F4510B" strokeWidth="2.5" />
+                    <path d="M 130 120 Q 168 72 212 46" fill="none" stroke="#F3F0E8" strokeWidth="1.5" opacity="0.5" />
+                  </svg>
+                  <div
+                    style={{
+                      position: "relative",
+                      zIndex: 1,
+                      width: 38,
+                      height: 38,
+                      borderRadius: "50%",
+                      background: "#FFFFFF",
+                      color: "#14282E",
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="13" r="8" />
+                      <path d="M12 9v4l2.5 2.5M9 2h6" />
+                    </svg>
+                  </div>
+                  <div style={{ position: "relative", zIndex: 1 }}>
+                    <div
+                      style={{
+                        fontFamily: "'Rajdhani', 'Manrope', sans-serif",
+                        fontSize: "1.55rem",
+                        fontWeight: 700,
+                        lineHeight: 1.15,
+                      }}
+                    >
+                      {bestTimeLabel}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                        marginTop: 8,
+                        fontSize: "0.78rem",
+                        color: "#C5CECA",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>Personal Best</span>
+                      <span>{analytics?.training_timings.length ?? 0} runs</span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              {/* Right Card: Progress Bars + Graph */}
+              {/* Right Card: Clean White Progress Overview */}
               <div
+                className="irsspl-card-clean"
                 style={{
-                  background: "linear-gradient(145deg, #FFFFFF 0%, #F3F5F7 56%, #FFFFFF 100%)",
-                  border: "1px solid #D4D8DE",
-                  borderRadius: 16,
-                  padding: 18,
+                  padding: 22,
                   display: "grid",
                   gap: 14,
-                  boxShadow: "inset 0 1px 0 #FFFFFF, 0 10px 26px rgba(32, 41, 41, 0.08)",
+                  alignContent: "space-between",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong style={{ fontSize: "1rem", color: "#303B3B" }}>Progress Overview</strong>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                    Progress Overview
+                  </strong>
                   <button
                     type="button"
                     onClick={() => onSwitchTab("analytics")}
                     style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
                       border: "none",
-                      background: "#303B3B",
+                      background: "linear-gradient(145deg, #303B3B 0%, #14282E 100%)",
                       color: "#FFFFFF",
                       borderRadius: 10,
-                      padding: "7px 14px",
-                      fontSize: "0.78rem",
+                      padding: "8px 14px",
+                      fontSize: "0.8rem",
                       fontWeight: 700,
                       cursor: "pointer",
                     }}
                   >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 20V10M12 20V4M6 20v-6" />
+                    </svg>
                     View Analytics
                   </button>
                 </div>
 
                 {[
-                  { label: "Training Attendance", pct: attendancePct },
+                  { label: "Training Attendance", pct: attendancePct, emptyNote: sessionCount === 0 ? "No sessions yet" : undefined },
                   { label: "Competition Entries", pct: compPct },
                   { label: "Invoices Cleared", pct: paidPct },
                 ].map((bar) => (
-                  <div key={bar.label} style={{ display: "grid", gap: 5 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", color: "#536060", fontWeight: 600 }}>
+                  <div key={bar.label} style={{ display: "grid", gap: 6 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", color: "#526060", fontWeight: 600 }}>
                       <span>{bar.label}</span>
-                      <span>{bar.pct}%</span>
+                      <span style={{ color: "#101820", fontWeight: 700 }}>{bar.emptyNote ? `${bar.pct}% · ${bar.emptyNote}` : `${bar.pct}%`}</span>
                     </div>
-                    <div style={{ height: 6, borderRadius: 9999, background: "#F3F0E8", overflow: "hidden" }}>
-                      <div
-                        style={{
-                          width: `${Math.max(4, Math.min(100, bar.pct))}%`,
-                          height: "100%",
-                          borderRadius: 9999,
-                          background: "linear-gradient(90deg, #FF763D, #F4510B)",
-                        }}
-                      />
+                    <div style={{ height: 8, borderRadius: 9999, background: "#E2E5E7", overflow: "hidden" }}>
+                      {bar.pct > 0 && (
+                        <div
+                          className="irsspl-progress-fill"
+                          style={{
+                            width: `${Math.min(100, bar.pct)}%`,
+                            height: "100%",
+                            borderRadius: 9999,
+                            background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+                          }}
+                        />
+                      )}
                     </div>
                   </div>
                 ))}
 
-                <PerformanceTrendChart title="Progress Graph" unit="ms" points={progressPoints} />
+                {progressPoints.length > 0 ? (
+                  <PerformanceTrendChart title="Progress Graph" unit="ms" points={progressPoints} />
+                ) : (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      padding: "12px 14px",
+                      borderRadius: 12,
+                      background: "#FFF0E1",
+                      border: "1px solid rgba(244, 81, 11, 0.22)",
+                    }}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4510B" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                      <polyline points="16 7 22 7 22 13" />
+                    </svg>
+                    <div style={{ fontSize: "0.82rem", color: "#526060", lineHeight: 1.45 }}>
+                      <strong style={{ color: "#B73700" }}>Progress Graph:</strong> Record training or lap sessions to visualize performance trends.
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Bottom Soft-UI Row: Recent Wins Table + Activity Overview */}
+            {/* Bottom Row: Motivational Recent Wins + Clean Quick Overview */}
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-                gap: 16,
+                gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))",
+                gap: 18,
                 alignItems: "stretch",
               }}
             >
               <div
+                className="irsspl-card-clean"
                 style={{
-                  background: "linear-gradient(145deg, #FFFFFF 0%, #F3F5F7 56%, #FFFFFF 100%)",
-                  border: "1px solid #D4D8DE",
-                  borderRadius: 16,
-                  padding: 18,
+                  padding: 22,
                   display: "grid",
-                  gap: 12,
-                  boxShadow: "inset 0 1px 0 #FFFFFF, 0 10px 26px rgba(32, 41, 41, 0.08)",
+                  gap: 14,
+                  alignContent: "space-between",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong style={{ fontSize: "1rem", color: "#303B3B" }}>Recent Wins</strong>
-                  <span style={{ fontSize: "0.78rem", color: "#536060", fontWeight: 600 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                    Recent Wins
+                  </strong>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "4px 12px",
+                      borderRadius: 9999,
+                      background: "#FFF0E1",
+                      color: "#B73700",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                    }}
+                  >
                     {recentWins.length} recorded
                   </span>
                 </div>
                 {recentWins.length === 0 ? (
-                  <p style={{ margin: 0, fontSize: "0.86rem", color: "#536060" }}>
-                    No recent competition wins recorded yet.
-                  </p>
+                  <div
+                    style={{
+                      display: "grid",
+                      justifyItems: "center",
+                      textAlign: "center",
+                      padding: "16px 12px 12px",
+                      gap: 8,
+                    }}
+                  >
+                    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                      <circle cx="32" cy="32" r="28" fill="#FFF0E1" />
+                      <path d="M22 18h20v11a10 10 0 0 1-20 0V18z" fill="#E2E5E7" stroke="#526060" strokeWidth="2" />
+                      <path d="M22 21h-5v4a5 5 0 0 0 5 5M42 21h5v4a5 5 0 0 1-5 5M32 39v8M24 47h16" stroke="#F4510B" strokeWidth="2.2" strokeLinecap="round" />
+                      <circle cx="14" cy="18" r="2.2" fill="#F4510B" />
+                      <circle cx="50" cy="16" r="2.2" fill="#FF6D00" />
+                    </svg>
+                    <div style={{ fontWeight: 800, fontSize: "1rem", color: "#101820" }}>
+                      Your journey starts here.
+                    </div>
+                    <p style={{ margin: 0, fontSize: "0.84rem", color: "#526060", maxWidth: 320 }}>
+                      Compete, improve your performance and earn your first achievement.
+                    </p>
+                  </div>
                 ) : (
                   <div className="irsspl-table-wrap">
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.84rem" }}>
                       <thead>
-                        <tr style={{ borderBottom: "1px solid #DDDCD5", textAlign: "left", color: "#536060", fontSize: "0.74rem", textTransform: "uppercase" }}>
+                        <tr style={{ borderBottom: "1px solid #E2E5E7", textAlign: "left", color: "#526060", fontSize: "0.74rem", textTransform: "uppercase" }}>
                           <th style={{ padding: "8px 6px" }}>Win / Event</th>
                           <th style={{ padding: "8px 6px" }}>Ref / Time</th>
                           <th style={{ padding: "8px 6px" }}>Status</th>
@@ -757,8 +1031,8 @@ function StudentWorkspace({
                       <tbody>
                         {recentWins.map((w) => (
                           <tr key={w.id} style={{ borderBottom: "1px solid #F3F0E8" }}>
-                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#303B3B" }}>{w.title}</td>
-                            <td style={{ padding: "10px 6px", color: "#536060" }}>{w.code} · {w.date}</td>
+                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#101820" }}>{w.title}</td>
+                            <td style={{ padding: "10px 6px", color: "#526060" }}>{w.code} · {w.date}</td>
                             <td style={{ padding: "10px 6px", fontWeight: 700, color: "#B73700" }}>{w.status}</td>
                           </tr>
                         ))}
@@ -769,41 +1043,103 @@ function StudentWorkspace({
               </div>
 
               <div
+                className="irsspl-card-clean"
                 style={{
-                  background: "linear-gradient(145deg, #FFFFFF 0%, #F3F5F7 56%, #FFFFFF 100%)",
-                  border: "1px solid #D4D8DE",
-                  borderRadius: 16,
-                  padding: 18,
+                  padding: 22,
                   display: "grid",
-                  gap: 12,
-                  boxShadow: "inset 0 1px 0 #FFFFFF, 0 10px 26px rgba(32, 41, 41, 0.08)",
+                  gap: 14,
+                  alignContent: "space-between",
                 }}
               >
-                <strong style={{ fontSize: "1rem", color: "#303B3B" }}>Quick Overview</strong>
-                <div style={{ display: "grid", gap: 10 }}>
-                  <div style={{ borderLeft: "2px solid #F4510B", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "#303B3B" }}>Pending Dues: INR {pendingDues}</div>
-                    <div style={{ fontSize: "0.76rem", color: "#536060" }}>{invoices.filter((i) => i.status === "PENDING").length} pending invoices</div>
+                <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                  Quick Overview
+                </strong>
+                <div style={{ display: "grid", gap: 12 }}>
+                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                      Pending Dues: INR {pendingDues}
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                      {invoices.filter((i) => i.status === "PENDING").length} pending invoices
+                    </div>
                   </div>
-                  <div style={{ borderLeft: "2px solid #303B3B", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "#303B3B" }}>Competitions: {openComps} open · {enteredComps} entered</div>
-                    <div style={{ fontSize: "0.76rem", color: "#536060" }}>Official circuit schedule</div>
+                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                      Competitions: {openComps} open · {enteredComps} entered
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                      Official circuit schedule
+                    </div>
                   </div>
-                  <div style={{ borderLeft: "2px solid #465454", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "#303B3B" }}>
+                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
                       Alerts: {notifications.length} {sseUnreadCount !== null ? `· ${sseUnreadCount} unread` : ""}
                     </div>
-                    <div style={{ fontSize: "0.76rem", color: "#536060" }}>Live notification stream</div>
+                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                      Live notification stream
+                    </div>
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-                  <button type="button" style={btnStyle} onClick={() => onSwitchTab("membership")}>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="irsspl-btn"
+                    onClick={() => onSwitchTab("membership")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
+                      borderRadius: 9999,
+                      border: "none",
+                      background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+                      color: "#FFFFFF",
+                      padding: "10px 18px",
+                      fontSize: "0.84rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      boxShadow: "0 8px 20px rgba(244, 81, 11, 0.2)",
+                    }}
+                  >
                     Digital ID
                   </button>
-                  <button type="button" style={btnStyle} onClick={() => onSwitchTab("invoices")}>
+                  <button
+                    type="button"
+                    className="irsspl-nav-pill"
+                    onClick={() => onSwitchTab("invoices")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
+                      borderRadius: 9999,
+                      border: "1.5px solid #F4510B",
+                      background: "#FFFFFF",
+                      color: "#B73700",
+                      padding: "9px 16px",
+                      fontSize: "0.84rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
                     Invoices
                   </button>
-                  <button type="button" style={btnStyle} onClick={() => onSwitchTab("competitions")}>
+                  <button
+                    type="button"
+                    className="irsspl-nav-pill"
+                    onClick={() => onSwitchTab("competitions")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
+                      borderRadius: 9999,
+                      border: "1.5px solid #F4510B",
+                      background: "#FFFFFF",
+                      color: "#B73700",
+                      padding: "9px 16px",
+                      fontSize: "0.84rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
                     Competitions
                   </button>
                 </div>
