@@ -99,6 +99,10 @@ def main() -> None:
 
         sa, _ = ensure_user("IRSSPL-SA-000001", "IRSSPL Super Admin", "superadmin@irsspl.in", "SUPER_ADMIN", "SuperAdmin#2026", mfa=False)
         ad, _ = ensure_user("IRSSPL-AD-000001", "Central Admin Pune", "admin@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
+        ad1, _ = ensure_user("IRSSPL-AD-000002", "Admin 1 - Academy & Membership", "admin1@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
+        ad2, _ = ensure_user("IRSSPL-AD-000003", "Admin 2 - Competition & League", "admin2@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
+        ad3, _ = ensure_user("IRSSPL-AD-000004", "Admin 3 - Finance & Accounting", "admin3@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
+        ad4, _ = ensure_user("IRSSPL-AD-000005", "Admin 4 - Business, Support & Compliance", "admin4@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
         co, _ = ensure_user("IRSSPL-CO-000001", "Coach Vikram Rao", "coach@irsspl.in", "COACH", "CoachPass#2026")
         st1, _ = ensure_user("IRSSPL-ST-000001", "Aarav Deshmukh", "student@irsspl.in", "STUDENT", "StudentPass#2026")
         st2, _ = ensure_user("IRSSPL-ST-000002", "Ananya Deshmukh (Ward)", "ward@irsspl.in", "STUDENT", "StudentPass#2026")
@@ -112,6 +116,26 @@ def main() -> None:
             )
             if has_grant is None:
                 db.add(AccountPermission(account_id=ad.account_id, permission_id=p.permission_id, granted_by=sa.account_id, scope={"all": True}))
+
+        scoped_admin_grants = [
+            (ad1, ["registration.review", "academy.ops", "admin.tasks.manage"], {"role": "Admin 1 - Academy & Membership"}),
+            (ad2, ["events.manage", "results.verify", "admin.tasks.manage"], {"role": "Admin 2 - Competition & League"}),
+            (ad3, ["finance.routine", "admin.tasks.manage"], {"role": "Admin 3 - Finance & Accounting"}),
+            (ad4, ["admin.tasks.manage", "registration.review"], {"role": "Admin 4 - Business, Support & Compliance"}),
+        ]
+        for admin_acc, perm_codes, scope_meta in scoped_admin_grants:
+            for pcode in perm_codes:
+                p = perms.get(pcode)
+                if p is None:
+                    continue
+                has_grant = db.scalar(
+                    select(AccountPermission).where(
+                        AccountPermission.account_id == admin_acc.account_id,
+                        AccountPermission.permission_id == p.permission_id,
+                    )
+                )
+                if has_grant is None:
+                    db.add(AccountPermission(account_id=admin_acc.account_id, permission_id=p.permission_id, granted_by=sa.account_id, scope=scope_meta))
 
         if db.scalar(select(GuardianLink).where(GuardianLink.athlete_person_id == st2.person_id)) is None:
             db.add(

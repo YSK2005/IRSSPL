@@ -124,32 +124,24 @@ function SuperAdminWorkspace({
   const [adminForm, setAdminForm] = useState({
     full_name: "",
     email: "",
-    permissions: ["registration.review", "admin.tasks.manage"],
+    permissions: ["registration.review", "academy.ops", "admin.tasks.manage"],
   });
 
   const ADMIN_TASK_PRESETS = [
     {
-      label: "Admin 1 — Registration & Membership",
-      permissions: ["registration.review", "admin.tasks.manage"],
+      label: "Admin 1 — Academy & Membership",
+      permissions: ["registration.review", "academy.ops", "admin.tasks.manage"],
     },
     {
-      label: "Admin 2 — Academy & Training",
-      permissions: ["academy.ops", "admin.tasks.manage"],
-    },
-    {
-      label: "Admin 3 — Competition & Race",
+      label: "Admin 2 — Competition & League",
       permissions: ["events.manage", "results.verify", "admin.tasks.manage"],
     },
     {
-      label: "Admin 4 — Finance & Billing",
+      label: "Admin 3 — Finance & Accounting",
       permissions: ["finance.routine", "admin.tasks.manage"],
     },
     {
-      label: "Admin 5 — Sponsorship & Reporting",
-      permissions: ["finance.routine", "events.manage", "admin.tasks.manage"],
-    },
-    {
-      label: "Admin N — Support, Safety & Other Duties",
+      label: "Admin 4 — Business, Support & Compliance",
       permissions: ["admin.tasks.manage"],
     },
   ];
