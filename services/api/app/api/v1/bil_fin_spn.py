@@ -8,18 +8,20 @@ import uuid
 from datetime import date
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.deps import AuthContext, require_permission, require_roles
+from app.core.deps import AuthContext, require_any_permission, require_permission, require_roles
 from app.core.security import utcnow
 from app.db.session import get_db
 from app.models.admin_ops import Invoice
 from app.models.iam import Account, Person
 from app.models.registration import GuardianLink
+from app.services.notification_service import send_portal_notification
+from app.services.task_routing_service import create_routed_task
 from app.models.bil_fin_spn import (
     ExpenseRecord,
     FinancialPeriod,
@@ -45,6 +47,13 @@ class PaymentIntentRequest(BaseModel):
     invoice_id: str
     method: Literal["UPI", "CARD", "NETBANKING"] = "UPI"
     idempotency_key: str | None = Field(default=None, max_length=128)
+
+
+class RazorpayVerifyRequest(BaseModel):
+    transaction_ref: str = Field(min_length=4, max_length=120)
+    razorpay_order_id: str = Field(min_length=4, max_length=120)
+    razorpay_payment_id: str = Field(min_length=4, max_length=120)
+    razorpay_signature: str = Field(min_length=16, max_length=256)
 
 
 class OfflinePaymentProofRequest(BaseModel):
@@ -315,6 +324,109 @@ def create_payment_intent(
     }
 
 
+def _settle_gateway_payment(
+    db: Session,
+    *,
+    txn: PaymentTransaction,
+    inv: Invoice,
+    proof_ref: str | None = None,
+) -> None:
+    """Mark gateway payment succeeded, post ledger entry, and activate linked membership."""
+    txn.status = "SUCCEEDED"
+    txn.settled_at = utcnow()
+    if proof_ref:
+        txn.proof_ref = proof_ref
+    inv.status = "PAID"
+    inv.payment_ref = txn.transaction_ref
+    inv.paid_at = txn.settled_at
+
+    period_code = utcnow().strftime("%Y-%m")
+    _post_balanced_journal(
+        db,
+        period_code=period_code,
+        debit_account="CASH_GATEWAY",
+        credit_account="MEMBERSHIP_REVENUE",
+        amount_minor=txn.amount_minor,
+        description=f"Verified gateway payment {txn.transaction_ref} for {inv.invoice_number}",
+        payment_id=txn.payment_id,
+    )
+    sync_membership_for_paid_invoice(
+        db, invoice=inv, actor_account_id=inv.created_by_account_id
+    )
+
+
+@router.post("/payments/razorpay/verify")
+def verify_razorpay_payment(
+    payload: RazorpayVerifyRequest,
+    auth: AuthContext = Depends(require_roles("STUDENT", "COACH", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    settings = get_settings()
+    if not settings.razorpay_key_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Razorpay secret is not configured on the server.",
+        )
+
+    txn = db.scalar(
+        select(PaymentTransaction).where(
+            PaymentTransaction.transaction_ref == payload.transaction_ref.strip()
+        )
+    )
+    if txn is None:
+        raise HTTPException(status_code=404, detail="Payment transaction not found.")
+    inv = db.get(Invoice, txn.invoice_id)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Invoice not found.")
+    _assert_invoice_access(db, auth, inv)
+
+    if txn.status == "SUCCEEDED":
+        return {
+            "transaction_ref": txn.transaction_ref,
+            "status": txn.status,
+            "invoice_status": inv.status,
+            "razorpay_payment_id": payload.razorpay_payment_id,
+        }
+
+    message = f"{payload.razorpay_order_id.strip()}|{payload.razorpay_payment_id.strip()}".encode("utf-8")
+    expected_sig = hmac.new(
+        settings.razorpay_key_secret.encode("utf-8"),
+        message,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected_sig, payload.razorpay_signature.strip().lower()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid Razorpay payment signature.",
+        )
+
+    _settle_gateway_payment(
+        db,
+        txn=txn,
+        inv=inv,
+        proof_ref=f"razorpay:{payload.razorpay_payment_id.strip()}",
+    )
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="RAZORPAY_PAYMENT_VERIFIED",
+        entity_type="PAYMENT_TRANSACTION",
+        entity_id=str(txn.payment_id),
+        details={
+            "transaction_ref": txn.transaction_ref,
+            "razorpay_order_id": payload.razorpay_order_id.strip(),
+            "razorpay_payment_id": payload.razorpay_payment_id.strip(),
+        },
+    )
+    db.commit()
+    return {
+        "transaction_ref": txn.transaction_ref,
+        "status": txn.status,
+        "invoice_status": inv.status,
+        "razorpay_payment_id": payload.razorpay_payment_id.strip(),
+    }
+
+
 @router.post("/webhooks/payment-provider")
 async def handle_payment_webhook(
     request: Request,
@@ -355,25 +467,7 @@ async def handle_payment_webhook(
     inv = db.get(Invoice, txn.invoice_id)
     assert inv is not None
     if event_status == "SUCCEEDED":
-        txn.status = "SUCCEEDED"
-        txn.settled_at = utcnow()
-        inv.status = "PAID"
-        inv.payment_ref = txn.transaction_ref
-        inv.paid_at = txn.settled_at
-
-        period_code = utcnow().strftime("%Y-%m")
-        _post_balanced_journal(
-            db,
-            period_code=period_code,
-            debit_account="CASH_GATEWAY",
-            credit_account="MEMBERSHIP_REVENUE",
-            amount_minor=txn.amount_minor,
-            description=f"Verified gateway payment {txn.transaction_ref} for {inv.invoice_number}",
-            payment_id=txn.payment_id,
-        )
-        sync_membership_for_paid_invoice(
-            db, invoice=inv, actor_account_id=inv.created_by_account_id
-        )
+        _settle_gateway_payment(db, txn=txn, inv=inv)
     else:
         txn.status = "FAILED"
 
@@ -419,6 +513,23 @@ def submit_offline_payment_proof(
     )
     db.add(txn)
     db.flush()
+
+    create_routed_task(
+        db,
+        task_type="PAYMENT_VERIFICATION",
+        object_id=str(txn.payment_id),
+        title=f"Payment Verification · {inv.invoice_number} ({payload.method})",
+        description=f"Verify offline/proof payment {ref} for {inv.user_code or inv.person_email}.",
+        actor_account_id=auth.account.account_id,
+    )
+    send_portal_notification(
+        db,
+        account_id=auth.account.account_id,
+        title="Membership Payment Submitted",
+        body=f"Payment reference {ref} for invoice {inv.invoice_number} is queued for Admin 4 verification.",
+        category="PAYMENT",
+    )
+
     record_audit(
         db,
         actor_account_id=auth.account.account_id,
@@ -431,10 +542,54 @@ def submit_offline_payment_proof(
     return {"payment_id": str(txn.payment_id), "status": txn.status}
 
 
+class PaymentVerifyDecisionRequest(BaseModel):
+    decision: Literal["VERIFY", "REJECT", "REQUEST_INFO", "ESCALATE"] = "VERIFY"
+    remarks: str = Field(default="", max_length=500)
+
+
+@router.get("/payments/verification-queue")
+def list_payment_verification_queue(
+    _auth: AuthContext = Depends(require_any_permission("payments.verify", "finance.routine")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    txns = db.scalars(
+        select(PaymentTransaction).order_by(PaymentTransaction.created_at.desc())
+    ).all()
+    inv_map = {
+        i.invoice_id: i
+        for i in db.scalars(select(Invoice)).all()
+    }
+    count_by_inv: dict[uuid.UUID, int] = {}
+    for t in txns:
+        count_by_inv[t.invoice_id] = count_by_inv.get(t.invoice_id, 0) + 1
+
+    return [
+        {
+            "payment_id": str(t.payment_id),
+            "invoice_id": str(t.invoice_id),
+            "invoice_number": inv_map[t.invoice_id].invoice_number if t.invoice_id in inv_map else None,
+            "user_code": inv_map[t.invoice_id].user_code if t.invoice_id in inv_map else None,
+            "person_email": inv_map[t.invoice_id].person_email if t.invoice_id in inv_map else None,
+            "transaction_ref": t.transaction_ref,
+            "method": t.method,
+            "amount_minor": t.amount_minor,
+            "currency": t.currency,
+            "proof_ref": t.proof_ref,
+            "status": t.status,
+            "duplicate_warning": count_by_inv.get(t.invoice_id, 0) > 1,
+            "verified_by_account_id": str(t.verified_by_account_id) if t.verified_by_account_id else None,
+            "settled_at": t.settled_at.isoformat() if t.settled_at else None,
+            "created_at": t.created_at.isoformat(),
+        }
+        for t in txns
+    ]
+
+
 @router.post("/payments/{payment_id}/verify")
 def verify_offline_payment(
     payment_id: str,
-    auth: AuthContext = Depends(require_permission("finance.routine")),
+    payload: PaymentVerifyDecisionRequest | None = Body(default=None),
+    auth: AuthContext = Depends(require_any_permission("payments.verify", "finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     try:
@@ -444,11 +599,83 @@ def verify_offline_payment(
     txn = db.get(PaymentTransaction, pid)
     if txn is None:
         raise HTTPException(status_code=404, detail="Payment not found.")
-    if txn.status == "SUCCEEDED":
+
+    decision = payload.decision if payload else "VERIFY"
+    remarks = payload.remarks.strip() if payload and payload.remarks else ""
+
+    if decision == "VERIFY" and txn.status == "SUCCEEDED":
         return {"payment_id": str(txn.payment_id), "status": txn.status, "deduplicated": True}
 
     inv = db.get(Invoice, txn.invoice_id)
     assert inv is not None
+    payer_acc = (
+        db.scalar(select(Account).where(Account.user_code == inv.user_code))
+        if inv.user_code
+        else None
+    )
+
+    if decision == "REJECT":
+        txn.status = "FAILED"
+        txn.verified_by_account_id = auth.account.account_id
+        send_portal_notification(
+            db,
+            account_id=payer_acc.account_id if payer_acc else None,
+            title="Payment Verification Rejected",
+            body=f"Payment {txn.transaction_ref} for {inv.invoice_number} was rejected. {remarks}".strip(),
+            category="PAYMENT",
+        )
+        record_audit(
+            db,
+            actor_account_id=auth.account.account_id,
+            action="OFFLINE_PAYMENT_REJECTED",
+            entity_type="PAYMENT_TRANSACTION",
+            entity_id=str(txn.payment_id),
+            details={"transaction_ref": txn.transaction_ref, "remarks": remarks},
+        )
+        db.commit()
+        return {"payment_id": str(txn.payment_id), "status": txn.status, "invoice_status": inv.status}
+
+    if decision == "REQUEST_INFO":
+        txn.status = "INFO_REQUIRED"
+        send_portal_notification(
+            db,
+            account_id=payer_acc.account_id if payer_acc else None,
+            title="Additional Payment Information Required",
+            body=f"Please provide clarification for payment {txn.transaction_ref}: {remarks}".strip(),
+            category="PAYMENT",
+        )
+        record_audit(
+            db,
+            actor_account_id=auth.account.account_id,
+            action="OFFLINE_PAYMENT_INFO_REQUESTED",
+            entity_type="PAYMENT_TRANSACTION",
+            entity_id=str(txn.payment_id),
+            details={"transaction_ref": txn.transaction_ref, "remarks": remarks},
+        )
+        db.commit()
+        return {"payment_id": str(txn.payment_id), "status": txn.status, "invoice_status": inv.status}
+
+    if decision == "ESCALATE":
+        txn.status = "ESCALATED"
+        create_routed_task(
+            db,
+            task_type="FINANCIAL_DISCREPANCY",
+            object_id=str(txn.payment_id),
+            title=f"Financial Discrepancy · {inv.invoice_number}",
+            description=remarks or f"Escalated payment {txn.transaction_ref} for Admin 3 / Super Admin review.",
+            actor_account_id=auth.account.account_id,
+        )
+        record_audit(
+            db,
+            actor_account_id=auth.account.account_id,
+            action="OFFLINE_PAYMENT_ESCALATED",
+            entity_type="PAYMENT_TRANSACTION",
+            entity_id=str(txn.payment_id),
+            details={"transaction_ref": txn.transaction_ref, "remarks": remarks},
+        )
+        db.commit()
+        return {"payment_id": str(txn.payment_id), "status": txn.status, "invoice_status": inv.status}
+
     txn.status = "SUCCEEDED"
     txn.verified_by_account_id = auth.account.account_id
     txn.settled_at = utcnow()
@@ -470,13 +697,20 @@ def verify_offline_payment(
         actor_account_id=auth.account.account_id,
         payment_id=txn.payment_id,
     )
+    send_portal_notification(
+        db,
+        account_id=payer_acc.account_id if payer_acc else None,
+        title="Payment Verified",
+        body=f"Payment {txn.transaction_ref} for invoice {inv.invoice_number} has been verified.",
+        category="PAYMENT",
+    )
     record_audit(
         db,
         actor_account_id=auth.account.account_id,
         action="OFFLINE_PAYMENT_VERIFIED",
         entity_type="PAYMENT_TRANSACTION",
         entity_id=str(txn.payment_id),
-        details={"transaction_ref": txn.transaction_ref},
+        details={"transaction_ref": txn.transaction_ref, "remarks": remarks},
     )
     db.commit()
     return {"payment_id": str(txn.payment_id), "status": txn.status, "invoice_status": inv.status}

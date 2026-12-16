@@ -721,6 +721,7 @@ def list_team_rosters(
             "status": r.status,
             "replaced_by_user_code": r.replaced_by_user_code,
             "version": r.version,
+            "created_at": r.created_at.isoformat(),
         }
         for r in rows
     ]

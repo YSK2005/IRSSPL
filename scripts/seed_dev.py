@@ -9,6 +9,7 @@ r"""
 from __future__ import annotations
 
 import os
+import secrets
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -18,10 +19,10 @@ API_DIR = ROOT / "services" / "api"
 if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import select, update  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
-from app.core.security import generate_totp_secret, hash_password  # noqa: E402
+from app.core.security import generate_totp_secret, hash_password, utcnow  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.models import (  # noqa: E402, F401
@@ -41,7 +42,16 @@ from app.models import (  # noqa: E402, F401
 from app.models.admin_ops import Batch, Competition, Invoice  # noqa: E402
 from app.models.com_prv_off import PolicyVersion  # noqa: E402
 from app.models.evt_res import CategoryTemplate  # noqa: E402
-from app.models.iam import Account, AccountPermission, Permission, Person, Role  # noqa: E402
+from app.models.iam import (  # noqa: E402
+    Account,
+    AccountPermission,
+    AccountSession,
+    AdminGroupAssignment,
+    AdminResponsibilityGroup,
+    Permission,
+    Person,
+    Role,
+)
 from app.models.org_mem import AthleteAcademyProfile  # noqa: E402
 from app.models.registration import GuardianLink  # noqa: E402
 from app.models.safe_lea import Season  # noqa: E402
@@ -51,17 +61,41 @@ from app.services.iam_service import ensure_roles_and_permissions  # noqa: E402
 from app.services.org_mem_service import activate_membership  # noqa: E402
 
 
+def _dev_password(env_var: str) -> str:
+    val = os.getenv(env_var, "").strip()
+    if val:
+        return val
+    return f"Dev-{secrets.token_urlsafe(9)}!1"
+
+
 def main() -> None:
     settings = get_settings()
-    if settings.environment.lower() == "production" or os.getenv("ENVIRONMENT", "").lower() == "production":
+    env_name = (os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or settings.environment or "").lower()
+    if env_name in {"production", "prod"}:
         raise SystemExit("Refusing to seed production environment.")
 
     Base.metadata.create_all(bind=engine)
+
+    enable_dev_mfa = os.getenv("DEV_ENABLE_MFA", "0").strip() in {"1", "true", "TRUE"}
+    rotate_passwords = os.getenv("DEV_ROTATE_PASSWORDS", "1").strip() in {"1", "true", "TRUE"}
+
+    passwords = {
+        "SA": _dev_password("DEV_SUPERADMIN_PASSWORD"),
+        "AD1": _dev_password("DEV_ADMIN1_PASSWORD"),
+        "AD2": _dev_password("DEV_ADMIN2_PASSWORD"),
+        "AD3": _dev_password("DEV_ADMIN3_PASSWORD"),
+        "AD4": _dev_password("DEV_ADMIN4_PASSWORD"),
+        "CO": _dev_password("DEV_COACH_PASSWORD"),
+        "ST": _dev_password("DEV_STUDENT_PASSWORD"),
+    }
 
     with SessionLocal() as db:
         ensure_roles_and_permissions(db)
         roles = {r.role_code: r for r in db.scalars(select(Role)).all()}
         perms = {p.permission_code: p for p in db.scalars(select(Permission)).all()}
+        groups = {
+            g.group_code: g for g in db.scalars(select(AdminResponsibilityGroup)).all()
+        }
 
         def ensure_user(
             user_code: str,
@@ -70,10 +104,17 @@ def main() -> None:
             role_code: str,
             password: str,
             mfa: bool = False,
+            status_val: str = "ACTIVE",
         ) -> tuple[Account, str | None]:
             existing = db.scalar(select(Account).where(Account.user_code == user_code))
             if existing is not None:
-                if not mfa and (existing.mfa_enabled or existing.mfa_secret is not None):
+                if rotate_passwords:
+                    existing.password_hash = hash_password(password)
+                existing.status = status_val
+                if mfa and not existing.mfa_enabled:
+                    existing.mfa_enabled = True
+                    existing.mfa_secret = existing.mfa_secret or generate_totp_secret()
+                elif not mfa and (existing.mfa_enabled or existing.mfa_secret is not None):
                     existing.mfa_enabled = False
                     existing.mfa_secret = None
                 return existing, existing.mfa_secret
@@ -91,60 +132,105 @@ def main() -> None:
                 password_hash=hash_password(password),
                 mfa_enabled=mfa,
                 mfa_secret=secret,
-                status="ACTIVE",
+                status=status_val,
             )
             db.add(acc)
             db.flush()
             return acc, secret
 
-        sa, _ = ensure_user("IRSSPL-SA-000001", "IRSSPL Super Admin", "superadmin@irsspl.in", "SUPER_ADMIN", "SuperAdmin#2026", mfa=False)
-        ad, _ = ensure_user("IRSSPL-AD-000001", "Central Admin Pune", "admin@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
-        ad1, _ = ensure_user("IRSSPL-AD-000002", "Admin 1 - Academy & Membership", "admin1@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
-        ad2, _ = ensure_user("IRSSPL-AD-000003", "Admin 2 - Competition & League", "admin2@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
-        ad3, _ = ensure_user("IRSSPL-AD-000004", "Admin 3 - Finance & Accounting", "admin3@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
-        ad4, _ = ensure_user("IRSSPL-AD-000005", "Admin 4 - Business, Support & Compliance", "admin4@irsspl.in", "ADMIN", "AdminPass#2026", mfa=False)
-        co, _ = ensure_user("IRSSPL-CO-000001", "Coach Vikram Rao", "coach@irsspl.in", "COACH", "CoachPass#2026")
-        st1, _ = ensure_user("IRSSPL-ST-000001", "Aarav Deshmukh", "student@irsspl.in", "STUDENT", "StudentPass#2026")
-        st2, _ = ensure_user("IRSSPL-ST-000002", "Ananya Deshmukh (Ward)", "ward@irsspl.in", "STUDENT", "StudentPass#2026")
+        sa, _ = ensure_user("IRSSPL-SA-000001", "IRSSPL Super Admin", "superadmin@irsspl.in", "SUPER_ADMIN", passwords["SA"], mfa=enable_dev_mfa)
+        # Legacy unrestricted Central Admin preserved for historical audit integrity, disabled by default
+        ad, _ = ensure_user("IRSSPL-AD-000001", "Central Admin Pune (Legacy Disabled)", "admin@irsspl.in", "ADMIN", _dev_password("DEV_LEGACY_ADMIN_PASSWORD"), mfa=enable_dev_mfa, status_val="INACTIVE")
+        ad1, _ = ensure_user("IRSSPL-AD-000002", "Admin 1 - Academy & Membership", "admin1@irsspl.in", "ADMIN", passwords["AD1"], mfa=enable_dev_mfa)
+        ad2, _ = ensure_user("IRSSPL-AD-000003", "Admin 2 - Competition & League", "admin2@irsspl.in", "ADMIN", passwords["AD2"], mfa=enable_dev_mfa)
+        ad3, _ = ensure_user("IRSSPL-AD-000004", "Admin 3 - Finance & Accounting", "admin3@irsspl.in", "ADMIN", passwords["AD3"], mfa=enable_dev_mfa)
+        ad4, _ = ensure_user("IRSSPL-AD-000005", "Admin 4 - Business, Support & Compliance", "admin4@irsspl.in", "ADMIN", passwords["AD4"], mfa=enable_dev_mfa)
+        co, _ = ensure_user("IRSSPL-CO-000001", "Coach Vikram Rao", "coach@irsspl.in", "COACH", passwords["CO"])
+        st1, _ = ensure_user("IRSSPL-ST-000001", "Aarav Deshmukh", "student@irsspl.in", "STUDENT", passwords["ST"])
+        st2, _ = ensure_user("IRSSPL-ST-000002", "Ananya Deshmukh", "ward@irsspl.in", "STUDENT", passwords["ST"])
+        parent_acc, _ = ensure_user("IRSSPL-ST-000003", "Priya Deshmukh (Parent)", "parent@irsspl.in", "STUDENT", passwords["ST"])
 
-        for pcode, p in perms.items():
-            has_grant = db.scalar(
-                select(AccountPermission).where(
-                    AccountPermission.account_id == ad.account_id,
-                    AccountPermission.permission_id == p.permission_id,
+        now = utcnow()
+        # Revoke all unrestricted permissions & active sessions on legacy IRSSPL-AD-000001
+        db.execute(
+            update(AccountPermission)
+            .where(AccountPermission.account_id == ad.account_id, AccountPermission.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        db.execute(
+            update(AccountSession)
+            .where(AccountSession.account_id == ad.account_id, AccountSession.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+
+        # Assign each of the 4 Admins to their responsibility group and sync granular permissions
+        group_bindings = [
+            (ad1, "ADMIN_1_ACADEMY_MEMBERSHIP"),
+            (ad2, "ADMIN_2_COMPETITION_LEAGUE"),
+            (ad3, "ADMIN_3_FINANCE_ACCOUNTING"),
+            (ad4, "ADMIN_4_BUSINESS_SUPPORT_COMPLIANCE"),
+        ]
+        for admin_acc, group_code in group_bindings:
+            grp = groups[group_code]
+            existing_assign = db.scalar(
+                select(AdminGroupAssignment).where(
+                    AdminGroupAssignment.account_id == admin_acc.account_id,
+                    AdminGroupAssignment.group_id == grp.group_id,
                 )
             )
-            if has_grant is None:
-                db.add(AccountPermission(account_id=ad.account_id, permission_id=p.permission_id, granted_by=sa.account_id, scope={"all": True}))
+            if existing_assign is None:
+                db.add(
+                    AdminGroupAssignment(
+                        account_id=admin_acc.account_id,
+                        group_id=grp.group_id,
+                        assigned_by=sa.account_id,
+                        is_active=True,
+                    )
+                )
+            else:
+                existing_assign.is_active = True
 
-        scoped_admin_grants = [
-            (ad1, ["registration.review", "academy.ops", "admin.tasks.manage"], {"role": "Admin 1 - Academy & Membership"}),
-            (ad2, ["events.manage", "results.verify", "admin.tasks.manage"], {"role": "Admin 2 - Competition & League"}),
-            (ad3, ["finance.routine", "admin.tasks.manage"], {"role": "Admin 3 - Finance & Accounting"}),
-            (ad4, ["admin.tasks.manage", "registration.review"], {"role": "Admin 4 - Business, Support & Compliance"}),
-        ]
-        for admin_acc, perm_codes, scope_meta in scoped_admin_grants:
-            for pcode in perm_codes:
+            desired_perms = set(grp.default_permissions or [])
+            db.execute(
+                update(AccountPermission)
+                .where(
+                    AccountPermission.account_id == admin_acc.account_id,
+                    AccountPermission.revoked_at.is_(None),
+                )
+                .values(revoked_at=now)
+            )
+            for pcode in sorted(desired_perms):
                 p = perms.get(pcode)
                 if p is None:
                     continue
-                has_grant = db.scalar(
+                existing_grant = db.scalar(
                     select(AccountPermission).where(
                         AccountPermission.account_id == admin_acc.account_id,
                         AccountPermission.permission_id == p.permission_id,
                     )
                 )
-                if has_grant is None:
-                    db.add(AccountPermission(account_id=admin_acc.account_id, permission_id=p.permission_id, granted_by=sa.account_id, scope=scope_meta))
+                if existing_grant is not None:
+                    existing_grant.revoked_at = None
+                    existing_grant.granted_by = sa.account_id
+                    existing_grant.scope = {"groups": [group_code]}
+                else:
+                    db.add(
+                        AccountPermission(
+                            account_id=admin_acc.account_id,
+                            permission_id=p.permission_id,
+                            granted_by=sa.account_id,
+                            scope={"groups": [group_code]},
+                        )
+                    )
 
         if db.scalar(select(GuardianLink).where(GuardianLink.athlete_person_id == st2.person_id)) is None:
             db.add(
                 GuardianLink(
-                    guardian_account_id=st1.account_id,
-                    guardian_email="student@irsspl.in",
-                    guardian_name="Aarav Deshmukh",
+                    guardian_account_id=parent_acc.account_id,
+                    guardian_email="parent@irsspl.in",
+                    guardian_name="Priya Deshmukh (Parent)",
                     athlete_person_id=st2.person_id,
-                    relationship="Sibling/Guardian",
+                    relationship="Mother",
                     verification_status="VERIFIED",
                 )
             )
@@ -228,10 +314,14 @@ def main() -> None:
         db.commit()
 
         print("=== IRSSPL Dev Seed Complete ===")
-        print(f"Super Admin: superadmin@irsspl.in ({sa.user_code}) / SuperAdmin#2026")
-        print(f"Central Admin: admin@irsspl.in ({ad.user_code}) / AdminPass#2026")
-        print(f"Coach: {co.user_code} / CoachPass#2026")
-        print(f"Student: {st1.user_code} / StudentPass#2026  (Ward: {st2.user_code})")
+        print(f"Super Admin: superadmin@irsspl.in ({sa.user_code}) / {passwords['SA']}")
+        print(f"Legacy Central Admin: admin@irsspl.in ({ad.user_code}) -> INACTIVE (permissions revoked)")
+        print(f"Admin 1 (Academy & Membership): admin1@irsspl.in ({ad1.user_code}) / {passwords['AD1']}")
+        print(f"Admin 2 (Competition & League): admin2@irsspl.in ({ad2.user_code}) / {passwords['AD2']}")
+        print(f"Admin 3 (Finance & Accounting): admin3@irsspl.in ({ad3.user_code}) / {passwords['AD3']}")
+        print(f"Admin 4 (Business, Support & Compliance): admin4@irsspl.in ({ad4.user_code}) / {passwords['AD4']}")
+        print(f"Coach: {co.user_code} / {passwords['CO']}")
+        print(f"Student: {st1.user_code} / {passwords['ST']}  (Ward: {st2.user_code})")
 
 
 if __name__ == "__main__":

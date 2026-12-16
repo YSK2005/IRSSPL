@@ -31,22 +31,22 @@ const SHELL_I18N: Record<
   { online: string; offline: string; light: string; dark: string }
 > = {
   en: {
-    online: "Ã¢—Â Online Sync Ready",
-    offline: "Ã¢—â€¹ Offline Queue Mode",
+    online: "● Online Sync Ready",
+    offline: "○ Offline Queue Mode",
     light: "Light",
     dark: "Dark",
   },
   hi: {
-    online: "Ã¢—Â Ã Â¤â€˜Ã Â¤Â¨Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤Â¸Ã Â¤Â¿Ã Â¤â€šÃ Â¤â€¢ Ã Â¤Â¤Ã Â¥Ë†Ã Â¤Â¯Ã Â¤Â¾Ã Â¤Â°",
-    offline: "Ã¢—â€¹ Ã Â¤â€˜Ã Â¤Â«Ã Â¤Â¼Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤â€¢Ã Â¥ÂÃ Â¤Â¯Ã Â¥â€š Ã Â¤Â®Ã Â¥â€¹Ã Â¤Â¡",
-    light: "Ã Â¤Â¹Ã Â¤Â²Ã Â¥ÂÃ Â¤â€¢Ã Â¤Â¾",
-    dark: "Ã Â¤—Ã Â¤Â¹Ã Â¤Â°Ã Â¤Â¾",
+    online: "● ऑनलाइन सिंक तैयार",
+    offline: "○ ऑफ़लाइन क्यू मोड",
+    light: "हल्का",
+    dark: "गहरा",
   },
   mr: {
-    online: "Ã¢—Â Ã Â¤â€˜Ã Â¤Â¨Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤Â¸Ã Â¤Â¿Ã Â¤â€šÃ Â¤â€¢ Ã Â¤Â¤Ã Â¤Â¯Ã Â¤Â¾Ã Â¤Â°",
-    offline: "Ã¢—â€¹ Ã Â¤â€˜Ã Â¤Â«Ã Â¤Â²Ã Â¤Â¾Ã Â¤â€¡Ã Â¤Â¨ Ã Â¤â€¢Ã Â¥ÂÃ Â¤Â¯Ã Â¥â€š Ã Â¤Â®Ã Â¥â€¹Ã Â¤Â¡",
-    light: "Ã Â¤â€°Ã Â¤Å“Ã Â¤Â³",
-    dark: "Ã Â¤—Ã Â¤Â¡Ã Â¤Â¦",
+    online: "● ऑनलाइन सिंक तयार",
+    offline: "○ ऑफलाइन क्यू मोड",
+    light: "उजळ",
+    dark: "गडद",
   },
 };
 
@@ -1220,15 +1220,15 @@ export function ProtectedPortalGate({
             ) : (
               <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
                 <input
-                  type={expectedRole === "ADMIN" || expectedRole === "SUPER_ADMIN" ? "email" : "text"}
+                  type="text"
                   required
                   value={userCode}
                   onChange={(e) => setUserCode(e.target.value)}
                   placeholder={
                     expectedRole === "SUPER_ADMIN"
-                      ? "Email Address (superadmin@irsspl.in)"
+                      ? "User ID or Email (e.g. IRSSPL-SA-000001)"
                       : expectedRole === "ADMIN"
-                        ? "Email Address (admin@irsspl.in)"
+                        ? "User ID or Email (e.g. IRSSPL-AD-000002)"
                         : "User ID or Email (e.g. IRSSPL-ST-000001)"
                   }
                   style={{
@@ -1531,7 +1531,7 @@ export function DigitalIdCardView({
               }}
             >
               REVOKED at {card.revoked_at}
-              {card.revocation_reason ? ` Ã¢â‚¬â€ ${card.revocation_reason}` : ""}
+              {card.revocation_reason ? ` — ${card.revocation_reason}` : ""}
             </div>
           )}
         </div>

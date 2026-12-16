@@ -59,8 +59,8 @@ export default function PublicAboutPage() {
         >
           {PILLARS.map((item) => (
             <div key={item.title} style={cardStyle}>
-              <h2 style={{ margin: "0 0 8px", fontSize: 18, color: "#59182C" }}>{item.title}</h2>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#4A3A40" }}>
+              <h2 style={{ margin: "0 0 8px", fontSize: 18, color: "#101820" }}>{item.title}</h2>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#526060" }}>
                 {item.body}
               </p>
             </div>
@@ -68,7 +68,7 @@ export default function PublicAboutPage() {
         </div>
 
         <div style={cardStyle}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#59182C" }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#101820" }}>
             Training Programmes & Disciplines
           </h2>
           <div
@@ -82,14 +82,14 @@ export default function PublicAboutPage() {
               <div
                 key={d.name}
                 style={{
-                  border: "1px solid #DFD4C8",
-                  borderRadius: 10,
+                  border: "1px solid #E2E5E7",
+                  borderRadius: 12,
                   padding: 14,
-                  background: "#FBF9F6",
+                  background: "#FAF9F7",
                 }}
               >
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{d.name}</div>
-                <div style={{ fontSize: 13.5, lineHeight: 1.5, color: "#5B4A50" }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6, color: "#101820" }}>{d.name}</div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.5, color: "#526060" }}>
                   {d.details}
                 </div>
               </div>

@@ -195,19 +195,20 @@ def test_ac_iam_full_onboarding_mfa_concurrency_and_revocation(test_client):
     assert me.json()["user_code"] == student_code
     assert me.json()["role"] == "STUDENT"
 
-    # 6. Revoking permission from Admin B immediately invalidates protected access
+    # 6. Revoking permission from Admin B immediately revokes active sessions (401)
     revoke = client.put(
         f"/api/v1/admin/accounts/{admin_ids['B']}/permissions",
         json={"permissions": []},
         headers={"Authorization": f"Bearer {sa_token}"},
     )
     assert revoke.status_code == 200
+    assert revoke.json()["revoked_sessions"] >= 1
     assert (
         client.get(
             "/api/v1/admin/tasks",
             headers={"Authorization": f"Bearer {admin_tokens['B']}"},
         ).status_code
-        == 403
+        == 401
     )
 
     # 7. Logout-all immediately revokes session

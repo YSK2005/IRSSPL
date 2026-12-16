@@ -26,6 +26,8 @@ from app.services.card_export_service import (
     sign_card_payload,
 )
 from app.services.iam_service import record_audit
+from app.services.notification_service import send_portal_notification
+from app.services.task_routing_service import create_routed_task
 
 
 def _get_validity_days(db: Session, member_type: str) -> int:
@@ -213,6 +215,30 @@ def activate_membership(
         period.valid_until = new_until
 
     card = _issue_or_refresh_digital_card(db, membership=membership)
+
+    member_acc = db.scalar(select(Account).where(Account.user_code == membership.user_code))
+    if member_acc is not None:
+        if member_acc.status == "ACTIVE_LIMITED":
+            member_acc.status = "ACTIVE"
+        send_portal_notification(
+            db,
+            account_id=member_acc.account_id,
+            title="Membership Activated & Digital ID Ready",
+            body=(
+                f"Your {membership.member_type} membership ({card.card_number}) is active from "
+                f"{new_from.isoformat()} to {new_until.isoformat()}."
+            ),
+            category="MEMBERSHIP",
+        )
+        create_routed_task(
+            db,
+            task_type="ACADEMY_COACH_ASSIGNMENT",
+            object_id=membership.user_code,
+            title=f"Assign Academy, Batch & Coach · {membership.user_code}",
+            description=f"Membership activated for {membership.user_code}; assign academy, batch & coach.",
+            actor_account_id=actor_account_id,
+        )
+
     record_audit(
         db,
         actor_account_id=actor_account_id,
@@ -249,6 +275,12 @@ def sync_membership_for_paid_invoice(
         membership = db.scalar(
             select(Membership).where(Membership.invoice_id == invoice.invoice_id)
         )
+    if membership is None and invoice.user_code:
+        membership = db.scalar(
+            select(Membership).where(Membership.user_code == invoice.user_code)
+        )
+        if membership is not None and membership.invoice_id is None:
+            membership.invoice_id = invoice.invoice_id
     if membership is None:
         return None
     if period is not None and period.status == "ACTIVE":

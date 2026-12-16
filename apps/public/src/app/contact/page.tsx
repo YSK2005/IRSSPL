@@ -60,10 +60,10 @@ export default function PublicContactPage() {
         }}
       >
         <div style={cardStyle}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#59182C" }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#101820" }}>
             Central Secretariat & Operations
           </h2>
-          <div style={{ display: "grid", gap: 10, fontSize: 14, color: "#4A3A40", lineHeight: 1.5 }}>
+          <div style={{ display: "grid", gap: 10, fontSize: 14, color: "#526060", lineHeight: 1.5 }}>
             <div>
               <strong>National Rink Operations Desk</strong>
               <br />
@@ -90,7 +90,7 @@ export default function PublicContactPage() {
         </div>
 
         <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 18, color: "#59182C" }}>Send a Direct Enquiry</h2>
+          <h2 style={{ margin: 0, fontSize: 18, color: "#101820" }}>Send a Direct Enquiry</h2>
           {ticketId && (
             <div
               style={{

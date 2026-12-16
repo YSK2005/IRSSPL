@@ -21,7 +21,7 @@ from app.models.registration import (
     RegistrationQr,
     RegistrationStatusHistory,
 )
-from app.models.superadmin import Academy
+from app.models.superadmin import Academy, FeePlan
 from app.services.iam_service import (
     ensure_roles_and_permissions,
     generate_user_code,
@@ -78,7 +78,9 @@ class CreateInvoiceRequest(BaseModel):
     person_email: str = Field(min_length=5, max_length=255)
     user_code: str | None = Field(default=None, max_length=32)
     description: str = Field(min_length=3, max_length=240)
-    amount_minor: int = Field(ge=100, le=100_000_000)
+    amount_minor: int | None = Field(default=None, ge=100, le=100_000_000)
+    fee_plan_id: str | None = None
+    discount_minor: int = Field(default=0, ge=0, le=100_000_000)
     currency: str = Field(default="INR", min_length=3, max_length=8)
 
 
@@ -588,14 +590,64 @@ def create_invoice(
     auth: AuthContext = Depends(require_permission("finance.routine")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    plan: FeePlan | None = None
+    if payload.fee_plan_id:
+        try:
+            fid = uuid.UUID(payload.fee_plan_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="Fee plan not found.") from exc
+        plan = db.get(FeePlan, fid)
+        if plan is None:
+            raise HTTPException(status_code=404, detail="Fee plan not found.")
+
+    if plan is not None:
+        base_minor = plan.amount_minor
+        tax_minor = (base_minor * (plan.tax_rate_bps or 0)) // 10000
+        discount_minor = min(payload.discount_minor, base_minor)
+        net_minor = max(0, base_minor - discount_minor + tax_minor)
+        snapshot = {
+            "plan_code": plan.plan_code,
+            "title": plan.title,
+            "applies_to": plan.applies_to,
+            "version": plan.version,
+            "base_amount_minor": base_minor,
+            "tax_rate_bps": plan.tax_rate_bps,
+            "tax_minor": tax_minor,
+            "discount_minor": discount_minor,
+            "effective_from": plan.effective_from.isoformat() if plan.effective_from else None,
+            "captured_at": utcnow().isoformat(),
+        }
+        currency = plan.currency
+    else:
+        if payload.amount_minor is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Provide either fee_plan_id or amount_minor.",
+            )
+        tax_minor = 0
+        discount_minor = min(payload.discount_minor, payload.amount_minor)
+        net_minor = max(0, payload.amount_minor - discount_minor)
+        snapshot = {
+            "base_amount_minor": payload.amount_minor,
+            "tax_minor": 0,
+            "discount_minor": discount_minor,
+            "captured_at": utcnow().isoformat(),
+        }
+        currency = payload.currency.strip().upper()
+
     inv_num = f"INV-{secrets.randbelow(900000) + 100000}"
     inv = Invoice(
         invoice_number=inv_num,
         person_email=payload.person_email.strip().lower(),
         user_code=payload.user_code.strip() if payload.user_code else None,
         description=payload.description.strip(),
-        amount_minor=payload.amount_minor,
-        currency=payload.currency.strip().upper(),
+        amount_minor=net_minor,
+        tax_minor=tax_minor,
+        discount_minor=discount_minor,
+        fee_plan_id=plan.fee_plan_id if plan else None,
+        pricing_version=plan.version if plan else None,
+        pricing_snapshot=snapshot,
+        currency=currency,
         status="PENDING",
         created_by_account_id=auth.account.account_id,
     )
@@ -607,10 +659,21 @@ def create_invoice(
         action="INVOICE_CREATED",
         entity_type="INVOICE",
         entity_id=str(inv.invoice_id),
-        details={"invoice_number": inv.invoice_number, "amount_minor": inv.amount_minor},
+        details={
+            "invoice_number": inv.invoice_number,
+            "amount_minor": inv.amount_minor,
+            "pricing_version": inv.pricing_version,
+        },
     )
     db.commit()
-    return {"invoice_id": str(inv.invoice_id), "invoice_number": inv.invoice_number, "status": inv.status}
+    return {
+        "invoice_id": str(inv.invoice_id),
+        "invoice_number": inv.invoice_number,
+        "status": inv.status,
+        "amount_minor": inv.amount_minor,
+        "pricing_version": inv.pricing_version,
+        "pricing_snapshot": inv.pricing_snapshot,
+    }
 
 
 @router.post("/invoices/{invoice_id}/mark-paid")

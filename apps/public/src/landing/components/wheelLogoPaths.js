@@ -132,7 +132,7 @@ function createTrackRibbonGeometry(path, width = 0.42, segments = 160) {
 
 /**
  * Generates 8 full-screen-scale 3D CurvePaths spelling "IRSSPL" across the
- * entire hero viewport (~10.4 units wide Ã— ~3.2 units tall).
+ * entire hero viewport (~10.4 units wide × ~3.2 units tall).
  */
 export function createWheelLogoPaths() {
   const paths = [];

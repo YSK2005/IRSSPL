@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.security import utcnow
@@ -83,6 +84,13 @@ class Invoice(Base):
     user_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     description: Mapped[str] = mapped_column(String(240), nullable=False)
     amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)
+    tax_minor: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discount_minor: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    fee_plan_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("fee_plans.fee_plan_id"), nullable=True
+    )
+    pricing_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pricing_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="PENDING")
     payment_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)

@@ -2,20 +2,28 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.v1.registration import _link_person_photo, resolve_person_photo_url
+from app.api.v1.registration import (
+    _link_person_photo,
+    _provision_registration_credentials_and_card,
+    resolve_person_photo_url,
+)
 from app.core.deps import AuthContext, require_roles
 from app.db.session import get_db
 from app.models.admin_ops import Competition, CompetitionResult, Invoice
 from app.models.iam import Account, Person
 from app.models.org_mem import AthleteAcademyProfile
-from app.models.registration import GuardianLink, RegistrationApplication
+from app.models.registration import (
+    GuardianLink,
+    RegistrationApplication,
+    RegistrationStatusHistory,
+)
 from app.models.safe_lea import ActivityRestriction
 from app.models.student_portal import (
     AttendanceRecord,
@@ -49,6 +57,29 @@ class ConsentUpdateRequest(BaseModel):
     marketing_consent: bool
 
 
+class AddChildRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    dob: date
+    gender: str = Field(min_length=1, max_length=32)
+    blood_group: str = Field(min_length=2, max_length=16)
+    relationship: str = Field(default="Parent", min_length=2, max_length=64)
+    skate_type: Literal["QUAD", "INLINE"] = "INLINE"
+    skill_level: str = Field(default="BEGINNER", max_length=64)
+    academy_preference: str | None = Field(default=None, max_length=160)
+    emergency_contact_name: str | None = Field(default=None, max_length=160)
+    emergency_contact_phone: str | None = Field(default=None, max_length=32)
+    medical_notes: str | None = Field(default=None, max_length=500)
+    allergies: str | None = Field(default=None, max_length=500)
+    fitness_declared: bool = True
+    guardian_consent_verified: bool = True
+    media_consent: bool = False
+
+
+def _calc_age(dob: date) -> int:
+    today = date.today()
+    return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+
 def _linked_children_accounts(db: Session, auth: AuthContext) -> list[tuple[Account, Person]]:
     auth_person = db.get(Person, auth.account.person_id)
     auth_email = (auth_person.email if auth_person and auth_person.email else "").strip().lower()
@@ -69,7 +100,18 @@ def _linked_children_accounts(db: Session, auth: AuthContext) -> list[tuple[Acco
         .join(Person, Account.person_id == Person.person_id)
         .where(Account.person_id.in_(person_ids))
     ).all()
-    return [(acc, per) for acc, per in rows]
+    # Enforce: no ward over 18 student
+    eligible: list[tuple[Account, Person]] = []
+    for acc, per in rows:
+        reg = db.scalar(
+            select(RegistrationApplication)
+            .where(RegistrationApplication.person_id == per.person_id)
+            .order_by(RegistrationApplication.created_at.desc())
+        )
+        if reg is not None and _calc_age(reg.dob) >= 18:
+            continue
+        eligible.append((acc, per))
+    return eligible
 
 
 def _resolve_target_account(
@@ -101,17 +143,42 @@ def _resolve_target_account(
     )
 
 
+def _is_parent_account(db: Session, auth: AuthContext) -> bool:
+    has_parent_app = (
+        db.scalar(
+            select(RegistrationApplication.application_id).where(
+                RegistrationApplication.person_id == auth.account.person_id,
+                RegistrationApplication.application_type == "PARENT",
+            )
+        )
+        is not None
+    )
+    if has_parent_app:
+        return True
+    has_guardian_link = (
+        db.scalar(
+            select(GuardianLink.link_id).where(
+                GuardianLink.guardian_account_id == auth.account.account_id
+            )
+        )
+        is not None
+    )
+    return has_guardian_link
+
+
 @router.get("/children")
 def list_accessible_profiles(
     auth: AuthContext = Depends(require_roles("STUDENT", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     auth_person = db.get(Person, auth.account.person_id)
-    profiles = [
+    is_parent = _is_parent_account(db, auth)
+    profiles: list[dict[str, Any]] = [
         {
             "user_code": auth.account.user_code,
             "full_name": auth_person.full_name if auth_person else auth.account.user_code,
             "relationship": "SELF",
+            "account_type": "PARENT" if is_parent else "STUDENT",
         }
     ]
     seen = {auth.account.user_code}
@@ -123,9 +190,136 @@ def list_accessible_profiles(
                     "user_code": child_acc.user_code,
                     "full_name": child_person.full_name,
                     "relationship": "WARD",
+                    "account_type": "STUDENT",
                 }
             )
     return profiles
+
+
+@router.post("/children", status_code=status.HTTP_201_CREATED)
+def add_minor_child(
+    payload: AddChildRequest,
+    auth: AuthContext = Depends(require_roles("STUDENT", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    if auth.role_code not in {"ADMIN", "SUPER_ADMIN"} and not _is_parent_account(db, auth):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Parent/Guardian accounts can add under-18 children.",
+        )
+    age = _calc_age(payload.dob)
+    if age < 4:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Child must be at least 4 years old.",
+        )
+    if age >= 18:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Only children under 18 can be added as wards. Students 18+ must register independently.",
+        )
+    if not payload.fitness_declared or not payload.guardian_consent_verified:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Fitness declaration and guardian consent are required to add a child.",
+        )
+
+    parent_person = db.get(Person, auth.account.person_id)
+    assert parent_person is not None
+    parent_reg = db.scalar(
+        select(RegistrationApplication)
+        .where(RegistrationApplication.person_id == parent_person.person_id)
+        .order_by(RegistrationApplication.created_at.desc())
+    )
+
+    child_person = Person(
+        full_name=payload.full_name.strip(),
+        email=None,
+        mobile=parent_person.mobile,
+        mobile_verified=parent_person.mobile_verified,
+    )
+    db.add(child_person)
+    db.flush()
+
+    app_record = RegistrationApplication(
+        person_id=child_person.person_id,
+        application_type="STUDENT",
+        status="SUBMITTED",
+        google_email=(parent_person.email or f"{auth.account.user_code.lower()}@parent.irsspl.in"),
+        full_name=payload.full_name.strip(),
+        dob=payload.dob,
+        gender=payload.gender.strip(),
+        blood_group=payload.blood_group.strip().upper(),
+        identity_verification_status="SKIPPED",
+        mobile=parent_person.mobile or "0000000000",
+        address=parent_reg.address if parent_reg else "Registered Parent Address",
+        city=parent_reg.city if parent_reg else None,
+        district=parent_reg.district if parent_reg else None,
+        state=parent_reg.state if parent_reg else None,
+        pin_code=parent_reg.pin_code if parent_reg else "400001",
+        academy_preference=payload.academy_preference.strip() if payload.academy_preference else None,
+        skate_type=payload.skate_type,
+        skill_level=payload.skill_level,
+        emergency_contact_name=(payload.emergency_contact_name or parent_person.full_name).strip(),
+        emergency_contact_phone=(payload.emergency_contact_phone or parent_person.mobile or "0000000000").strip(),
+        medical_notes=payload.medical_notes.strip() if payload.medical_notes else None,
+        allergies=payload.allergies.strip() if payload.allergies else None,
+        fitness_declared=payload.fitness_declared,
+        guardian_name=parent_person.full_name,
+        guardian_email=parent_person.email,
+        guardian_relationship=payload.relationship.strip(),
+        guardian_consent_verified=True,
+        media_consent=payload.media_consent,
+        terms_accepted=True,
+        privacy_accepted=True,
+    )
+    db.add(app_record)
+    db.flush()
+
+    db.add(
+        RegistrationStatusHistory(
+            application_id=app_record.application_id,
+            from_status=None,
+            to_status="SUBMITTED",
+            changed_by=auth.account.user_code,
+            note=f"Added by parent/guardian {auth.account.user_code}",
+        )
+    )
+    db.add(
+        GuardianLink(
+            guardian_account_id=auth.account.account_id,
+            guardian_email=(parent_person.email or "").lower(),
+            guardian_name=parent_person.full_name,
+            athlete_person_id=child_person.person_id,
+            relationship=payload.relationship.strip(),
+            verification_status="VERIFIED",
+        )
+    )
+
+    child_user_code, _, _, child_card = _provision_registration_credentials_and_card(
+        db,
+        person=child_person,
+        role_code="STUDENT",
+        app_record=app_record,
+        google_sub=None,
+        requested_password=None,
+    )
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="PARENT_ADDED_MINOR_CHILD",
+        entity_type="ACCOUNT",
+        entity_id=child_user_code,
+        details={"parent_user_code": auth.account.user_code, "child_age": age},
+    )
+    db.commit()
+    return {
+        "user_code": child_user_code,
+        "full_name": child_person.full_name,
+        "relationship": "WARD",
+        "age": age,
+        "digital_card": child_card,
+    }
 
 
 @router.get("/profile")
@@ -390,6 +584,25 @@ def list_student_competitions(
         .where(EventEntry.athlete_user_code == acc.user_code)
         .order_by(EventEntry.created_at.desc())
     ).all()
+    mem = db.scalar(
+        select(Membership)
+        .where(Membership.user_code == acc.user_code)
+        .order_by(Membership.created_at.desc())
+    )
+    active_rest = db.scalar(
+        select(ActivityRestriction).where(
+            ActivityRestriction.athlete_user_code == acc.user_code,
+            ActivityRestriction.status == "ACTIVE",
+        )
+    )
+    has_active_membership = mem is not None and mem.status == "ACTIVE"
+    blocking_reasons: list[str] = []
+    if not has_active_membership:
+        mem_status = mem.status if mem is not None else "NOT_STARTED"
+        blocking_reasons.append(f"Active IRSSPL membership required (current: {mem_status.replace('_', ' ')}).")
+    if active_rest is not None:
+        blocking_reasons.append(f"Active safety restriction: {active_rest.reason}")
+
     return {
         "competitions": [
             {
@@ -397,8 +610,21 @@ def list_student_competitions(
                 "event_code": c.event_code,
                 "title": c.title,
                 "venue": c.venue,
+                "event_tier": c.event_tier,
                 "starts_at": c.starts_at.isoformat(),
+                "ends_at": c.ends_at.isoformat(),
+                "rule_version_code": c.rule_version_code,
                 "status": c.status,
+                "eligibility": {
+                    "eligible": len(blocking_reasons) == 0,
+                    "requirements": [
+                        "Active IRSSPL annual membership",
+                        "No active medical or safety restriction",
+                        f"Competition tier: {c.event_tier}"
+                        + (f" · Rulebook {c.rule_version_code}" if c.rule_version_code else ""),
+                    ],
+                    "blocking_reasons": blocking_reasons,
+                },
             }
             for c in comps
         ],

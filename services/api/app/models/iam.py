@@ -115,12 +115,79 @@ class OnboardingToken(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class AdminResponsibilityGroup(Base):
+    __tablename__ = "admin_responsibility_groups"
+
+    group_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    group_code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    default_permissions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class AdminGroupAssignment(Base):
+    __tablename__ = "admin_group_assignments"
+    __table_args__ = (
+        UniqueConstraint("account_id", "group_id", name="uq_admin_group_assignment"),
+    )
+
+    assignment_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("account.account_id"), nullable=False)
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("admin_responsibility_groups.group_id"), nullable=False
+    )
+    assigned_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=True
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ApprovalLimit(Base):
+    __tablename__ = "approval_limits"
+
+    limit_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("admin_responsibility_groups.group_id"), nullable=True
+    )
+    domain: Mapped[str] = mapped_column(String(48), nullable=False)
+    max_amount_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    requires_superadmin_above: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
 class AdminTask(Base):
     __tablename__ = "admin_task"
 
     task_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     task_type: Mapped[str] = mapped_column(String(64), nullable=False)
     object_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    responsibility_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("admin_responsibility_groups.group_id"), nullable=True
+    )
+    required_permission: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    priority: Mapped[str] = mapped_column(String(24), nullable=False, default="NORMAL")
+    due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approval_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    escalation_history: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    activity_history: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     assigned_admin_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("account.account_id"), nullable=True
     )
@@ -137,6 +204,25 @@ class AdminTask(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+class TaskAssignmentHistory(Base):
+    __tablename__ = "task_assignment_history"
+
+    history_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("admin_task.task_id"), nullable=False)
+    from_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=True
+    )
+    to_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=True
+    )
+    actor_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=True
+    )
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class AuditLog(Base):

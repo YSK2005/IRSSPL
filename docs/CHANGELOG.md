@@ -26,3 +26,20 @@
 - Hardened `/auth/recover` (`verify_google_assertion`), `/auth/mfa/enroll`, coach verification/assignment scoping (`coach_scope.py`), granular `admin_ops.py` permissions, billing/refund ownership checks, two-step refund settlement (`/execute`), offline `EVENT_CHECKIN` sync & conflict mutation, and production Docker build args + persistent upload volumes.
 - Wired Student Portal UPI/Razorpay checkout UI (`P2-09`).
 - Added `services/api/tests/test_milestone_a_security.py`.
+
+
+---
+
+## [2026-12-15] Admin Architecture, Granular RBAC, Dynamic Task Allocation & Versioned Pricing
+
+- **Database & Migrations**: Added `b2c3d4e5f6a7_step2_admin_groups_permissions_and_pricing_versions.py` (`admin_responsibility_groups`, `admin_group_assignments`, `approval_limits`, `task_assignment_history`, `fee_plan_versions`, extended `admin_task`, `fee_plans`, and `invoices.pricing_snapshot`).
+- **Security & Dev Seed**: Disabled legacy unrestricted `IRSSPL-AD-000001` (`INACTIVE`, permissions & sessions revoked), enforced MFA for `ADMIN`/`SUPER_ADMIN` when enabled, revoked sessions on permission/group changes, and updated `scripts/seed_dev.py` to generate unique per-account dev passwords and abort in production.
+- **Task Routing**: Added `services/api/app/services/task_routing_service.py`, `POST /api/v1/admin/tasks`, `POST /api/v1/admin/tasks/{id}/status`, and `GET/PUT /api/v1/admin/task-routing-rules`.
+- **Super Admin Pricing**: Added versioned `FeePlanVersion` history (`GET /api/v1/superadmin/fee-plans/{id}/versions`, `POST /publish`), taxes (`tax_rate_bps`), coach compensation policies, and immutable `Invoice` pricing snapshots.
+- **Admin Portal**: Updated `apps/admin/src/app/page.tsx` and `apps/public/src/app/admin/page.tsx` to gate all departmental tabs by granular permissions.
+
+
+### Connected Registration, Payment & Assignment Workflow
+- **Registration Wizard**: Updated `apps/public/src/app/register/student/page.tsx` and `apps/public/src/app/register/coach/page.tsx` to 3-step Google OAuth -> Aadhaar (`Verify Aadhaar` / `Skip for Now`) -> Role-Specific Form -> Immediate Limited Dashboard redirect.
+- **Database & APIs**: Added `c3d4e5f6a7b8_add_reg_identity_and_location_fields.py`, `identity_verification_service.py`, `notification_service.py`, `GET /api/v1/registrations/aadhaar/status`, `POST /api/v1/registrations/google/check`, `GET /api/v1/payments/verification-queue`, and `GET /api/v1/org/assignment-overview`.
+- **Portals**: Added 7-stage Onboarding Progress Tracker to `apps/student/src/app/page.tsx`, Admin 4 Payment Verification Queue and Admin 1 Assignment Overview to `apps/admin/src/app/page.tsx` (synced to `apps/public`).

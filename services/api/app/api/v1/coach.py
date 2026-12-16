@@ -11,10 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import AuthContext, require_roles
 from app.db.session import get_db
-from app.models.admin_ops import Batch
+from app.models.admin_ops import Batch, Competition, CompetitionResult, Invoice
 from app.models.coach_portal import CoachLap, PerformanceAssessment
 from app.models.com_prv_off import Notification
-from app.models.iam import Account
+from app.models.iam import Account, Person
 from app.models.org_mem import BatchEnrollment, CoachAssignment
 from app.models.registration import RegistrationApplication
 from app.models.safe_lea import ActivityRestriction, MedicalProfile
@@ -173,6 +173,191 @@ def list_assigned_batches(
             "coach_user_code": b.coach_user_code,
         }
         for b in rows
+    ]
+
+
+@router.get("/students")
+def list_assigned_students(
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    ensure_approved_coach(auth, db)
+    _, assigned_codes = get_coach_scope(db, auth.account.user_code)
+    if not assigned_codes:
+        return []
+    rows = db.execute(
+        select(Account, Person)
+        .join(Person, Person.person_id == Account.person_id)
+        .where(Account.user_code.in_(sorted(assigned_codes)))
+        .order_by(Person.full_name.asc())
+    ).all()
+    enroll_rows = db.execute(
+        select(BatchEnrollment.user_code, Batch.name)
+        .join(Batch, Batch.batch_id == BatchEnrollment.batch_id)
+        .where(
+            BatchEnrollment.user_code.in_(sorted(assigned_codes)),
+            BatchEnrollment.status == "ACTIVE",
+        )
+    ).all()
+    batch_map: dict[str, list[str]] = {}
+    for u_code, b_name in enroll_rows:
+        batch_map.setdefault(u_code, [])
+        if b_name not in batch_map[u_code]:
+            batch_map[u_code].append(b_name)
+    return [
+        {
+            "user_code": acc.user_code,
+            "full_name": person.full_name,
+            "status": acc.status,
+            "batch_names": batch_map.get(acc.user_code, []),
+        }
+        for acc, person in rows
+    ]
+
+
+class RecordWinRequest(BaseModel):
+    athlete_user_code: str = Field(min_length=4, max_length=64)
+    event_id: str
+    category: str = Field(min_length=2, max_length=80)
+    position: int = Field(ge=1, le=999)
+    official_time_ms: int = Field(ge=100, le=3_600_000)
+    points: int = Field(default=0, ge=0, le=10000)
+
+
+@router.get("/wins")
+def list_coach_wins(
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    ensure_approved_coach(auth, db)
+    _, assigned_codes = get_coach_scope(db, auth.account.user_code)
+    comps = db.scalars(select(Competition).order_by(Competition.starts_at.desc())).all()
+    wins = (
+        db.scalars(
+            select(CompetitionResult)
+            .where(CompetitionResult.athlete_code.in_(sorted(assigned_codes)))
+            .order_by(CompetitionResult.created_at.desc())
+        ).all()
+        if assigned_codes
+        else []
+    )
+    comp_map = {str(c.event_id): c for c in comps}
+    return {
+        "competitions": [
+            {
+                "event_id": str(c.event_id),
+                "event_code": c.event_code,
+                "title": c.title,
+            }
+            for c in comps
+        ],
+        "wins": [
+            {
+                "result_id": str(w.result_id),
+                "event_id": str(w.event_id),
+                "event_code": comp_map[str(w.event_id)].event_code if str(w.event_id) in comp_map else "",
+                "event_title": comp_map[str(w.event_id)].title if str(w.event_id) in comp_map else "",
+                "athlete_code": w.athlete_code,
+                "athlete_name": w.athlete_name,
+                "category": w.category,
+                "position": w.position,
+                "official_time_ms": w.official_time_ms,
+                "points": w.points,
+                "result_status": w.result_status,
+                "created_at": w.created_at.isoformat(),
+            }
+            for w in wins
+        ],
+    }
+
+
+@router.post("/wins", status_code=status.HTTP_201_CREATED)
+def record_coach_win(
+    payload: RecordWinRequest,
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    ensure_approved_coach(auth, db)
+    assert_coach_can_access_athlete(db, auth, athlete_user_code=payload.athlete_user_code)
+    try:
+        eid = uuid.UUID(payload.event_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Competition not found.") from exc
+    comp = db.get(Competition, eid)
+    if comp is None:
+        raise HTTPException(status_code=404, detail="Competition not found.")
+
+    row = db.execute(
+        select(Account, Person)
+        .join(Person, Person.person_id == Account.person_id)
+        .where(Account.user_code == payload.athlete_user_code)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Athlete not found.")
+    _, person = row
+
+    res = CompetitionResult(
+        event_id=comp.event_id,
+        athlete_code=payload.athlete_user_code,
+        athlete_name=person.full_name,
+        category=payload.category.strip(),
+        position=payload.position,
+        official_time_ms=payload.official_time_ms,
+        points=payload.points,
+        result_status="FINAL",
+        qualification_confirmed=True,
+        confirmed_by_account_id=auth.account.account_id,
+    )
+    db.add(res)
+    db.flush()
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="COACH_WIN_LOGGED",
+        entity_type="COMPETITION_RESULT",
+        entity_id=str(res.result_id),
+        details={
+            "athlete_code": res.athlete_code,
+            "event_code": comp.event_code,
+            "position": res.position,
+        },
+    )
+    db.commit()
+    return {
+        "result_id": str(res.result_id),
+        "athlete_code": res.athlete_code,
+        "position": res.position,
+    }
+
+
+@router.get("/invoices")
+def list_coach_invoices(
+    auth: AuthContext = Depends(require_roles("COACH", "ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    person = db.get(Person, auth.account.person_id)
+    email = (person.email or "") if person else ""
+    rows = db.scalars(
+        select(Invoice)
+        .where(
+            or_(
+                Invoice.user_code == auth.account.user_code,
+                Invoice.person_email == email if email else Invoice.user_code == auth.account.user_code,
+            )
+        )
+        .order_by(Invoice.created_at.desc())
+    ).all()
+    return [
+        {
+            "invoice_id": str(i.invoice_id),
+            "invoice_number": i.invoice_number,
+            "description": i.description,
+            "amount_minor": i.amount_minor,
+            "currency": i.currency,
+            "status": i.status,
+            "payment_ref": i.payment_ref,
+        }
+        for i in rows
     ]
 
 

@@ -30,15 +30,20 @@ from app.models.registration import (
     RegistrationStatusHistory,
 )
 from app.models.student_portal import Membership
+from app.models.superadmin import FeePlan
+from app.models.admin_ops import Invoice
 from app.services.iam_service import (
     ensure_roles_and_permissions,
     generate_user_code,
     record_audit,
 )
+from app.services.identity_verification_service import get_aadhaar_provider
+from app.services.notification_service import send_portal_notification
 from app.services.org_mem_service import (
     _issue_or_refresh_digital_card,
     build_credential_payload,
 )
+from app.services.task_routing_service import create_routed_task
 
 router = APIRouter(prefix="/registrations", tags=["registrations"])
 
@@ -156,6 +161,66 @@ def _provision_registration_credentials_and_card(
     db.flush()
 
     _issue_or_refresh_digital_card(db, membership=membership)
+
+    # Route registration review task to Admin 1
+    create_routed_task(
+        db,
+        task_type="REGISTRATION_REVIEW",
+        object_id=str(account.account_id),
+        title=f"{role_code.title()} Registration Review · {user_code}",
+        description=f"Verify onboarding application {app_record.application_id} for {person.full_name}.",
+        actor_account_id=account.account_id,
+    )
+
+    # Create initial membership invoice from Super Admin FeePlan (never hardcoded)
+    plan_category = "COACH_MEMBERSHIP" if role_code == "COACH" else "STUDENT_MEMBERSHIP"
+    active_plan = db.scalar(
+        select(FeePlan)
+        .where(FeePlan.applies_to == plan_category, FeePlan.is_active.is_(True))
+        .order_by(FeePlan.created_at.desc())
+    )
+    if active_plan is not None and person.email:
+        tax_minor = (active_plan.amount_minor * (active_plan.tax_rate_bps or 0)) // 10000
+        net_minor = active_plan.amount_minor + tax_minor
+        inv = Invoice(
+            invoice_number=f"INV-{secrets.randbelow(900000) + 100000}",
+            person_email=person.email,
+            user_code=user_code,
+            description=f"{active_plan.title} ({user_code})",
+            amount_minor=net_minor,
+            tax_minor=tax_minor,
+            discount_minor=0,
+            fee_plan_id=active_plan.fee_plan_id,
+            pricing_version=active_plan.version,
+            pricing_snapshot={
+                "plan_code": active_plan.plan_code,
+                "title": active_plan.title,
+                "applies_to": active_plan.applies_to,
+                "version": active_plan.version,
+                "base_amount_minor": active_plan.amount_minor,
+                "tax_rate_bps": active_plan.tax_rate_bps,
+                "tax_minor": tax_minor,
+                "captured_at": utcnow().isoformat(),
+            },
+            currency=active_plan.currency,
+            status="PENDING",
+            created_by_account_id=account.account_id,
+        )
+        db.add(inv)
+        db.flush()
+        membership.invoice_id = inv.invoice_id
+
+    send_portal_notification(
+        db,
+        account_id=account.account_id,
+        title="Welcome to IRSSPL — Limited Access Active",
+        body=(
+            f"Your permanent ID {user_code} is ready. Complete your membership payment and await "
+            "Admin 1 verification to activate your Digital ID and academy assignment."
+        ),
+        category="REGISTRATION",
+    )
+
     db.flush()
     card_payload = build_credential_payload(db, membership=membership, include_sensitive=True)
     return user_code, clear_password, access_token, card_payload
@@ -169,20 +234,29 @@ class StudentRegistrationRequest(BaseModel):
     blood_group: str = Field(min_length=2, max_length=16)
     mobile: str = Field(min_length=8, max_length=32)
     address: str = Field(min_length=5, max_length=500)
+    city: str | None = Field(default=None, max_length=80)
+    district: str | None = Field(default=None, max_length=80)
+    state: str | None = Field(default=None, max_length=80)
     pin_code: str = Field(min_length=4, max_length=16)
     academy_preference: str | None = Field(default=None, max_length=160)
     skate_type: Literal["QUAD", "INLINE"] | None = None
     skill_level: str | None = Field(default=None, max_length=64)
+    previous_experience: str | None = Field(default=None, max_length=500)
+    previous_achievements: str | None = Field(default=None, max_length=500)
     emergency_contact_name: str = Field(min_length=2, max_length=160)
     emergency_contact_phone: str = Field(min_length=8, max_length=32)
     medical_notes: str | None = Field(default=None, max_length=500)
+    allergies: str | None = Field(default=None, max_length=500)
     fitness_declared: bool
     media_consent: bool = False
+    terms_accepted: bool = True
+    privacy_accepted: bool = True
     guardian_name: str | None = Field(default=None, max_length=160)
     guardian_email: str | None = Field(default=None, max_length=255)
     guardian_relationship: str | None = Field(default=None, max_length=64)
     guardian_consent_verified: bool = False
     aadhaar_number: str | None = Field(default=None, max_length=24)
+    identity_verification_status: Literal["SKIPPED", "NOT_VERIFIED", "PENDING", "VERIFIED"] = "SKIPPED"
     google_id_token: str | None = None
     google_subject: str | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
@@ -198,16 +272,28 @@ class CoachRegistrationRequest(BaseModel):
     blood_group: str | None = Field(default=None, max_length=16)
     mobile: str = Field(min_length=8, max_length=32)
     address: str = Field(min_length=5, max_length=500)
+    city: str | None = Field(default=None, max_length=80)
+    district: str | None = Field(default=None, max_length=80)
+    state: str | None = Field(default=None, max_length=80)
     pin_code: str = Field(min_length=4, max_length=16)
     academy_preference: str | None = Field(default=None, max_length=160)
+    skate_type: Literal["QUAD", "INLINE"] | None = None
     coach_experience_years: int = Field(ge=0, le=70)
     coach_specialty: str = Field(min_length=2, max_length=160)
     coach_education: str | None = Field(default=None, max_length=160)
     coach_certifications: str | None = Field(default=None, max_length=500)
     coach_prior_academy: str | None = Field(default=None, max_length=160)
+    previous_achievements: str | None = Field(default=None, max_length=500)
     coach_references: str | None = Field(default=None, max_length=500)
+    emergency_contact_name: str | None = Field(default=None, max_length=160)
+    emergency_contact_phone: str | None = Field(default=None, max_length=32)
+    fitness_declared: bool = True
     coach_background_consent: bool
+    code_of_conduct_accepted: bool = True
+    terms_accepted: bool = True
+    privacy_accepted: bool = True
     aadhaar_number: str | None = Field(default=None, max_length=24)
+    identity_verification_status: Literal["SKIPPED", "NOT_VERIFIED", "PENDING", "VERIFIED"] = "SKIPPED"
     google_id_token: str | None = None
     google_subject: str | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
@@ -244,6 +330,71 @@ class RegistrationStatusResponse(BaseModel):
     duplicate_flag: bool
     created_at: datetime
     history: list[StatusHistoryItem]
+
+
+@router.get("/aadhaar/status")
+def get_aadhaar_verification_status() -> dict[str, Any]:
+    return get_aadhaar_provider().get_status()
+
+
+class GoogleCheckRequest(BaseModel):
+    id_token: str | None = None
+    google_subject: str | None = None
+    email: str = Field(min_length=5, max_length=255)
+    role_code: Literal["STUDENT", "COACH"] = "STUDENT"
+
+
+@router.post("/google/check")
+def check_google_registration_state(
+    payload: GoogleCheckRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    google_sub, verified_email = verify_google_assertion(
+        id_token=payload.id_token,
+        google_subject=payload.google_subject,
+        email=payload.email.strip().lower(),
+    )
+    existing_by_sub = (
+        db.scalar(select(Account).where(Account.google_subject == google_sub))
+        if google_sub
+        else None
+    )
+    if existing_by_sub is not None:
+        return {
+            "exists": True,
+            "user_code": existing_by_sub.user_code,
+            "role": existing_by_sub.role.role_code,
+            "status": existing_by_sub.status,
+            "redirect_to": "/login",
+            "message": f"Existing IRSSPL account {existing_by_sub.user_code} found. Please sign in.",
+        }
+
+    person = db.scalar(select(Person).where(Person.email == verified_email))
+    if person is not None:
+        role = db.scalar(select(Role).where(Role.role_code == payload.role_code))
+        if role is not None:
+            existing_acc = db.scalar(
+                select(Account).where(
+                    Account.person_id == person.person_id,
+                    Account.role_id == role.role_id,
+                )
+            )
+            if existing_acc is not None:
+                return {
+                    "exists": True,
+                    "user_code": existing_acc.user_code,
+                    "role": payload.role_code,
+                    "status": existing_acc.status,
+                    "redirect_to": "/login",
+                    "message": f"Existing IRSSPL {payload.role_code} account {existing_acc.user_code} found. Please sign in.",
+                }
+
+    return {
+        "exists": False,
+        "email": verified_email,
+        "google_subject": google_sub,
+        "role": payload.role_code,
+    }
 
 
 @router.post(
@@ -341,18 +492,27 @@ def submit_student_registration(
         aadhaar_last4=aadhaar_last4,
         aadhaar_hash=aadhaar_hash,
         aadhaar_encrypted_ref=aadhaar_encrypted_ref,
+        identity_verification_status="VERIFIED" if aadhaar_last4 else payload.identity_verification_status,
         mobile=normalized_mobile,
         address=payload.address.strip(),
+        city=payload.city.strip() if payload.city else None,
+        district=payload.district.strip() if payload.district else None,
+        state=payload.state.strip() if payload.state else None,
         pin_code=payload.pin_code.strip(),
         academy_preference=(
             payload.academy_preference.strip() if payload.academy_preference else None
         ),
         skate_type=payload.skate_type,
         skill_level=payload.skill_level.strip() if payload.skill_level else None,
+        previous_experience=payload.previous_experience.strip() if payload.previous_experience else None,
+        previous_achievements=payload.previous_achievements.strip() if payload.previous_achievements else None,
         emergency_contact_name=payload.emergency_contact_name.strip(),
         emergency_contact_phone=payload.emergency_contact_phone.strip(),
         medical_notes=payload.medical_notes.strip() if payload.medical_notes else None,
+        allergies=payload.allergies.strip() if payload.allergies else None,
         fitness_declared=payload.fitness_declared,
+        terms_accepted=payload.terms_accepted,
+        privacy_accepted=payload.privacy_accepted,
         guardian_name=payload.guardian_name.strip() if payload.guardian_name else None,
         guardian_email=payload.guardian_email.strip().lower() if payload.guardian_email else None,
         guardian_relationship=(
@@ -527,12 +687,24 @@ def submit_coach_registration(
         aadhaar_last4=aadhaar_last4,
         aadhaar_hash=aadhaar_hash,
         aadhaar_encrypted_ref=aadhaar_encrypted_ref,
+        identity_verification_status="VERIFIED" if aadhaar_last4 else payload.identity_verification_status,
         mobile=normalized_mobile,
         address=payload.address.strip(),
+        city=payload.city.strip() if payload.city else None,
+        district=payload.district.strip() if payload.district else None,
+        state=payload.state.strip() if payload.state else None,
         pin_code=payload.pin_code.strip(),
         academy_preference=(
             payload.academy_preference.strip() if payload.academy_preference else None
         ),
+        skate_type=payload.skate_type,
+        previous_achievements=payload.previous_achievements.strip() if payload.previous_achievements else None,
+        emergency_contact_name=payload.emergency_contact_name.strip() if payload.emergency_contact_name else None,
+        emergency_contact_phone=payload.emergency_contact_phone.strip() if payload.emergency_contact_phone else None,
+        fitness_declared=payload.fitness_declared,
+        terms_accepted=payload.terms_accepted,
+        privacy_accepted=payload.privacy_accepted,
+        code_of_conduct_accepted=payload.code_of_conduct_accepted,
         coach_experience_years=payload.coach_experience_years,
         coach_specialty=payload.coach_specialty.strip(),
         coach_education=payload.coach_education.strip() if payload.coach_education else None,
@@ -614,6 +786,179 @@ def submit_coach_registration(
         aadhaar_masked=f"XXXX-XXXX-{aadhaar_last4}" if aadhaar_last4 else None,
         access_token=access_token,
         digital_card=digital_card,
+    )
+
+
+class ParentRegistrationRequest(BaseModel):
+    google_email: str = Field(min_length=5, max_length=255)
+    full_name: str = Field(min_length=2, max_length=160)
+    dob: date
+    gender: str = Field(min_length=1, max_length=32)
+    mobile: str = Field(min_length=8, max_length=32)
+    address: str = Field(min_length=5, max_length=500)
+    city: str | None = Field(default=None, max_length=80)
+    district: str | None = Field(default=None, max_length=80)
+    state: str | None = Field(default=None, max_length=80)
+    pin_code: str = Field(min_length=4, max_length=16)
+    aadhaar_number: str | None = Field(default=None, max_length=24)
+    identity_verification_status: Literal["SKIPPED", "NOT_VERIFIED", "PENDING", "VERIFIED"] = "SKIPPED"
+    google_id_token: str | None = None
+    google_subject: str | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    terms_accepted: bool = True
+    privacy_accepted: bool = True
+    photo_id: str | None = Field(default=None, max_length=64)
+
+
+@router.post(
+    "/parent",
+    response_model=RegistrationSubmitResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_parent_registration(
+    payload: ParentRegistrationRequest, db: Session = Depends(get_db)
+) -> RegistrationSubmitResponse:
+    age = _calculate_age(payload.dob)
+    if age < 18 or age > 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Parent/Guardian must be at least 18 years old.",
+        )
+
+    normalized_email = payload.google_email.strip().lower()
+    normalized_mobile = payload.mobile.strip()
+    settings = get_settings()
+    google_sub: str | None = None
+    if (
+        payload.google_id_token
+        or payload.google_subject
+        or (settings.google_client_id)
+        or (settings.environment not in {"development", "test"})
+    ):
+        google_sub, verified_email = verify_google_assertion(
+            id_token=payload.google_id_token,
+            google_subject=payload.google_subject,
+            email=normalized_email,
+        )
+        if verified_email:
+            normalized_email = verified_email
+
+    aadhaar_last4, aadhaar_hash, aadhaar_encrypted_ref = _process_aadhaar(payload.aadhaar_number)
+
+    existing_person = db.scalar(
+        select(Person).where(
+            or_(Person.email == normalized_email, Person.mobile == normalized_mobile)
+        )
+    )
+    if existing_person is not None:
+        person = existing_person
+    else:
+        person = Person(
+            full_name=payload.full_name.strip(),
+            email=normalized_email,
+            mobile=normalized_mobile,
+        )
+        db.add(person)
+        db.flush()
+
+    _link_person_photo(person.person_id, payload.photo_id)
+
+    app_record = RegistrationApplication(
+        person_id=person.person_id,
+        application_type="PARENT",
+        status="SUBMITTED",
+        google_email=normalized_email,
+        full_name=payload.full_name.strip(),
+        dob=payload.dob,
+        gender=payload.gender.strip(),
+        aadhaar_last4=aadhaar_last4,
+        aadhaar_hash=aadhaar_hash,
+        aadhaar_encrypted_ref=aadhaar_encrypted_ref,
+        identity_verification_status="VERIFIED" if aadhaar_last4 else payload.identity_verification_status,
+        mobile=normalized_mobile,
+        address=payload.address.strip(),
+        city=payload.city.strip() if payload.city else None,
+        district=payload.district.strip() if payload.district else None,
+        state=payload.state.strip() if payload.state else None,
+        pin_code=payload.pin_code.strip(),
+        terms_accepted=payload.terms_accepted,
+        privacy_accepted=payload.privacy_accepted,
+        guardian_consent_verified=True,
+    )
+    db.add(app_record)
+    db.flush()
+
+    ensure_roles_and_permissions(db)
+    role = db.scalar(select(Role).where(Role.role_code == "STUDENT"))
+    assert role is not None
+    if db.scalar(select(Account).where(Account.person_id == person.person_id, Account.role_id == role.role_id)) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "DUPLICATE_ACCOUNT", "message": "Account already exists. Please sign in."},
+        )
+
+    clear_password = (
+        payload.password.strip()
+        if payload.password and payload.password.strip()
+        else f"Irsspl@{secrets.token_hex(4).capitalize()}"
+    )
+    user_code = generate_user_code(db, "STUDENT")
+    account = Account(
+        person_id=person.person_id,
+        role_id=role.role_id,
+        user_code=user_code,
+        google_subject=google_sub,
+        password_hash=hash_password(clear_password),
+        mfa_enabled=False,
+        status="ACTIVE",
+    )
+    db.add(account)
+    db.flush()
+
+    sess = AccountSession(
+        account_id=account.account_id,
+        mfa_verified=True,
+        expires_at=utcnow() + timedelta(hours=8),
+    )
+    db.add(sess)
+    db.flush()
+    access_token = create_access_token(
+        subject_account_id=str(account.account_id),
+        user_code=account.user_code,
+        role_code="STUDENT",
+        session_id=str(sess.session_id),
+        mfa_verified=True,
+    )
+
+    send_portal_notification(
+        db,
+        account_id=account.account_id,
+        title="Parent / Guardian Account Ready",
+        body=f"Your Parent ID {user_code} is active. Add your under-18 child(ren) from My Profile & Children.",
+        category="REGISTRATION",
+    )
+    record_audit(
+        db,
+        actor_account_id=account.account_id,
+        action="REGISTRATION_PARENT_SUBMITTED",
+        entity_type="REGISTRATION_APPLICATION",
+        entity_id=str(app_record.application_id),
+        details={"user_code": user_code},
+    )
+    db.commit()
+
+    return RegistrationSubmitResponse(
+        application_id=str(app_record.application_id),
+        application_type="PARENT",
+        status=app_record.status,
+        is_minor=False,
+        duplicate_flag=False,
+        message="Parent / Guardian account created. You can now add your under-18 children in the portal.",
+        user_code=user_code,
+        issued_password=clear_password,
+        aadhaar_masked=f"XXXX-XXXX-{aadhaar_last4}" if aadhaar_last4 else None,
+        access_token=access_token,
+        digital_card=None,
     )
 
 

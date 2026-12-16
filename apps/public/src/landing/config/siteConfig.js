@@ -32,7 +32,7 @@ export const siteConfig = {
       { id: "nav-work", label: "Roll Together.", href: "/login" },
     ],
     floatingCta: {
-      label: "Roll Together",
+      label: "Login",
       href: "/login",
     },
   },

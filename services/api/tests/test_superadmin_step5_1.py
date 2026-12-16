@@ -160,6 +160,57 @@ def test_step5_1_superadmin_governance_flow() -> None:
         assert r_fee_toggle.status_code == 200
         assert r_fee_toggle.json()["is_active"] is False
 
+        # 4b. Academy-specific pricing, additional categories, effective dates & price change
+        r_fee_acad = client.post(
+            "/api/v1/superadmin/fee-plans",
+            headers=sa_headers,
+            json={
+                "plan_code": "PC-DEL-2026",
+                "title": "Delhi Personal Coaching Session",
+                "applies_to": "PERSONAL_COACHING",
+                "amount_minor": 150000,
+                "currency": "INR",
+                "billing_cycle": "PER_SESSION",
+                "academy_id": acad_id,
+                "effective_from": "2026-04-01T00:00:00Z",
+                "notes": "Delhi Rink personal coaching tariff",
+            },
+        )
+        assert r_fee_acad.status_code == 201
+        assert r_fee_acad.json()["academy_id"] == acad_id
+
+        r_fee_update = client.patch(
+            f"/api/v1/superadmin/fee-plans/{fee_id}",
+            headers=sa_headers,
+            json={
+                "is_active": True,
+                "amount_minor": 275000,
+                "effective_from": "2026-05-01T00:00:00Z",
+                "notes": "FY26-27 revision",
+            },
+        )
+        assert r_fee_update.status_code == 200
+        assert r_fee_update.json()["amount_minor"] == 275000
+
+        # 4c. Discounts, scholarships, late payment & refund policies
+        r_pol_get = client.get("/api/v1/superadmin/pricing-policies", headers=sa_headers)
+        assert r_pol_get.status_code == 200
+        assert "discounts_scholarships" in r_pol_get.json()
+
+        r_pol_put = client.put(
+            "/api/v1/superadmin/pricing-policies",
+            headers=sa_headers,
+            json={
+                "discounts_scholarships": {"sibling_discount_pct": 15, "merit_scholarship_pct": 30},
+                "late_payment": {"grace_period_days": 5, "late_fee_type": "FIXED", "late_fee_value": 25000},
+                "refund_policy": {"full_refund_before_days": 10, "partial_refund_pct": 60},
+            },
+        )
+        assert r_pol_put.status_code == 200
+        assert r_pol_put.json()["discounts_scholarships"]["sibling_discount_pct"] == 15
+        assert r_pol_put.json()["late_payment"]["grace_period_days"] == 5
+        assert r_pol_put.json()["refund_policy"]["partial_refund_pct"] == 60
+
         # 5. Versioned rulebooks & publishing supersedes prior published
         r_rb1 = client.post(
             "/api/v1/superadmin/rulebooks",

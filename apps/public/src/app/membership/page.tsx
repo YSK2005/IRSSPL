@@ -35,19 +35,19 @@ export default function MembershipPage() {
           gap: 20,
         }}
       >
-        <div style={{ ...cardStyle, background: "#F4510B", color: "#000000" }}>
-          <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.85 }}>
+        <div className="irsspl-card-orange" style={{ padding: 24, color: "#FFFFFF" }}>
+          <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#FFF0E1", letterSpacing: "0.06em" }}>
             ANNUAL STUDENT PASS
           </div>
-          <h2 style={{ margin: "8px 0 10px", fontSize: "1.5rem", color: "#ffffff" }}>
+          <h2 style={{ margin: "8px 0 10px", fontSize: "1.5rem", color: "#FFFFFF" }}>
             Student Membership
           </h2>
-          <p style={{ fontSize: "0.92rem", lineHeight: 1.6, opacity: 0.92 }}>
+          <p style={{ fontSize: "0.92rem", lineHeight: 1.6, color: "#FFF0E1" }}>
             Includes registration, digital ID card with QR, weekly academy & banked track
             sessions, and eligibility for IRSSPL time trials & league rosters.
           </p>
-          <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7 }}>
-            <li>Permanent `IRSSPL-ST-XXXXXX` User ID</li>
+          <ul style={{ paddingLeft: 18, fontSize: "0.88rem", lineHeight: 1.7, color: "#FFFFFF" }}>
+            <li>Permanent IRSSPL-ST-XXXXXX User ID</li>
             <li>Verified guardian linking for minor athletes</li>
             <li>Manual annual renewal — never auto-activated on unpaid invoices</li>
           </ul>
@@ -58,8 +58,8 @@ export default function MembershipPage() {
               marginTop: 14,
               padding: "11px 20px",
               borderRadius: 999,
-              background: "#F3F0E8",
-              color: "#303B3B",
+              background: "#FFFFFF",
+              color: "#101820",
               fontWeight: 700,
               textDecoration: "none",
               fontSize: "0.9rem",

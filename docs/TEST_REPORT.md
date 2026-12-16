@@ -38,3 +38,29 @@ Last verified: 2026-12-11 (Milestone D Complete, Local Workspace)
 - High-concurrency (`2,000` concurrent users / `20,000` athletes) PostgreSQL 16 + Redis 7 live load test.
 - Live Google OAuth Client ID, Razorpay live/sandbox webhook keys, SMTP delivery, and live S3 bucket integration test.
 - Interactive desktop/mobile browser & offline reload E2E run and external security penetration test.
+
+
+---
+
+## 2026-12-15 — Admin Architecture, RBAC & Versioned Pricing Verification
+
+- **Backend (`pytest -v` in `services/api`)**: **23 passed, 7 warnings**
+  - Includes new suite `tests/test_admin_architecture_security.py::test_four_admin_groups_rbac_mfa_task_routing_and_invoice_snapshots` verifying:
+    - Mandatory MFA enforcement on Super Admin / Admin when `mfa_enabled=True`
+    - 4 default responsibility group assignments & immediate session revocation (`401`) on group/permission change
+    - Ordinary Admins blocked (`403`) from price & permission modification and cross-department endpoints
+    - Dynamic task routing to Admin 3 (`PAYMENT_VERIFICATION`)
+    - Versioned `FeePlan` (`v1` -> `v2`) with immutable `Invoice` pricing snapshot (`354000` paise preserved after `FeePlan` increases to `400000`)
+- **Frontend Typecheck (`npm run typecheck`)**: Passed across all 7 workspaces (`@irsspl/admin`, `@irsspl/coach`, `@irsspl/public`, `@irsspl/student`, `@irsspl/superadmin`, `@irsspl/shared`, `@irsspl/ui`).
+- **Production Build (`npm --workspace=@irsspl/public run build`)**: Passed (24/24 Next.js routes built).
+
+
+### Connected Registration, Payment & Assignment E2E Verification
+- **Suite**: `tests/test_connected_reg_payment_assignment.py::test_connected_student_coach_registration_payment_verification_and_assignment`
+- **Backend Result**: **24 passed, 7 warnings in 20.59s**
+- **Verified Flow**:
+  - `GET /api/v1/registrations/aadhaar/status` (`available: false`, no simulated Aadhaar verification)
+  - `POST /api/v1/registrations/google/check` duplicate prevention & `/login` redirect
+  - Student & Coach registration with `identity_verification_status="SKIPPED"`, instant `ACTIVE_LIMITED` JWT, permanent `IRSSPL-ST-XXXXXX` / `IRSSPL-CO-XXXXXX` ID, Super Admin `FeePlan`-priced invoice, and Admin 1 review task
+  - Offline payment submission -> Admin 4 verification queue (`/api/v1/payments/verification-queue`) -> Admin 4 verification -> automatic Membership activation + balanced ledger entry + Admin 1 assignment task
+  - Admin 1 `/api/v1/org/assignment-overview`, Coach batch assignment, and Student batch enrollment with cross-portal notifications

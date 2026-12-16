@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
+  MAHARASHTRA_CITIES,
+  checkGoogleRegistration,
+  getAadhaarStatus,
   getPortalUrl,
   submitStudentRegistration,
   uploadProfilePhoto,
-  type RegistrationSubmitResponse,
   type UploadedPhotoFile,
 } from "@irsspl/shared";
-import {
-  DigitalIdCardView,
-  GoogleSignInControl,
-  type GoogleVerifiedIdentity,
-} from "@irsspl/ui";
+import { GoogleSignInControl, type GoogleVerifiedIdentity } from "@irsspl/ui";
 import {
   PublicRouteShell,
   cardStyle,
@@ -36,6 +35,13 @@ function computeAge(dobValue: string): number | null {
 }
 
 export default function StudentRegistrationPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [googleAuth, setGoogleAuth] = useState<GoogleVerifiedIdentity | null>(null);
+  const [existingRedirect, setExistingRedirect] = useState<string | null>(null);
+  const [aadhaarNotice, setAadhaarNotice] = useState<string | null>(null);
+  const [identityStatus, setIdentityStatus] = useState<"SKIPPED" | "NOT_VERIFIED">("SKIPPED");
+
   const [form, setForm] = useState({
     google_email: "",
     full_name: "",
@@ -44,59 +50,129 @@ export default function StudentRegistrationPage() {
     blood_group: "O+",
     mobile: "",
     address: "",
+    city: "",
+    district: "",
+    state: "",
     pin_code: "",
+    skate_type: "INLINE" as "QUAD" | "INLINE",
+    skill_level: "BEGINNER",
+    previous_experience: "",
+    academy_preference: "",
+    previous_achievements: "",
     emergency_contact_name: "",
     emergency_contact_phone: "",
     medical_notes: "",
+    allergies: "",
     fitness_declared: false,
     media_consent: false,
+    terms_accepted: false,
+    privacy_accepted: false,
     guardian_name: "",
     guardian_email: "",
     guardian_relationship: "Parent",
     guardian_consent_verified: false,
-    aadhaar_number: "",
     password: "",
   });
 
-  const [googleAuth, setGoogleAuth] = useState<GoogleVerifiedIdentity | null>(null);
   const [uploadedPhoto, setUploadedPhoto] = useState<UploadedPhotoFile | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [copiedCreds, setCopiedCreds] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<RegistrationSubmitResponse | null>(null);
 
   const age = useMemo(() => computeAge(form.dob), [form.dob]);
   const isMinor = age !== null && age < 18;
 
+  async function handleGoogleVerified(identity: GoogleVerifiedIdentity) {
+    setError(null);
+    setExistingRedirect(null);
+    try {
+      const check = await checkGoogleRegistration({
+        id_token: identity.idToken,
+        google_subject: identity.googleSubject,
+        email: identity.email,
+        role_code: "STUDENT",
+      });
+      if (check.exists) {
+        setExistingRedirect(check.message || "Existing account found. Redirecting to sign in...");
+        setTimeout(() => router.push("/login"), 1200);
+        return;
+      }
+      setGoogleAuth(identity);
+      setForm((prev) => ({
+        ...prev,
+        google_email: check.email || identity.email,
+        full_name: prev.full_name || identity.fullName || "",
+      }));
+      setStep(2);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Google verification failed.");
+    }
+  }
+
+  async function handleVerifyAadhaarClick() {
+    setError(null);
+    try {
+      const st = await getAadhaarStatus();
+      setAadhaarNotice(st.message);
+      setIdentityStatus("NOT_VERIFIED");
+    } catch {
+      setAadhaarNotice(
+        "Aadhaar verification integration is not currently available. Please choose 'Skip for Now'."
+      );
+      setIdentityStatus("NOT_VERIFIED");
+    }
+  }
+
+  function handleSkipAadhaar() {
+    setIdentityStatus("SKIPPED");
+    setAadhaarNotice(null);
+    setStep(3);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const digits = form.aadhaar_number.replace(/[\s-]+/g, "");
-    if (!/^\d{12}$/.test(digits)) {
-      setError("Please enter a valid 12-digit Aadhaar Card Number (e.g. 1234-5678-9012).");
+    if (isMinor) {
+      setError(
+        "Athletes under 18 cannot register independently. Please use Parent / Guardian Registration first, then add your child."
+      );
       return;
     }
-    if (form.password.trim() && form.password.trim().length < 8) {
-      setError("Custom password must be at least 8 characters (or leave blank to auto-generate).");
+    if (!form.terms_accepted || !form.privacy_accepted) {
+      setError("Please accept the Terms & Conditions and Privacy Policy.");
+      return;
+    }
+    if (form.password.trim().length < 8) {
+      setError("Please create a secure password (at least 8 characters).");
       return;
     }
     setSubmitting(true);
     try {
       const response = await submitStudentRegistration({
         ...form,
-        aadhaar_number: digits,
-        password: form.password.trim() || undefined,
+        password: form.password.trim(),
         google_id_token: googleAuth?.idToken,
         google_subject: googleAuth?.googleSubject,
         issue_instant_credentials: true,
+        identity_verification_status: identityStatus,
         photo_id: uploadedPhoto?.photo_id,
         medical_notes: form.medical_notes.trim() || undefined,
+        allergies: form.allergies.trim() || undefined,
+        previous_experience: form.previous_experience.trim() || undefined,
+        previous_achievements: form.previous_achievements.trim() || undefined,
+        academy_preference: form.academy_preference.trim() || undefined,
         guardian_name: isMinor ? form.guardian_name : undefined,
         guardian_email: isMinor ? form.guardian_email : undefined,
         guardian_relationship: isMinor ? form.guardian_relationship : undefined,
       });
-      setResult(response);
+      if (response.access_token && typeof window !== "undefined") {
+        window.localStorage.setItem("irsspl_token_student", response.access_token);
+        window.location.href = `${getPortalUrl("student")}#auth_token=${encodeURIComponent(
+          response.access_token
+        )}`;
+        return;
+      }
+      router.push("/student");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to submit student registration.");
     } finally {
@@ -106,615 +182,457 @@ export default function StudentRegistrationPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-REG · Student & Guardian Onboarding"
-      title="Student Athlete Registration"
-      subtitle="Submit your athlete profile for central verification. Applicants under 18 require verified parent/guardian consent."
+      eyebrow="IRSSPL Onboarding · Student Athlete"
+      title="Student Registration"
+      subtitle="Step 1: Google OAuth · Step 2: Aadhaar Verification · Step 3: Athlete Profile"
       hideNav
     >
-      {result ? (
-        <div style={{ display: "grid", gap: 20 }}>
-          <div style={cardStyle}>
-            <h2 style={{ marginTop: 0, color: "#4A1422" }}>
-              Student Registration Complete
-            </h2>
-            <p style={{ color: "#6B2D3D", lineHeight: 1.6 }}>{result.message}</p>
-
-            {result.user_code && result.issued_password && (
-              <div
-                style={{
-                  background: "#5C1E2E",
-                  color: "#EFE6D8",
-                  padding: 18,
-                  borderRadius: 14,
-                  marginBottom: 16,
-                  display: "grid",
-                  gap: 10,
-                }}
-              >
-                <div style={{ fontSize: "0.78rem", letterSpacing: "0.08em", opacity: 0.9 }}>
-                  SAVE YOUR IRSSPL PORTAL LOGIN CREDENTIALS
-                </div>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: 12,
-                  }}
-                >
-                  <div style={{ background: "rgba(255,255,255,0.1)", padding: 12, borderRadius: 10 }}>
-                    <div style={{ fontSize: "0.76rem", opacity: 0.85 }}>Login User ID</div>
-                    <div style={{ fontSize: "1.15rem", fontWeight: 800, fontFamily: "monospace" }}>
-                      {result.user_code}
-                    </div>
-                  </div>
-                  <div style={{ background: "rgba(255,255,255,0.1)", padding: 12, borderRadius: 10 }}>
-                    <div style={{ fontSize: "0.76rem", opacity: 0.85 }}>Login Password</div>
-                    <div style={{ fontSize: "1.15rem", fontWeight: 800, fontFamily: "monospace" }}>
-                      {result.issued_password}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (typeof navigator !== "undefined" && navigator.clipboard) {
-                        void navigator.clipboard.writeText(
-                          `IRSSPL Login ID: ${result.user_code}\nPassword: ${result.issued_password}`
-                        );
-                        setCopiedCreds(true);
-                      }
-                    }}
-                    style={{
-                      padding: "7px 14px",
-                      borderRadius: 999,
-                      border: "1px solid #EFE6D8",
-                      background: "transparent",
-                      color: "#EFE6D8",
-                      fontWeight: 700,
-                      fontSize: "0.8rem",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {copiedCreds ? "Copied Login ID & Password" : "Copy Login ID & Password"}
-                  </button>
-                  <span style={{ fontSize: "0.78rem", opacity: 0.85 }}>
-                    You can sign in using your User ID + Password or with your verified Google account.
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <dl
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                gap: 14,
-                background: "#FAF6F0",
-                padding: 16,
-                borderRadius: 12,
-              }}
-            >
-              <div>
-                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Application ID</dt>
-                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.application_id}</dd>
-              </div>
-              <div>
-                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Aadhaar Verified</dt>
-                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
-                  {result.aadhaar_masked || "Not provided"}
-                </dd>
-              </div>
-              <div>
-                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Status</dt>
-                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.status}</dd>
-              </div>
-              <div>
-                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Minor / Guardian Link</dt>
-                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
-                  {result.is_minor ? "Yes (Guardian Verified)" : "Adult Applicant"}
-                </dd>
-              </div>
-              <div>
-                <dt style={{ fontSize: "0.78rem", color: "#6B2D3D" }}>Duplicate Review Flag</dt>
-                <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
-                  {result.duplicate_flag ? "Flagged for Admin Review" : "Clear"}
-                </dd>
-              </div>
-            </dl>
-            <div style={{ display: "flex", gap: 12, marginTop: 20, flexWrap: "wrap" }}>
-              {result.access_token && (
-                <a
-                  href={`${getPortalUrl("student")}#auth_token=${encodeURIComponent(result.access_token)}`}
-                  style={{ ...primaryBtnStyle, textDecoration: "none" }}
-                >
-                  Open Student Portal →
-                </a>
-              )}
-              <Link
-                href="/membership"
-                style={{
-                  padding: "12px 20px",
-                  borderRadius: 999,
-                  border: "1px solid #5C1E2E",
-                  color: "#5C1E2E",
-                  textDecoration: "none",
-                  fontWeight: 700,
-                  fontSize: "0.94rem",
-                }}
-              >
-                View Membership Info
-              </Link>
-              <Link
-                href="/login"
-                style={{
-                  padding: "12px 20px",
-                  borderRadius: 999,
-                  border: "1px solid #5C1E2E",
-                  color: "#5C1E2E",
-                  textDecoration: "none",
-                  fontWeight: 700,
-                  fontSize: "0.94rem",
-                }}
-              >
-                Go to Member Login
-              </Link>
-            </div>
-          </div>
-
-          {result.digital_card && result.access_token && (
-            <div style={cardStyle}>
-              <h3 style={{ marginTop: 0, color: "#4A1422" }}>
-                Generated IRSSPL Digital ID Card (PDF / PNG Download)
-              </h3>
-              <p style={{ color: "#6B2D3D", fontSize: "0.88rem", marginTop: 0 }}>
-                Download your signed QR Digital Identity Card below. Membership fee payment activates full race eligibility.
-              </p>
-              <DigitalIdCardView
-                membership={result.digital_card}
-                token={result.access_token}
-                onError={(msg) => setError(msg)}
-              />
-            </div>
-          )}
+      <div style={{ display: "grid", gap: 16 }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            flexWrap: "wrap",
+            padding: "10px 14px",
+            borderRadius: 12,
+            background: "#F3F0E8",
+            fontSize: "0.84rem",
+            fontWeight: 700,
+          }}
+        >
+          <span style={{ color: step === 1 ? "#F4510B" : "#303B3B" }}>1. Google OAuth</span>
+          <span>→</span>
+          <span style={{ color: step === 2 ? "#F4510B" : "#303B3B" }}>
+            2. Aadhaar Verification
+          </span>
+          <span>→</span>
+          <span style={{ color: step === 3 ? "#F4510B" : "#303B3B" }}>
+            3. Student Profile &amp; Dashboard
+          </span>
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} style={cardStyle}>
-          {error && (
-            <div
-              role="alert"
-              style={{
-                background: "#FDECEC",
-                color: "#7A1C24",
-                padding: "12px 14px",
-                borderRadius: 10,
-                marginBottom: 18,
-                fontSize: "0.9rem",
-                fontWeight: 600,
-              }}
-            >
-              {error}
-            </div>
-          )}
 
-          <div
-            style={{
-              background: "#FAF6F0",
-              padding: 16,
-              borderRadius: 12,
-              marginBottom: 18,
-              border: "1px solid rgba(92,30,46,0.18)",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 12,
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 700, color: "#4A1422", fontSize: "0.95rem" }}>
-                Step 1 · Verify with Google Account
-              </div>
-              <div style={{ fontSize: "0.82rem", color: "#6B2D3D" }}>
-                {googleAuth
-                  ? `Verified Google Account: ${googleAuth.email}`
-                  : "Connect your Google email so you can log in with Google anytime."}
-              </div>
-            </div>
+        {error && (
+          <div style={{ padding: 12, borderRadius: 12, background: "#FDE8E8", color: "#9B1C1C" }}>
+            {error}
+          </div>
+        )}
+
+        {step === 1 && (
+          <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
+            <h2 style={{ margin: 0, color: "#101820" }}>Step 1 — Continue with Google (18+ Students)</h2>
+            <p style={{ margin: 0, color: "#526060" }}>
+              Independent Student registration is for athletes aged 18+. For athletes under 18, a{" "}
+              <Link href="/register/parent" style={{ color: "#F4510B", fontWeight: 700 }}>
+                Parent / Guardian must register independently
+              </Link>{" "}
+              first and then add their child(ren).
+            </p>
             <GoogleSignInControl
               mode="verify"
-              buttonLabel={googleAuth ? "Change Google Account" : "Continue with Google"}
-              verifiedEmail={form.google_email}
-              onVerifiedIdentity={(id) => {
-                setGoogleAuth(id);
-                setForm((prev) => ({
-                  ...prev,
-                  google_email: id.email,
-                  full_name: prev.full_name || id.fullName || "",
-                }));
-              }}
+              roleCode="STUDENT"
+              buttonLabel="Continue with Google"
+              onVerifiedIdentity={handleGoogleVerified}
               onError={(msg) => setError(msg)}
             />
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 16,
-              flexWrap: "wrap",
-              marginBottom: 18,
-              padding: "14px 16px",
-              borderRadius: 14,
-              background: "#FAF6F0",
-              border: "1px solid rgba(74, 20, 34, 0.14)",
-            }}
-          >
-            <div
-              style={{
-                width: 74,
-                height: 74,
-                borderRadius: 14,
-                overflow: "hidden",
-                background: "#EFE6D8",
-                border: "1px solid rgba(74, 20, 34, 0.2)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 800,
-                color: "#5C1E2E",
-                flexShrink: 0,
-              }}
-            >
-              {uploadedPhoto ? (
-                <img
-                  src={uploadedPhoto.photo_url}
-                  alt="Profile preview"
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
-              ) : (
-                "Photo"
-              )}
-            </div>
-            <div style={{ flex: "1 1 220px" }}>
-              <label style={labelStyle} htmlFor="student-photo-upload">
-                Profile Photo (Optional — PNG, JPG, WEBP)
-              </label>
-              <input
-                id="student-photo-upload"
-                type="file"
-                accept=".png,.jpg,.jpeg,.webp"
-                disabled={uploadingPhoto}
-                style={{ ...inputStyle, padding: "7px 10px" }}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setError(null);
-                  setUploadingPhoto(true);
-                  try {
-                    const res = await uploadProfilePhoto(file);
-                    setUploadedPhoto(res);
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : "Photo upload failed.");
-                  } finally {
-                    setUploadingPhoto(false);
-                    e.target.value = "";
-                  }
-                }}
-              />
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: 16,
-            }}
-          >
-            <div>
-              <label style={labelStyle} htmlFor="student-name">
-                Full Name *
-              </label>
-              <input
-                id="student-name"
-                required
-                style={inputStyle}
-                value={form.full_name}
-                onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-email">
-                Google Email *
-              </label>
-              <input
-                id="student-email"
-                type="email"
-                required
-                style={inputStyle}
-                value={form.google_email}
-                onChange={(e) => setForm({ ...form, google_email: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-dob">
-                Date of Birth *
-              </label>
-              <input
-                id="student-dob"
-                type="date"
-                required
-                style={inputStyle}
-                value={form.dob}
-                onChange={(e) => setForm({ ...form, dob: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-gender">
-                Gender *
-              </label>
-              <select
-                id="student-gender"
-                style={inputStyle}
-                value={form.gender}
-                onChange={(e) => setForm({ ...form, gender: e.target.value })}
-              >
-                <option value="Female">Female</option>
-                <option value="Male">Male</option>
-                <option value="Non-Binary">Non-Binary</option>
-                <option value="Prefer not to say">Prefer not to say</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-blood">
-                Blood Group *
-              </label>
-              <input
-                id="student-blood"
-                required
-                style={inputStyle}
-                value={form.blood_group}
-                onChange={(e) => setForm({ ...form, blood_group: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-mobile">
-                Mobile Number *
-              </label>
-              <input
-                id="student-mobile"
-                required
-                style={inputStyle}
-                value={form.mobile}
-                onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-aadhaar">
-                Aadhaar Card Number (12 digits) *
-              </label>
-              <input
-                id="student-aadhaar"
-                required
-                inputMode="numeric"
-                placeholder="1234-5678-9012"
-                maxLength={16}
-                style={inputStyle}
-                value={form.aadhaar_number}
-                onChange={(e) => setForm({ ...form, aadhaar_number: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-password">
-                Portal Password (optional — auto-generated if blank)
-              </label>
-              <input
-                id="student-password"
-                type="password"
-                minLength={8}
-                placeholder="Min 8 chars or leave blank"
-                style={inputStyle}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="student-pin">
-                PIN Code *
-              </label>
-              <input
-                id="student-pin"
-                required
-                style={inputStyle}
-                value={form.pin_code}
-                onChange={(e) => setForm({ ...form, pin_code: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <label style={labelStyle} htmlFor="student-address">
-              Residential Address *
-            </label>
-            <input
-              id="student-address"
-              required
-              style={inputStyle}
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-            />
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: 16,
-              marginTop: 16,
-            }}
-          >
-            <div>
-              <label style={labelStyle} htmlFor="emergency-name">
-                Emergency Contact Name *
-              </label>
-              <input
-                id="emergency-name"
-                required
-                style={inputStyle}
-                value={form.emergency_contact_name}
-                onChange={(e) =>
-                  setForm({ ...form, emergency_contact_name: e.target.value })
-                }
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle} htmlFor="emergency-phone">
-                Emergency Contact Phone *
-              </label>
-              <input
-                id="emergency-phone"
-                required
-                style={inputStyle}
-                value={form.emergency_contact_phone}
-                onChange={(e) =>
-                  setForm({ ...form, emergency_contact_phone: e.target.value })
-                }
-              />
-            </div>
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <label style={labelStyle} htmlFor="medical-notes">
-              Medical / Allergy Notes (Restricted)
-            </label>
-            <input
-              id="medical-notes"
-              style={inputStyle}
-              placeholder="Optional — allergies, asthma, or medical clearance notes"
-              value={form.medical_notes}
-              onChange={(e) => setForm({ ...form, medical_notes: e.target.value })}
-            />
-          </div>
-
-          {isMinor && (
-            <div
-              style={{
-                marginTop: 22,
-                padding: 18,
-                borderRadius: 14,
-                background: "#FAF6F0",
-                border: "1px solid rgba(92, 30, 46, 0.25)",
-              }}
-            >
-              <h3 style={{ margin: "0 0 8px", fontSize: "1rem", color: "#5C1E2E" }}>
-                Minor Applicant — Mandatory Guardian Verification (Age {age})
-              </h3>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                  gap: 14,
-                  marginTop: 12,
-                }}
-              >
-                <div>
-                  <label style={labelStyle} htmlFor="guardian-name">
-                    Guardian Full Name *
-                  </label>
-                  <input
-                    id="guardian-name"
-                    required
-                    style={inputStyle}
-                    value={form.guardian_name}
-                    onChange={(e) => setForm({ ...form, guardian_name: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle} htmlFor="guardian-email">
-                    Guardian Google Email *
-                  </label>
-                  <input
-                    id="guardian-email"
-                    type="email"
-                    required
-                    style={inputStyle}
-                    value={form.guardian_email}
-                    onChange={(e) => setForm({ ...form, guardian_email: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label style={labelStyle} htmlFor="guardian-rel">
-                    Relationship *
-                  </label>
-                  <input
-                    id="guardian-rel"
-                    required
-                    style={inputStyle}
-                    value={form.guardian_relationship}
-                    onChange={(e) =>
-                      setForm({ ...form, guardian_relationship: e.target.value })
-                    }
-                  />
-                </div>
+            {existingRedirect && (
+              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+                {existingRedirect}{" "}
+                <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
+                  Go to Login
+                </Link>
               </div>
-              <label
+            )}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
+            <h2 style={{ margin: 0, color: "#101820" }}>Step 2 — Aadhaar Verification</h2>
+            <p style={{ margin: 0, color: "#526060" }}>
+              Google authentication verifies your email only and is not treated as Aadhaar or legal
+              identity verification. Aadhaar eKYC integration is pending authorized setup.
+            </p>
+            {aadhaarNotice && (
+              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+                {aadhaarNotice}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <button type="button" style={primaryBtnStyle} onClick={handleVerifyAadhaarClick}>
+                Verify Aadhaar
+              </button>
+              <button
+                type="button"
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  marginTop: 12,
-                  fontSize: "0.9rem",
-                  fontWeight: 600,
+                  ...primaryBtnStyle,
+                  background: "#303B3B",
+                  color: "#FFFFFF",
                 }}
+                onClick={handleSkipAadhaar}
               >
+                Skip for Now
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 16 }}>
+            <div style={{ fontSize: "0.85rem", color: "#526060" }}>
+              Google Email: <strong>{form.google_email}</strong> · Identity Status:{" "}
+              <strong>{identityStatus}</strong>
+            </div>
+
+            <h3 style={{ margin: "4px 0 0" }}>Personal Information</h3>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <div>
+                <label style={labelStyle}>Full Name *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.full_name}
+                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>
+                  Date of Birth * {age !== null ? `(Age: ${age} yrs)` : ""}
+                </label>
+                <input
+                  required
+                  type="date"
+                  style={inputStyle}
+                  value={form.dob}
+                  onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Gender *</label>
+                <select
+                  style={inputStyle}
+                  value={form.gender}
+                  onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                >
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Blood Group *</label>
+                <select
+                  style={inputStyle}
+                  value={form.blood_group}
+                  onChange={(e) => setForm({ ...form, blood_group: e.target.value })}
+                >
+                  {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((bg) => (
+                    <option key={bg} value={bg}>
+                      {bg}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Profile Photograph</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={inputStyle}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setUploadingPhoto(true);
+                    try {
+                      const up = await uploadProfilePhoto(f);
+                      setUploadedPhoto(up);
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Photo upload failed.");
+                    } finally {
+                      setUploadingPhoto(false);
+                    }
+                  }}
+                />
+                {uploadingPhoto && <small>Uploading photo...</small>}
+                {uploadedPhoto && <small>Uploaded: {uploadedPhoto.file_name}</small>}
+              </div>
+            </div>
+
+            <h3 style={{ margin: "4px 0 0" }}>Contact Information</h3>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <div>
+                <label style={labelStyle}>Mobile Number *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.mobile}
+                  onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Residential Address *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>City (Maharashtra) *</label>
+                <select
+                  required
+                  style={inputStyle}
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                >
+                  <option value="">Select Maharashtra City</option>
+                  {MAHARASHTRA_CITIES.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>District *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.district}
+                  onChange={(e) => setForm({ ...form, district: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>State *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.state}
+                  onChange={(e) => setForm({ ...form, state: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>PIN Code *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.pin_code}
+                  onChange={(e) => setForm({ ...form, pin_code: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <h3 style={{ margin: "4px 0 0" }}>Skating Information</h3>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <div>
+                <label style={labelStyle}>Skate Type *</label>
+                <select
+                  style={inputStyle}
+                  value={form.skate_type}
+                  onChange={(e) =>
+                    setForm({ ...form, skate_type: e.target.value as "QUAD" | "INLINE" })
+                  }
+                >
+                  <option value="INLINE">Inline</option>
+                  <option value="QUAD">Quad</option>
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Skill Level *</label>
+                <select
+                  style={inputStyle}
+                  value={form.skill_level}
+                  onChange={(e) => setForm({ ...form, skill_level: e.target.value })}
+                >
+                  <option value="BEGINNER">Beginner</option>
+                  <option value="INTERMEDIATE">Intermediate</option>
+                  <option value="ADVANCED">Advanced</option>
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Previous Skating Experience</label>
+                <input
+                  style={inputStyle}
+                  value={form.previous_experience}
+                  onChange={(e) => setForm({ ...form, previous_experience: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Preferred Academy</label>
+                <input
+                  placeholder="e.g. Pune Balewadi Rink"
+                  style={inputStyle}
+                  value={form.academy_preference}
+                  onChange={(e) => setForm({ ...form, academy_preference: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Previous Achievements (Optional)</label>
+                <input
+                  style={inputStyle}
+                  value={form.previous_achievements}
+                  onChange={(e) => setForm({ ...form, previous_achievements: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <h3 style={{ margin: "4px 0 0" }}>Guardian &amp; Safety Information</h3>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <div>
+                <label style={labelStyle}>Emergency Contact Name *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.emergency_contact_name}
+                  onChange={(e) => setForm({ ...form, emergency_contact_name: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Emergency Contact Number *</label>
+                <input
+                  required
+                  style={inputStyle}
+                  value={form.emergency_contact_phone}
+                  onChange={(e) => setForm({ ...form, emergency_contact_phone: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Medical Conditions</label>
+                <input
+                  style={inputStyle}
+                  value={form.medical_notes}
+                  onChange={(e) => setForm({ ...form, medical_notes: e.target.value })}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>Allergies</label>
+                <input
+                  style={inputStyle}
+                  value={form.allergies}
+                  onChange={(e) => setForm({ ...form, allergies: e.target.value })}
+                />
+              </div>
+              {isMinor && (
+                <div
+                  style={{
+                    gridColumn: "1 / -1",
+                    padding: 14,
+                    borderRadius: 12,
+                    background: "#FFF0E1",
+                    border: "1px solid #F4510B",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span style={{ fontSize: "0.88rem", color: "#101820", fontWeight: 600 }}>
+                    Applicant is under 18. A Parent / Guardian must register independently first and
+                    then add their child.
+                  </span>
+                  <Link
+                    href="/register/parent"
+                    style={{
+                      ...primaryBtnStyle,
+                      textDecoration: "none",
+                      display: "inline-block",
+                    }}
+                  >
+                    Go to Parent Registration →
+                  </Link>
+                </div>
+              )}
+              <div>
+                <label style={labelStyle}>Create Portal Password (min 8 chars) *</label>
+                <input
+                  required
+                  type="password"
+                  minLength={8}
+                  style={inputStyle}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gap: 8, fontSize: "0.9rem" }}>
+              <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <input
                   type="checkbox"
-                  checked={form.guardian_consent_verified}
-                  onChange={(e) =>
-                    setForm({ ...form, guardian_consent_verified: e.target.checked })
-                  }
+                  checked={form.fitness_declared}
+                  onChange={(e) => setForm({ ...form, fitness_declared: e.target.checked })}
                 />
-                I confirm verified parent/guardian consent for this minor athlete.
+                <span>I confirm the athlete is medically fit for roller speed skating *</span>
+              </label>
+              {isMinor && (
+                <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={form.guardian_consent_verified}
+                    onChange={(e) =>
+                      setForm({ ...form, guardian_consent_verified: e.target.checked })
+                    }
+                  />
+                  <span>Parent / Guardian consents to minor registration *</span>
+                </label>
+              )}
+              <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={form.terms_accepted}
+                  onChange={(e) => setForm({ ...form, terms_accepted: e.target.checked })}
+                />
+                <span>I accept the IRSSPL Terms &amp; Conditions *</span>
+              </label>
+              <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={form.privacy_accepted}
+                  onChange={(e) => setForm({ ...form, privacy_accepted: e.target.checked })}
+                />
+                <span>I accept the IRSSPL Privacy Policy *</span>
+              </label>
+              <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={form.media_consent}
+                  onChange={(e) => setForm({ ...form, media_consent: e.target.checked })}
+                />
+                <span>Optional photography &amp; event media consent</span>
               </label>
             </div>
-          )}
 
-          <div style={{ marginTop: 20, display: "grid", gap: 10 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.9rem" }}>
-              <input
-                type="checkbox"
-                checked={form.fitness_declared}
-                onChange={(e) => setForm({ ...form, fitness_declared: e.target.checked })}
-              />
-              I declare the athlete is medically fit for roller speed skating training. *
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.9rem" }}>
-              <input
-                type="checkbox"
-                checked={form.media_consent}
-                onChange={(e) => setForm({ ...form, media_consent: e.target.checked })}
-              />
-              Optional: Consent for official IRSSPL race photography & highlights.
-            </label>
-          </div>
-
-          <div style={{ marginTop: 24, display: "flex", gap: 12, alignItems: "center" }}>
-            <button type="submit" disabled={submitting} style={primaryBtnStyle}>
-              {submitting ? "Submitting..." : "Submit Student Registration"}
+            <button type="submit" disabled={submitting || isMinor} style={primaryBtnStyle}>
+              {submitting ? "Creating Student Account..." : "Complete Registration & Open Dashboard"}
             </button>
-          </div>
-        </form>
-      )}
+          </form>
+        )}
+      </div>
     </PublicRouteShell>
   );
 }

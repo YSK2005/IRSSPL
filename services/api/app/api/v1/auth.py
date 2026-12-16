@@ -376,10 +376,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     if account is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid email/user ID or password"},
+            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid credentials"},
         )
 
-    if account.status not in {"ACTIVE", "ACTIVE_LIMITED"}:
+    if account.status not in {"ACTIVE", "ACTIVE_LIMITED", "EXTERNAL_EVENT"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "ACCOUNT_NOT_ACTIVE", "message": f"Account status is {account.status}"},
@@ -404,7 +404,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid user ID or password"},
+            detail={"code": "INVALID_CREDENTIALS", "message": "Invalid credentials"},
         )
 
     account.failed_attempts = 0
@@ -479,6 +479,15 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> 
             detail={
                 "code": "GOOGLE_ACCOUNT_NOT_FOUND",
                 "message": "No registered IRSSPL account matches this Google account. Please register first.",
+            },
+        )
+
+    if account.role.role_code in {"ADMIN", "SUPER_ADMIN"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "GOOGLE_LOGIN_DISABLED_FOR_PRIVILEGED",
+                "message": "Admins and Super Admins must sign in with User ID and password.",
             },
         )
 

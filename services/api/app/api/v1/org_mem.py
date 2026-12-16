@@ -10,11 +10,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.deps import AuthContext, get_current_auth, require_roles
+from app.core.deps import AuthContext, get_current_auth, require_any_permission, require_roles
 from app.core.security import utcnow
 from app.db.session import get_db
 from app.models.admin_ops import Batch, Invoice
-from app.models.iam import Account, Person
+from app.models.iam import Account, Person, Role
+from app.services.notification_service import send_portal_notification
 from app.models.org_mem import (
     AcademyTransfer,
     AthleteAcademyProfile,
@@ -221,6 +222,112 @@ def _coach_assigned_batch_ids(db: Session, coach_user_code: str) -> set[uuid.UUI
 # ---------- FR-ORG Endpoints ----------
 
 
+@router.get("/org/assignment-overview")
+def get_assignment_overview(
+    _auth: AuthContext = Depends(
+        require_any_permission("academy.ops", "coach.assignment.manage", "student.assignment.manage")
+    ),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    academies = db.scalars(select(Academy).order_by(Academy.name.asc())).all()
+    acad_map = {a.academy_id: a for a in academies}
+    batches = db.scalars(select(Batch).order_by(Batch.created_at.desc())).all()
+    active_enrs = db.scalars(
+        select(BatchEnrollment).where(BatchEnrollment.status == "ACTIVE")
+    ).all()
+    active_coach_assigns = db.scalars(
+        select(CoachAssignment).where(CoachAssignment.status == "ACTIVE")
+    ).all()
+    enr_by_student: dict[str, list[BatchEnrollment]] = {}
+    occ_by_batch: dict[uuid.UUID, int] = {}
+    for e in active_enrs:
+        enr_by_student.setdefault(e.athlete_user_code, []).append(e)
+        occ_by_batch[e.batch_id] = occ_by_batch.get(e.batch_id, 0) + 1
+
+    assigns_by_coach: dict[str, list[CoachAssignment]] = {}
+    for ca in active_coach_assigns:
+        assigns_by_coach.setdefault(ca.coach_user_code, []).append(ca)
+
+    mems = {m.user_code: m for m in db.scalars(select(Membership)).all()}
+    apps_by_email: dict[str, RegistrationApplication] = {}
+    for ra in db.scalars(select(RegistrationApplication).order_by(RegistrationApplication.created_at.desc())).all():
+        apps_by_email.setdefault((ra.google_email or "").lower(), ra)
+
+    student_role = db.scalar(select(Role).where(Role.role_code == "STUDENT"))
+    coach_role = db.scalar(select(Role).where(Role.role_code == "COACH"))
+
+    students_out = []
+    if student_role is not None:
+        for acc in db.scalars(
+            select(Account).where(Account.role_id == student_role.role_id).order_by(Account.created_at.desc())
+        ).all():
+            email = (acc.person.email or "").lower() if acc.person else ""
+            ra = apps_by_email.get(email)
+            mem = mems.get(acc.user_code)
+            enrs = enr_by_student.get(acc.user_code, [])
+            students_out.append(
+                {
+                    "user_code": acc.user_code,
+                    "full_name": acc.person.full_name if acc.person else acc.user_code,
+                    "account_status": acc.status,
+                    "membership_status": mem.status if mem else "PENDING_PAYMENT",
+                    "skate_type": (mem.skate_type if mem else None) or (ra.skate_type if ra else None),
+                    "skill_level": ra.skill_level if ra else None,
+                    "city": ra.city if ra else None,
+                    "preferred_academy": (mem.academy_name if mem else None) or (ra.academy_preference if ra else None),
+                    "assigned_batches": [str(e.batch_id) for e in enrs],
+                    "awaiting_assignment": len(enrs) == 0,
+                }
+            )
+
+    coaches_out = []
+    if coach_role is not None:
+        for acc in db.scalars(
+            select(Account).where(Account.role_id == coach_role.role_id).order_by(Account.created_at.desc())
+        ).all():
+            email = (acc.person.email or "").lower() if acc.person else ""
+            ra = apps_by_email.get(email)
+            mem = mems.get(acc.user_code)
+            c_assigns = assigns_by_coach.get(acc.user_code, [])
+            coaches_out.append(
+                {
+                    "user_code": acc.user_code,
+                    "full_name": acc.person.full_name if acc.person else acc.user_code,
+                    "account_status": acc.status,
+                    "membership_status": mem.status if mem else "PENDING_PAYMENT",
+                    "specialization": ra.coach_specialty if ra else None,
+                    "skate_type": (mem.skate_type if mem else None) or (ra.skate_type if ra else None),
+                    "city": ra.city if ra else None,
+                    "preferred_academy": (mem.academy_name if mem else None) or (ra.academy_preference if ra else None),
+                    "assigned_batches": [str(ca.batch_id) for ca in c_assigns],
+                    "verified_active": acc.status in {"ACTIVE", "ACTIVE_LIMITED"},
+                }
+            )
+
+    return {
+        "students": students_out,
+        "coaches": coaches_out,
+        "academies": [
+            {"academy_id": str(a.academy_id), "code": a.code, "name": a.name, "city": a.city}
+            for a in academies
+        ],
+        "batches": [
+            {
+                "batch_id": str(b.batch_id),
+                "academy_id": str(b.academy_id),
+                "academy_code": acad_map[b.academy_id].code if b.academy_id in acad_map else None,
+                "name": b.name,
+                "category": b.category,
+                "schedule_summary": b.schedule_summary,
+                "capacity": b.capacity,
+                "occupied": occ_by_batch.get(b.batch_id, 0),
+                "is_active": b.status == "ACTIVE",
+            }
+            for b in batches
+        ],
+    }
+
+
 @router.get("/org/academies")
 def list_org_academies(
     _auth: AuthContext = Depends(get_current_auth),
@@ -401,6 +508,30 @@ def create_enrollment(
     )
     db.add(enr)
     db.flush()
+
+    send_portal_notification(
+        db,
+        account_id=acc.account_id,
+        title="Academy & Batch Assigned",
+        body=f"You have been enrolled in batch {batch.name} ({batch.schedule_summary}).",
+        category="ASSIGNMENT",
+    )
+    batch_coaches = db.scalars(
+        select(CoachAssignment).where(
+            CoachAssignment.batch_id == batch.batch_id,
+            CoachAssignment.status == "ACTIVE",
+        )
+    ).all()
+    for bc in batch_coaches:
+        c_acc = db.scalar(select(Account).where(Account.user_code == bc.coach_user_code))
+        send_portal_notification(
+            db,
+            account_id=c_acc.account_id if c_acc else None,
+            title="New Student Assigned to Your Batch",
+            body=f"Student {acc.user_code} has been assigned to batch {batch.name}.",
+            category="ASSIGNMENT",
+        )
+
     record_audit(
         db,
         actor_account_id=auth.account.account_id,
@@ -496,6 +627,31 @@ def create_coach_assignment(
     )
     db.add(assign)
     db.flush()
+
+    coach_acc = db.scalar(select(Account).where(Account.user_code == coach_code))
+    send_portal_notification(
+        db,
+        account_id=coach_acc.account_id if coach_acc else None,
+        title="Batch Coaching Assignment Confirmed",
+        body=f"You have been assigned to batch {batch.name} ({batch.schedule_summary}).",
+        category="ASSIGNMENT",
+    )
+    batch_students = db.scalars(
+        select(BatchEnrollment).where(
+            BatchEnrollment.batch_id == batch.batch_id,
+            BatchEnrollment.status == "ACTIVE",
+        )
+    ).all()
+    for bs in batch_students:
+        s_acc = db.scalar(select(Account).where(Account.user_code == bs.athlete_user_code))
+        send_portal_notification(
+            db,
+            account_id=s_acc.account_id if s_acc else None,
+            title="Coach Assigned to Your Batch",
+            body=f"Coach {coach_code} has been assigned to your batch {batch.name}.",
+            category="ASSIGNMENT",
+        )
+
     record_audit(
         db,
         actor_account_id=auth.account.account_id,

@@ -19,6 +19,7 @@ import {
   type FeePlanItem,
   type HealthResponse,
   type MasterSettingItem,
+  type PricingPolicies,
   type RulebookItem,
   type SafetyIncidentItem,
   type SponsorContractItem,
@@ -41,7 +42,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "overview", label: "Executive Dashboard & Governance" },
   { key: "academies", label: "Create Academies & Master Data" },
   { key: "admins", label: "Admin Accounts & Permissions" },
-  { key: "fees", label: "Membership, Fees & Limits" },
+  { key: "fees", label: "Pricing & Fee Management" },
   { key: "rulebooks", label: "Rulebooks, Scoring & Eligibility" },
   { key: "settings", label: "Master Settings" },
   { key: "governance", label: "Templates, Events & Sponsors" },
@@ -67,6 +68,17 @@ const btnStyle: React.CSSProperties = {
   background: "#F4510B", color: "#000000",
   fontWeight: 700,
   fontSize: "0.86rem",
+  cursor: "pointer",
+};
+
+const secondaryBtnStyle: React.CSSProperties = {
+  padding: "9px 16px",
+  borderRadius: 999,
+  border: "1px solid #F4510B",
+  background: "#FFFFFF",
+  color: "#101820",
+  fontWeight: 700,
+  fontSize: "0.84rem",
   cursor: "pointer",
 };
 
@@ -162,6 +174,42 @@ function SuperAdminWorkspace({
     amount_minor: 250000,
     currency: "INR",
     billing_cycle: "ANNUAL",
+    academy_id: "",
+    effective_from: "",
+    effective_to: "",
+    notes: "",
+  });
+
+  const [editingFeeId, setEditingFeeId] = useState<string | null>(null);
+  const [editFeeForm, setEditFeeForm] = useState({
+    amount_minor: 0,
+    academy_id: "",
+    effective_from: "",
+    effective_to: "",
+    notes: "",
+  });
+
+  const [pricingPolicies, setPricingPolicies] = useState<PricingPolicies>({
+    discounts_scholarships: {
+      sibling_discount_pct: 10,
+      merit_scholarship_pct: 25,
+      early_bird_discount_pct: 10,
+      max_discount_cap_pct: 50,
+      require_superadmin_approval_above_pct: 20,
+    },
+    late_payment: {
+      grace_period_days: 7,
+      late_fee_type: "FIXED",
+      late_fee_value: 20000,
+      auto_suspend_after_days: 30,
+    },
+    refund_policy: {
+      full_refund_before_days: 14,
+      partial_refund_pct: 50,
+      processing_fee_minor: 10000,
+      non_refundable_categories: ["PHYSICAL_ID_CARD", "EXTERNAL_PARTICIPANT"],
+      superadmin_approval_above_minor: 500000,
+    },
   });
 
   const [rulebookForm, setRulebookForm] = useState({
@@ -181,7 +229,7 @@ function SuperAdminWorkspace({
     setLoading(true);
     setError(null);
     try {
-      const [ov, ac, ad, fp, rb, st, ap, al, tpls, comps, ctrs, incs, hlth] = await Promise.all([
+      const [ov, ac, ad, fp, rb, st, ap, al, tpls, comps, ctrs, incs, hlth, pp] = await Promise.all([
         superAdminApi.overview(token),
         superAdminApi.listAcademies(token),
         superAdminApi.listAdmins(token),
@@ -195,6 +243,7 @@ function SuperAdminWorkspace({
         bilFinSpnApi.listSponsorContracts(token).catch(() => []),
         safeLeaApi.listIncidents(token).catch(() => []),
         fetchApiHealth(getApiBaseUrl()).catch(() => null),
+        superAdminApi.getPricingPolicies(token).catch(() => null),
       ]);
       setOverview(ov);
       setAcademies(ac);
@@ -209,6 +258,7 @@ function SuperAdminWorkspace({
       setContracts(ctrs);
       setIncidents(incs);
       setSysHealth(hlth);
+      if (pp) setPricingPolicies(pp);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load Super Admin data.");
     } finally {
@@ -268,7 +318,18 @@ function SuperAdminWorkspace({
     setError(null);
     setNotice(null);
     try {
-      const created = await superAdminApi.createFeePlan(token, feeForm);
+      const created = await superAdminApi.createFeePlan(token, {
+        plan_code: feeForm.plan_code,
+        title: feeForm.title,
+        applies_to: feeForm.applies_to,
+        amount_minor: feeForm.amount_minor,
+        currency: feeForm.currency,
+        billing_cycle: feeForm.billing_cycle,
+        academy_id: feeForm.academy_id || null,
+        effective_from: feeForm.effective_from ? new Date(feeForm.effective_from).toISOString() : null,
+        effective_to: feeForm.effective_to ? new Date(feeForm.effective_to).toISOString() : null,
+        notes: feeForm.notes,
+      });
       setNotice(`Fee plan ${created.plan_code} created.`);
       setFeeForm({
         plan_code: "",
@@ -277,10 +338,53 @@ function SuperAdminWorkspace({
         amount_minor: 250000,
         currency: "INR",
         billing_cycle: "ANNUAL",
+        academy_id: "",
+        effective_from: "",
+        effective_to: "",
+        notes: "",
       });
       await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to create fee plan.");
+    }
+  }
+
+  async function handleSaveFeePlanEdit(feePlanId: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      await superAdminApi.updateFeePlan(token, feePlanId, {
+        amount_minor: editFeeForm.amount_minor,
+        academy_id: editFeeForm.academy_id || null,
+        clear_academy: !editFeeForm.academy_id,
+        effective_from: editFeeForm.effective_from
+          ? new Date(editFeeForm.effective_from).toISOString()
+          : null,
+        effective_to: editFeeForm.effective_to
+          ? new Date(editFeeForm.effective_to).toISOString()
+          : null,
+        clear_effective_to: !editFeeForm.effective_to,
+        notes: editFeeForm.notes,
+      });
+      setEditingFeeId(null);
+      setNotice("Fee plan price & effective dates updated.");
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update fee plan.");
+    }
+  }
+
+  async function handleSavePricingPolicies(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await superAdminApi.updatePricingPolicies(token, pricingPolicies);
+      setPricingPolicies(updated);
+      setNotice("Discounts, scholarships, late payment & refund policies saved.");
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save pricing policies.");
     }
   }
 
@@ -843,7 +947,7 @@ function SuperAdminWorkspace({
       )}
 
       {tab === "fees" && (
-        <div style={{ display: "grid", gap: 16 }}>
+        <div style={{ display: "grid", gap: 18 }}>
           <form
             onSubmit={handleCreateFeePlan}
             style={{
@@ -874,10 +978,17 @@ function SuperAdminWorkspace({
               value={feeForm.applies_to}
               onChange={(e) => setFeeForm({ ...feeForm, applies_to: e.target.value })}
             >
-              <option value="STUDENT_MEMBERSHIP">STUDENT_MEMBERSHIP</option>
-              <option value="COACH_MEMBERSHIP">COACH_MEMBERSHIP</option>
-              <option value="COMPETITION_ENTRY">COMPETITION_ENTRY</option>
-              <option value="TRAINING_BATCH">TRAINING_BATCH</option>
+              <option value="STUDENT_MEMBERSHIP">Student Membership</option>
+              <option value="COACH_MEMBERSHIP">Coach Membership</option>
+              <option value="TRAINING_BATCH">Monthly Academy Training</option>
+              <option value="PERSONAL_COACHING">Personal Coaching</option>
+              <option value="COMPETITION_ENTRY">Competition Entry</option>
+              <option value="EXTERNAL_PARTICIPANT">External Participant</option>
+              <option value="CAMP_WORKSHOP">Camp &amp; Workshop</option>
+              <option value="PHYSICAL_ID_CARD">Physical ID Card Charge</option>
+              <option value="SPONSORSHIP_PACKAGE">Sponsorship Package</option>
+              <option value="DISCOUNT_SCHOLARSHIP">Discount / Scholarship</option>
+              <option value="LATE_PAYMENT_FEE">Late Payment Charge</option>
             </select>
             <input
               type="number"
@@ -896,50 +1007,390 @@ function SuperAdminWorkspace({
               onChange={(e) => setFeeForm({ ...feeForm, billing_cycle: e.target.value })}
             >
               <option value="ANNUAL">ANNUAL</option>
-              <option value="ONE_TIME">ONE_TIME</option>
               <option value="MONTHLY">MONTHLY</option>
+              <option value="ONE_TIME">ONE_TIME</option>
+              <option value="PER_EVENT">PER_EVENT</option>
+              <option value="PER_SESSION">PER_SESSION</option>
             </select>
+            <select
+              style={inputStyle}
+              value={feeForm.academy_id}
+              onChange={(e) => setFeeForm({ ...feeForm, academy_id: e.target.value })}
+            >
+              <option value="">Global (All Academies)</option>
+              {academies.map((ac) => (
+                <option key={ac.academy_id} value={ac.academy_id}>
+                  Academy: {ac.code} — {ac.name}
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              title="Effective From"
+              style={inputStyle}
+              value={feeForm.effective_from}
+              onChange={(e) => setFeeForm({ ...feeForm, effective_from: e.target.value })}
+            />
+            <input
+              type="date"
+              title="Effective To (Optional)"
+              style={inputStyle}
+              value={feeForm.effective_to}
+              onChange={(e) => setFeeForm({ ...feeForm, effective_to: e.target.value })}
+            />
+            <input
+              placeholder="Notes (e.g. Q1 2026 revision)"
+              style={inputStyle}
+              value={feeForm.notes}
+              onChange={(e) => setFeeForm({ ...feeForm, notes: e.target.value })}
+            />
             <button type="submit" style={btnStyle}>
               Add Fee Plan
             </button>
           </form>
 
           <div style={{ display: "grid", gap: 8 }}>
-            {feePlans.map((fp) => (
-              <div
-                key={fp.fee_plan_id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "12px 14px",
-                  borderRadius: 12,
-                  background: "#F3F0E8",
-                }}
-              >
-                <div>
-                  <strong>
-                    {fp.plan_code} — {fp.title}
-                  </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    {fp.applies_to} · {fp.currency} {(fp.amount_minor / 100).toFixed(2)} (
-                    {fp.billing_cycle}) · {fp.is_active ? "ACTIVE" : "INACTIVE"}
+            {feePlans.map((fp) => {
+              const isEditing = editingFeeId === fp.fee_plan_id;
+              return (
+                <div
+                  key={fp.fee_plan_id}
+                  style={{
+                    display: "grid",
+                    gap: 10,
+                    padding: "12px 14px",
+                    borderRadius: 12,
+                    background: "#F3F0E8",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 12,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <strong>
+                        {fp.plan_code} — {fp.title}
+                      </strong>
+                      <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                        {fp.applies_to} · {fp.currency} {(fp.amount_minor / 100).toFixed(2)} (
+                        {fp.billing_cycle}) ·{" "}
+                        {fp.academy_code ? `Academy: ${fp.academy_code}` : "Global"} ·{" "}
+                        {fp.effective_from ? `From ${fp.effective_from.slice(0, 10)}` : "Immediate"}
+                        {fp.effective_to ? ` to ${fp.effective_to.slice(0, 10)}` : ""} ·{" "}
+                        {fp.is_active ? "ACTIVE" : "INACTIVE"}
+                      </div>
+                      {fp.notes && (
+                        <div style={{ fontSize: "0.78rem", color: "#536060" }}>{fp.notes}</div>
+                      )}
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        type="button"
+                        style={secondaryBtnStyle}
+                        onClick={() => {
+                          if (isEditing) {
+                            setEditingFeeId(null);
+                          } else {
+                            setEditingFeeId(fp.fee_plan_id);
+                            setEditFeeForm({
+                              amount_minor: fp.amount_minor,
+                              academy_id: fp.academy_id || "",
+                              effective_from: fp.effective_from ? fp.effective_from.slice(0, 10) : "",
+                              effective_to: fp.effective_to ? fp.effective_to.slice(0, 10) : "",
+                              notes: fp.notes || "",
+                            });
+                          }
+                        }}
+                      >
+                        {isEditing ? "Cancel" : "Edit Price / Dates"}
+                      </button>
+                      <button
+                        type="button"
+                        style={btnStyle}
+                        onClick={() =>
+                          void superAdminApi
+                            .toggleFeePlan(token, fp.fee_plan_id, !fp.is_active)
+                            .then(() => refreshAll())
+                        }
+                      >
+                        {fp.is_active ? "Disable" : "Enable"}
+                      </button>
+                    </div>
                   </div>
+                  {isEditing && (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                        gap: 8,
+                        paddingTop: 8,
+                        borderTop: "1px solid #DDDCD5",
+                      }}
+                    >
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="New Amount (paise)"
+                        style={inputStyle}
+                        value={editFeeForm.amount_minor}
+                        onChange={(e) =>
+                          setEditFeeForm({
+                            ...editFeeForm,
+                            amount_minor: Number(e.target.value) || 0,
+                          })
+                        }
+                      />
+                      <select
+                        style={inputStyle}
+                        value={editFeeForm.academy_id}
+                        onChange={(e) =>
+                          setEditFeeForm({ ...editFeeForm, academy_id: e.target.value })
+                        }
+                      >
+                        <option value="">Global (All Academies)</option>
+                        {academies.map((ac) => (
+                          <option key={ac.academy_id} value={ac.academy_id}>
+                            {ac.code} — {ac.name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="date"
+                        title="Effective From"
+                        style={inputStyle}
+                        value={editFeeForm.effective_from}
+                        onChange={(e) =>
+                          setEditFeeForm({ ...editFeeForm, effective_from: e.target.value })
+                        }
+                      />
+                      <input
+                        type="date"
+                        title="Effective To"
+                        style={inputStyle}
+                        value={editFeeForm.effective_to}
+                        onChange={(e) =>
+                          setEditFeeForm({ ...editFeeForm, effective_to: e.target.value })
+                        }
+                      />
+                      <input
+                        placeholder="Price change note"
+                        style={inputStyle}
+                        value={editFeeForm.notes}
+                        onChange={(e) => setEditFeeForm({ ...editFeeForm, notes: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        style={btnStyle}
+                        onClick={() => void handleSaveFeePlanEdit(fp.fee_plan_id)}
+                      >
+                        Save Price Change
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  style={btnStyle}
-                  onClick={() =>
-                    void superAdminApi
-                      .toggleFeePlan(token, fp.fee_plan_id, !fp.is_active)
-                      .then(() => refreshAll())
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={handleSavePricingPolicies}
+            style={{
+              display: "grid",
+              gap: 14,
+              background: "#F3F0E8",
+              padding: 16,
+              borderRadius: 14,
+            }}
+          >
+            <strong style={{ fontSize: "1rem", color: "#101820" }}>
+              Discounts, Scholarships, Late Payment Charges &amp; Refund Policies
+            </strong>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Sibling Discount (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  style={inputStyle}
+                  value={pricingPolicies.discounts_scholarships.sibling_discount_pct}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      discounts_scholarships: {
+                        ...pricingPolicies.discounts_scholarships,
+                        sibling_discount_pct: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Merit Scholarship (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  style={inputStyle}
+                  value={pricingPolicies.discounts_scholarships.merit_scholarship_pct}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      discounts_scholarships: {
+                        ...pricingPolicies.discounts_scholarships,
+                        merit_scholarship_pct: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Max Discount Cap (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  style={inputStyle}
+                  value={pricingPolicies.discounts_scholarships.max_discount_cap_pct}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      discounts_scholarships: {
+                        ...pricingPolicies.discounts_scholarships,
+                        max_discount_cap_pct: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Late Payment Grace Period (Days)</span>
+                <input
+                  type="number"
+                  min={0}
+                  style={inputStyle}
+                  value={pricingPolicies.late_payment.grace_period_days}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      late_payment: {
+                        ...pricingPolicies.late_payment,
+                        grace_period_days: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Late Fee Type</span>
+                <select
+                  style={inputStyle}
+                  value={pricingPolicies.late_payment.late_fee_type}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      late_payment: {
+                        ...pricingPolicies.late_payment,
+                        late_fee_type: e.target.value as "FIXED" | "PERCENT",
+                      },
+                    })
                   }
                 >
-                  {fp.is_active ? "Disable" : "Enable"}
-                </button>
-              </div>
-            ))}
-          </div>
+                  <option value="FIXED">FIXED (paise)</option>
+                  <option value="PERCENT">PERCENT (%)</option>
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Late Fee Value (paise or %)</span>
+                <input
+                  type="number"
+                  min={0}
+                  style={inputStyle}
+                  value={pricingPolicies.late_payment.late_fee_value}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      late_payment: {
+                        ...pricingPolicies.late_payment,
+                        late_fee_value: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Full Refund Window (Days Before)</span>
+                <input
+                  type="number"
+                  min={0}
+                  style={inputStyle}
+                  value={pricingPolicies.refund_policy.full_refund_before_days}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      refund_policy: {
+                        ...pricingPolicies.refund_policy,
+                        full_refund_before_days: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Partial Refund (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  style={inputStyle}
+                  value={pricingPolicies.refund_policy.partial_refund_pct}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      refund_policy: {
+                        ...pricingPolicies.refund_policy,
+                        partial_refund_pct: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+                <span>Refund Processing Fee (paise)</span>
+                <input
+                  type="number"
+                  min={0}
+                  style={inputStyle}
+                  value={pricingPolicies.refund_policy.processing_fee_minor}
+                  onChange={(e) =>
+                    setPricingPolicies({
+                      ...pricingPolicies,
+                      refund_policy: {
+                        ...pricingPolicies.refund_policy,
+                        processing_fee_minor: Number(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </label>
+            </div>
+            <div>
+              <button type="submit" style={btnStyle}>
+                Save Pricing &amp; Refund Policies
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

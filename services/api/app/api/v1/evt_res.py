@@ -841,6 +841,67 @@ def confirm_coach_association(
     return {"association_id": str(assoc.association_id), "confirmation_status": assoc.confirmation_status}
 
 
+class AdminByocDecisionRequest(BaseModel):
+    decision: Literal["COACH_CONFIRMED", "DECLINED"]
+
+
+@router.get("/admin/byoc-requests")
+def list_admin_byoc_requests(
+    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    entries = db.scalars(
+        select(EventEntry)
+        .where(EventEntry.coach_user_code.is_not(None))
+        .order_by(EventEntry.created_at.desc())
+    ).all()
+    return [
+        {
+            "entry_id": str(e.entry_id),
+            "event_id": str(e.event_id),
+            "event_code": e.event_code,
+            "athlete_user_code": e.athlete_user_code,
+            "coach_user_code": e.coach_user_code,
+            "category": e.category,
+            "byoc_status": e.byoc_status,
+            "status": e.status,
+        }
+        for e in entries
+    ]
+
+
+@router.post("/admin/byoc-requests/{entry_id}/decide")
+def decide_admin_byoc_request(
+    entry_id: str,
+    payload: AdminByocDecisionRequest,
+    auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        eid = uuid.UUID(entry_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="BYOC entry not found.") from exc
+    entry = db.get(EventEntry, eid)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="BYOC entry not found.")
+    entry.byoc_status = payload.decision
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="BYOC_ADMIN_DECISION",
+        entity_type="EVENT_ENTRY",
+        entity_id=str(entry.entry_id),
+        details={
+            "event_code": entry.event_code,
+            "athlete_user_code": entry.athlete_user_code,
+            "coach_user_code": entry.coach_user_code,
+            "decision": payload.decision,
+        },
+    )
+    db.commit()
+    return {"entry_id": str(entry.entry_id), "byoc_status": entry.byoc_status}
+
+
 # ---------- Bibs, Check-in & Official Race Timing (FR-RACE) ----------
 
 

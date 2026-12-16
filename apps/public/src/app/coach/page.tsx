@@ -11,16 +11,19 @@ import {
   safeLeaApi,
   type AuthUser,
   type CoachAssessmentItem,
+  type CoachAssignedStudentItem,
   type CoachAttendanceItem,
   type CoachBatchItem,
-  type CoachByocItem,
   type CoachOverview,
   type CoachTimingItem,
+  type CoachWinsResponse,
+  type InvoiceItem,
   type LeagueTeamItem,
   type MedicalProfileData,
   type OfflineQueuedOp,
   type SafetyChecklistItem,
   type StudentMembershipDetail,
+  type TeamRosterItem,
 } from "@irsspl/shared";
 import {
   AccountSecurityPanel,
@@ -34,11 +37,9 @@ type TabKey =
   | "overview"
   | "membership"
   | "attendance"
-  | "stopwatch"
   | "assessments"
   | "safety"
   | "league"
-  | "byoc"
   | "offline"
   | "support"
   | "security";
@@ -47,17 +48,15 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "overview", label: "Dashboard & Assigned Batches" },
   { key: "membership", label: "Membership & Digital ID" },
   { key: "attendance", label: "Batch Attendance & Leave" },
-  { key: "stopwatch", label: "Multi-athlete Stopwatch & Laps" },
   { key: "assessments", label: "Performance, Analytics & Export" },
   { key: "safety", label: "Safety & Checklists" },
   { key: "league", label: "Trials & League Nominations" },
-  { key: "byoc", label: "BYOC & Event Coaching" },
-  { key: "offline", label: "Offline Sync & Own Payments" },
+  { key: "offline", label: "Pay" },
   { key: "support", label: "Help & Support" },
   { key: "security", label: "Account Security & Sessions" },
 ];
 
-const EXTERNAL_RESTRICTED_TABS: TabKey[] = ["overview", "byoc", "support", "security"];
+const EXTERNAL_RESTRICTED_TABS: TabKey[] = ["overview", "support", "security"];
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
@@ -110,13 +109,63 @@ function CoachWorkspace({
 
   const [overview, setOverview] = useState<CoachOverview | null>(null);
   const [batches, setBatches] = useState<CoachBatchItem[]>([]);
+  const [assignedStudents, setAssignedStudents] = useState<CoachAssignedStudentItem[]>([]);
+  const [winsData, setWinsData] = useState<CoachWinsResponse | null>(null);
+  const [perfBatchFilter, setPerfBatchFilter] = useState("");
+  const [perfMode, setPerfMode] = useState<"training" | "win">("training");
+  const [historyYear, setHistoryYear] = useState("");
+  const [historyMonth, setHistoryMonth] = useState("");
+  const [historyStudent, setHistoryStudent] = useState("");
+  const [nomCompetitionId, setNomCompetitionId] = useState("");
+  const [manualTimingForm, setManualTimingForm] = useState({
+    athlete_user_code: "",
+    session_label: "",
+    distance_m: 300,
+    elapsed_sec: "",
+  });
+  const [winForm, setWinForm] = useState({
+    athlete_user_code: "",
+    event_id: "",
+    category: "",
+    position: 1,
+    time_sec: "",
+    points: 100,
+  });
   const [attendance, setAttendance] = useState<CoachAttendanceItem[]>([]);
   const [timings, setTimings] = useState<CoachTimingItem[]>([]);
   const [assessments, setAssessments] = useState<CoachAssessmentItem[]>([]);
-  const [byocList, setByocList] = useState<CoachByocItem[]>([]);
   const [coachMembership, setCoachMembership] = useState<StudentMembershipDetail | null>(null);
   const [checklists, setChecklists] = useState<SafetyChecklistItem[]>([]);
   const [teams, setTeams] = useState<LeagueTeamItem[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
+  const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
+  const [activeGatewayOrder, setActiveGatewayOrder] = useState<{
+    transaction_ref: string;
+    invoice_id: string;
+    provider: string;
+    order_id?: string | null;
+    key_id?: string;
+    upi_uri?: string;
+    amount_minor: number;
+    currency: string;
+  } | null>(null);
+
+  const loadRazorpayScript = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  const [teamRosters, setTeamRosters] = useState<Record<string, TeamRosterItem[]>>({});
+  const [leagueHistYear, setLeagueHistYear] = useState("");
+  const [leagueHistMonth, setLeagueHistMonth] = useState("");
+  const [leagueHistBatch, setLeagueHistBatch] = useState("");
+  const [leagueHistStudent, setLeagueHistStudent] = useState("");
   const [earnings, setEarnings] = useState<
     Array<{
       expense_id: string;
@@ -261,30 +310,48 @@ function CoachWorkspace({
       const ov = await coachApi.overview(token);
       setOverview(ov);
       if (ov.restricted_mode || user.restricted_mode) {
-        const byoc = await coachApi.listByoc(token).catch(() => []);
-        setByocList(byoc);
         return;
       }
-      const [ba, at, tm, asmt, byoc, mems, chks, tms, earn] = await Promise.all([
+      const [ba, studs, at, tm, asmt, winsRes, mems, chks, tms, earn, invs] = await Promise.all([
         coachApi.listBatches(token).catch(() => []),
+        coachApi.listStudents(token).catch(() => []),
         coachApi.listAttendance(token).catch(() => []),
         coachApi.listTimings(token).catch(() => []),
         coachApi.listAssessments(token).catch(() => []),
-        coachApi.listByoc(token).catch(() => []),
+        coachApi.listWins(token).catch(() => null),
         membershipApi.listMemberships(token).catch(() => []),
         safeLeaApi.listChecklists(token).catch(() => []),
         safeLeaApi.listTeams(token).catch(() => []),
         bilFinSpnApi.coachEarnings(token).catch(() => []),
+        coachApi.listInvoices(token).catch(() => []),
       ]);
       setBatches(ba);
+      setAssignedStudents(studs);
       setAttendance(at);
       setTimings(tm);
       setAssessments(asmt);
-      setByocList(byoc);
+      setWinsData(winsRes);
+      if (winsRes && winsRes.competitions.length > 0 && !winForm.event_id) {
+        setWinForm((prev) => ({ ...prev, event_id: winsRes.competitions[0].event_id }));
+      }
+      if (winsRes && winsRes.competitions.length > 0 && !nomCompetitionId) {
+        setNomCompetitionId(winsRes.competitions[0].event_id);
+      }
       setCoachMembership(mems[0] || null);
       setChecklists(chks);
       setTeams(tms);
+      const rosterEntries = await Promise.all(
+        tms.map(async (tm) => [
+          tm.team_id,
+          await safeLeaApi.listTeamRosters(token, tm.team_id).catch(() => []),
+        ] as const)
+      );
+      setTeamRosters(Object.fromEntries(rosterEntries));
       setEarnings(earn);
+      setInvoices(invs);
+      if (ba.length > 0 && !attForm.batch_name) {
+        setAttForm((prev) => ({ ...prev, batch_name: ba[0].name }));
+      }
       if (tms.length > 0 && !nomForm.team_id) {
         setNomForm((prev) => ({ ...prev, team_id: tms[0].team_id }));
       }
@@ -509,8 +576,64 @@ function CoachWorkspace({
         </div>
       )}
 
-      {tab === "overview" && (
-        <div style={{ display: "grid", gap: 16 }}>
+      {tab === "overview" && (() => {
+        const memActive = coachMembership?.status === "ACTIVE";
+        const accountReviewed = user.status === "ACTIVE" || memActive;
+        const formatStatus = (s: string | undefined | null) =>
+          String(s || "PENDING")
+            .toLowerCase()
+            .split("_")
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(" ");
+        const rawMembershipStatus = coachMembership?.status ?? overview?.account_status ?? "PENDING_PAYMENT";
+        const onboardingStages: Array<{
+          label: string;
+          done: boolean;
+          statusText: string;
+          targetTab: TabKey;
+        }> = [
+          {
+            label: "Registration Completed",
+            done: true,
+            statusText: "Completed",
+            targetTab: "overview",
+          },
+          {
+            label: "Membership Payment",
+            done: memActive,
+            statusText: memActive ? "Paid" : "Payment Due",
+            targetTab: "offline",
+          },
+          {
+            label: "Payment Verification",
+            done: memActive,
+            statusText: memActive ? "Verified" : "Awaiting Verification",
+            targetTab: "offline",
+          },
+          {
+            label: "Account Review",
+            done: accountReviewed,
+            statusText: accountReviewed ? "Approved" : "Pending Review",
+            targetTab: "overview",
+          },
+          {
+            label: "Membership Activated",
+            done: memActive,
+            statusText: memActive ? "Active" : formatStatus(rawMembershipStatus),
+            targetTab: "membership",
+          },
+        ];
+        const showOnboardingTracker = !memActive || user.status === "ACTIVE_LIMITED";
+        const attCount = attendance.length;
+        const attPresent = attendance.filter((a) => a.status === "PRESENT" || a.status === "LATE").length;
+        const attPct = attCount > 0 ? Math.round((attPresent / attCount) * 100) : 0;
+        const checklistCount = checklists.length;
+        const checklistPct = checklistCount > 0 ? Math.min(100, checklistCount * 25) : 0;
+        const assessCount = overview?.assessments_count ?? assessments.length;
+        const assessPct = assessCount > 0 ? Math.min(100, assessCount * 20) : 0;
+
+        return (
+        <div style={{ display: "grid", gap: 20 }}>
           {(overview?.restricted_mode || user.restricted_mode) && (
             <div
               style={{
@@ -523,10 +646,65 @@ function CoachWorkspace({
               }}
             >
               External Coach Restricted Mode (PRD 7.17): Access is scoped to your verified competition
-              BYOC confirmations and associated athletes. Internal academy batches and memberships are
-              hidden.
+              associations. Internal academy batches and memberships are hidden.
             </div>
           )}
+
+          {showOnboardingTracker && (
+            <div
+              style={{
+                background: "#FFFFFF",
+                borderRadius: 20,
+                padding: "16px 20px",
+                border: "1px solid #E2E5E7",
+                boxShadow: "0 4px 12px rgba(16,24,32,0.05)",
+                display: "grid",
+                gap: 12,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <strong style={{ fontSize: "1rem", color: "#101820" }}>
+                  Onboarding Progress Tracker
+                </strong>
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(5, minmax(140px, 1fr))",
+                  gap: 8,
+                  overflowX: "auto",
+                  alignItems: "center",
+                }}
+              >
+                {onboardingStages.map((st, idx) => (
+                  <button
+                    key={st.label}
+                    type="button"
+                    title={`Status: ${st.statusText}`}
+                    onClick={() => {
+                      setNotice(`${idx + 1}. ${st.label}: ${st.statusText}`);
+                      onSwitchTab(st.targetTab);
+                    }}
+                    style={{
+                      whiteSpace: "nowrap",
+                      textAlign: "center",
+                      padding: "8px 10px",
+                      borderRadius: 999,
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      background: st.done ? "#DCFCE7" : "#F3F0E8",
+                      color: st.done ? "#166534" : "#526060",
+                      border: st.done ? "1px solid #86EFAC" : "1px solid #E2E5E7",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {idx + 1}. {st.label} {st.done ? "✓" : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {overview && (
             <div
               style={{
@@ -564,7 +742,7 @@ function CoachWorkspace({
                   </div>
                 </div>
 
-                {/* B. Dark Sports Card: Verification */}
+                {/* B. Dark Sports Card: Membership */}
                 <div className="irsspl-kpi-card irsspl-card-dark" style={{ position: "relative", overflow: "hidden", color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
                   <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
                     <path d="M 110 120 Q 150 55 210 25" fill="none" stroke="#F4510B" strokeWidth="2.5" />
@@ -574,11 +752,11 @@ function CoachWorkspace({
                   </div>
                   <div style={{ position: "relative", zIndex: 1 }}>
                     <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.35rem", fontWeight: 700, lineHeight: 1.15 }}>
-                      {String(overview.verification_status).toLowerCase().split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")}
+                      {formatStatus(rawMembershipStatus)}
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.76rem", color: "#C5CECA", fontWeight: 600 }}>
-                      <span>Verification</span>
-                      <span>{user.user_code}</span>
+                      <span>Membership</span>
+                      <span>{coachMembership?.card_number || user.user_code}</span>
                     </div>
                   </div>
                 </div>
@@ -596,44 +774,56 @@ function CoachWorkspace({
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#526060", fontWeight: 600 }}>
                       <span>Assessments Logged</span>
-                      <span>Total</span>
+                      <span>{timings.length} laps</span>
                     </div>
                   </div>
                 </div>
 
-                {/* B. Dark Sports Card: Pending BYOC */}
+                {/* B. Dark Sports Card: Training Laps */}
                 <div className="irsspl-kpi-card irsspl-card-dark" style={{ position: "relative", overflow: "hidden", color: "#FFFFFF", padding: 18, display: "grid", gap: 14, alignContent: "space-between" }}>
                   <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
                     <path d="M 105 120 Q 145 55 205 22" fill="none" stroke="#F4510B" strokeWidth="2.5" />
                   </svg>
                   <div style={{ position: "relative", zIndex: 1, width: 38, height: 38, borderRadius: "50%", background: "#FFFFFF", color: "#14282E", display: "grid", placeItems: "center" }}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
-                      <path d="M12 13v5M8 20h8" />
+                      <circle cx="12" cy="13" r="8" />
+                      <path d="M12 9v4l2.5 2.5M9 2h6" />
                     </svg>
                   </div>
                   <div style={{ position: "relative", zIndex: 1 }}>
                     <div style={{ fontFamily: "'Rajdhani', 'Manrope', sans-serif", fontSize: "1.65rem", fontWeight: 700, lineHeight: 1.1 }}>
-                      {overview.pending_byoc}
+                      {timings.length}
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: "0.78rem", color: "#C5CECA", fontWeight: 600 }}>
-                      <span>Pending BYOC</span>
-                      <span>Requests</span>
+                      <span>Training Laps</span>
+                      <span>{teams.length} teams</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Right Card: Coach Operations Overview */}
-              <div className="irsspl-card-clean" style={{ padding: 22, display: "grid", gap: 14, alignContent: "space-between" }}>
+              {/* Right Card: Clean White Progress Overview (matching Student Dashboard) */}
+              <div
+                className="irsspl-card-clean"
+                style={{
+                  padding: 22,
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: 16,
+                }}
+              >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                   <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
-                    Coaching Overview
+                    Progress Overview
                   </strong>
                   <button
                     type="button"
-                    onClick={() => onSwitchTab("stopwatch")}
+                    onClick={() => onSwitchTab("assessments")}
                     style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
                       border: "none",
                       background: "linear-gradient(145deg, #303B3B 0%, #14282E 100%)",
                       color: "#FFFFFF",
@@ -644,151 +834,311 @@ function CoachWorkspace({
                       cursor: "pointer",
                     }}
                   >
-                    Open Stopwatch
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 20V10M12 20V4M6 20v-6" />
+                    </svg>
+                    View Analytics
                   </button>
                 </div>
-                <div style={{ display: "grid", gap: 12 }}>
-                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
-                      Assigned Batches: {overview.assigned_batches}
+
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-evenly", gap: 14 }}>
+                  {[
+                    { label: "Batch Attendance Logged", pct: attPct, emptyNote: attCount === 0 ? "No sessions yet" : undefined },
+                    { label: "Safety Checklists Logged", pct: checklistPct },
+                    { label: "Assessments & Logs", pct: assessPct },
+                  ].map((bar) => (
+                    <div key={bar.label} style={{ display: "grid", gap: 6 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", color: "#526060", fontWeight: 600 }}>
+                        <span>{bar.label}</span>
+                        <span style={{ color: "#101820", fontWeight: 700 }}>
+                          {bar.emptyNote ? `${bar.pct}% · ${bar.emptyNote}` : `${bar.pct}%`}
+                        </span>
+                      </div>
+                      <div style={{ height: 16, borderRadius: 9999, background: "#E2E5E7", overflow: "hidden" }}>
+                        {bar.pct > 0 && (
+                          <div
+                            className="irsspl-progress-fill"
+                            style={{
+                              width: `${Math.min(100, bar.pct)}%`,
+                              height: "100%",
+                              borderRadius: 9999,
+                              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+                            }}
+                          />
+                        )}
+                      </div>
                     </div>
-                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
-                      Manage attendance, training logs, and leave reviews
-                    </div>
-                  </div>
-                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
-                      BYOC Confirmations: {overview.pending_byoc} pending
-                    </div>
-                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
-                      Event-scoped athlete coaching associations
-                    </div>
-                  </div>
-                </div>
-                <div style={{ padding: "12px 14px", borderRadius: 12, background: "#FFF0E1", border: "1px solid rgba(244, 81, 11, 0.22)", fontSize: "0.82rem", color: "#526060" }}>
-                  <strong style={{ color: "#B73700" }}>Live Coaching Tip:</strong> Record multi-athlete stopwatch laps and submit skill assessments directly from your assigned batch view.
+                  ))}
                 </div>
               </div>
             </div>
           )}
 
-          {!overview?.restricted_mode && !user.restricted_mode && (
-            <div style={{ display: "grid", gap: 8 }}>
-              <h3 style={{ margin: "4px 0", fontSize: "1rem" }}>Assigned Batches</h3>
-              {batches.length === 0 ? (
-                <p style={{ margin: 0, color: "#536060" }}>
-                  {overview?.account_status !== "ACTIVE"
-                    ? "Pending Admin verification: internal batch operations unlock once approved."
-                    : "No batches assigned yet."}
-                </p>
-              ) : (
-                batches.map((b) => (
-                  <div
-                    key={b.batch_id}
-                    style={{ padding: "12px 14px", borderRadius: 12, background: "#F3F0E8" }}
-                  >
-                    <strong>
-                      {b.name} ({b.category})
-                    </strong>
-                    <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                      {b.schedule_summary} · Capacity {b.capacity}
-                    </div>
-                  </div>
-                ))
-              )}
-
-              {batches.length > 0 && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const targetBatchId = scheduleNoticeForm.batch_id || batches[0]?.batch_id;
-                    if (!targetBatchId) return;
-                    setError(null);
-                    setNotice(null);
-                    void coachApi
-                      .sendBatchScheduleNotice(token, targetBatchId, {
-                        notice_type: scheduleNoticeForm.notice_type,
-                        session_date: scheduleNoticeForm.session_date,
-                        details: scheduleNoticeForm.details,
-                      })
-                      .then((res) => {
-                        setNotice(
-                          `Schedule notice (${res.notice_type}) sent to ${res.notified_athletes_count} enrolled athlete(s) in ${res.batch_name}.`
-                        );
-                        setScheduleNoticeForm((prev) => ({ ...prev, details: "" }));
-                      })
-                      .catch((err) =>
-                        setError(err instanceof Error ? err.message : "Failed to notify batch.")
-                      );
-                  }}
+          {/* Bottom Row: Assigned Batches & Schedule + Quick Overview (matching Student Dashboard) */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))",
+              gap: 18,
+              alignItems: "stretch",
+            }}
+          >
+            <div
+              className="irsspl-card-clean"
+              style={{
+                padding: 22,
+                display: "grid",
+                gap: 14,
+                alignContent: "space-between",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                  Assigned Batches
+                </strong>
+                <span
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
-                    gap: 10,
-                    background: "#F3F0E8",
-                    padding: 14,
-                    borderRadius: 14,
-                    marginTop: 6,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "4px 12px",
+                    borderRadius: 9999,
+                    background: "#FFF0E1",
+                    color: "#B73700",
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
                   }}
                 >
-                  <select
-                    style={inputStyle}
-                    value={scheduleNoticeForm.batch_id || batches[0]?.batch_id || ""}
-                    onChange={(e) =>
-                      setScheduleNoticeForm({ ...scheduleNoticeForm, batch_id: e.target.value })
-                    }
+                  {batches.length} assigned
+                </span>
+              </div>
+
+              {overview?.restricted_mode || user.restricted_mode ? (
+                <p style={{ margin: 0, fontSize: "0.86rem", color: "#526060" }}>
+                  External Coach mode: contact Admin 2 for competition-scoped athlete assignments.
+                </p>
+              ) : batches.length === 0 ? (
+                <div
+                  style={{
+                    display: "grid",
+                    justifyItems: "center",
+                    textAlign: "center",
+                    padding: "16px 12px 12px",
+                    gap: 8,
+                  }}
+                >
+                  <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <circle cx="32" cy="32" r="28" fill="#FFF0E1" />
+                    <path d="M22 18h20v11a10 10 0 0 1-20 0V18z" fill="#E2E5E7" stroke="#526060" strokeWidth="2" />
+                    <path d="M22 21h-5v4a5 5 0 0 0 5 5M42 21h5v4a5 5 0 0 1-5 5M32 39v8M24 47h16" stroke="#F4510B" strokeWidth="2.2" strokeLinecap="round" />
+                  </svg>
+                  <div style={{ fontWeight: 800, fontSize: "1rem", color: "#101820" }}>
+                    Your coaching roster starts here.
+                  </div>
+                  <p style={{ margin: 0, fontSize: "0.84rem", color: "#526060", maxWidth: 320 }}>
+                    {overview?.account_status !== "ACTIVE"
+                      ? "Pending Admin verification: assigned batches unlock once approved."
+                      : "Assigned batches and session schedules will appear here."}
+                  </p>
+                </div>
+              ) : (
+                <div style={{ display: "grid", gap: 10 }}>
+                  {batches.map((b) => (
+                    <div
+                      key={b.batch_id}
+                      style={{ padding: "12px 14px", borderRadius: 12, background: "#F3F0E8" }}
+                    >
+                      <strong>
+                        {b.name} ({b.category})
+                      </strong>
+                      <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                        {b.schedule_summary} · Capacity {b.capacity}
+                      </div>
+                    </div>
+                  ))}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const targetBatchId = scheduleNoticeForm.batch_id || batches[0]?.batch_id;
+                      if (!targetBatchId) return;
+                      setError(null);
+                      setNotice(null);
+                      void coachApi
+                        .sendBatchScheduleNotice(token, targetBatchId, {
+                          notice_type: scheduleNoticeForm.notice_type,
+                          session_date: scheduleNoticeForm.session_date,
+                          details: scheduleNoticeForm.details,
+                        })
+                        .then((res) => {
+                          setNotice(
+                            `Schedule notice (${res.notice_type}) sent to ${res.notified_athletes_count} enrolled athlete(s) in ${res.batch_name}.`
+                          );
+                          setScheduleNoticeForm((prev) => ({ ...prev, details: "" }));
+                        })
+                        .catch((err) =>
+                          setError(err instanceof Error ? err.message : "Failed to notify batch.")
+                        );
+                    }}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                      gap: 10,
+                      background: "#FAF9F7",
+                      border: "1px solid #E2E5E7",
+                      padding: 12,
+                      borderRadius: 14,
+                    }}
                   >
-                    {batches.map((b) => (
-                      <option key={b.batch_id} value={b.batch_id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    style={inputStyle}
-                    value={scheduleNoticeForm.notice_type}
-                    onChange={(e) =>
-                      setScheduleNoticeForm({
-                        ...scheduleNoticeForm,
-                        notice_type: e.target.value as
-                          | "RESCHEDULE"
-                          | "CANCEL"
-                          | "SUBSTITUTE_REQUEST",
-                      })
-                    }
-                  >
-                    <option value="RESCHEDULE">Reschedule Session</option>
-                    <option value="CANCEL">Cancel Session</option>
-                    <option value="SUBSTITUTE_REQUEST">Substitute Coach Request</option>
-                  </select>
-                  <input
-                    type="date"
-                    required
-                    style={inputStyle}
-                    value={scheduleNoticeForm.session_date}
-                    onChange={(e) =>
-                      setScheduleNoticeForm({ ...scheduleNoticeForm, session_date: e.target.value })
-                    }
-                  />
-                  <input
-                    required
-                    minLength={3}
-                    placeholder="Reason / new timing (e.g. Track wet - moved to 18:00)"
-                    style={inputStyle}
-                    value={scheduleNoticeForm.details}
-                    onChange={(e) =>
-                      setScheduleNoticeForm({ ...scheduleNoticeForm, details: e.target.value })
-                    }
-                  />
-                  <button type="submit" style={btnStyle}>
-                    Send Session Notice
-                  </button>
-                </form>
+                    <select
+                      style={inputStyle}
+                      value={scheduleNoticeForm.batch_id || batches[0]?.batch_id || ""}
+                      onChange={(e) =>
+                        setScheduleNoticeForm({ ...scheduleNoticeForm, batch_id: e.target.value })
+                      }
+                    >
+                      {batches.map((b) => (
+                        <option key={b.batch_id} value={b.batch_id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      style={inputStyle}
+                      value={scheduleNoticeForm.notice_type}
+                      onChange={(e) =>
+                        setScheduleNoticeForm({
+                          ...scheduleNoticeForm,
+                          notice_type: e.target.value as
+                            | "RESCHEDULE"
+                            | "CANCEL"
+                            | "SUBSTITUTE_REQUEST",
+                        })
+                      }
+                    >
+                      <option value="RESCHEDULE">Reschedule Session</option>
+                      <option value="CANCEL">Cancel Session</option>
+                      <option value="SUBSTITUTE_REQUEST">Substitute Coach Request</option>
+                    </select>
+                    <input
+                      type="date"
+                      required
+                      style={inputStyle}
+                      value={scheduleNoticeForm.session_date}
+                      onChange={(e) =>
+                        setScheduleNoticeForm({ ...scheduleNoticeForm, session_date: e.target.value })
+                      }
+                    />
+                    <input
+                      required
+                      minLength={3}
+                      placeholder="Reason / new timing"
+                      style={inputStyle}
+                      value={scheduleNoticeForm.details}
+                      onChange={(e) =>
+                        setScheduleNoticeForm({ ...scheduleNoticeForm, details: e.target.value })
+                      }
+                    />
+                    <button type="submit" style={btnStyle}>
+                      Send Session Notice
+                    </button>
+                  </form>
+                </div>
               )}
             </div>
-          )}
+
+            <div
+              className="irsspl-card-clean"
+              style={{
+                padding: 22,
+                display: "grid",
+                gap: 14,
+                alignContent: "space-between",
+              }}
+            >
+              <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                Quick Overview
+              </strong>
+              <div style={{ display: "grid", gap: 12 }}>
+                <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                    Membership: {formatStatus(rawMembershipStatus)}
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                    {coachMembership?.card_number || "Digital ID activates after verification"}
+                  </div>
+                </div>
+                <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                    Assigned Batches: {overview?.assigned_batches ?? batches.length}
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                    Manage attendance, training logs, and leave reviews
+                  </div>
+                </div>
+                <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                    Assessments & Laps: {assessCount} · {timings.length} laps
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                    Track athlete skill ratings and stopwatch splits
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => onSwitchTab("membership")}
+                  style={{
+                    border: "none",
+                    borderRadius: 9999,
+                    background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+                    color: "#FFFFFF",
+                    padding: "9px 16px",
+                    fontSize: "0.82rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Digital ID
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSwitchTab("attendance")}
+                  style={{
+                    border: "1px solid #F4510B",
+                    borderRadius: 9999,
+                    background: "#FFFFFF",
+                    color: "#B73700",
+                    padding: "9px 16px",
+                    fontSize: "0.82rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Attendance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSwitchTab("assessments")}
+                  style={{
+                    border: "1px solid #F4510B",
+                    borderRadius: 9999,
+                    background: "#FFFFFF",
+                    color: "#B73700",
+                    padding: "9px 16px",
+                    fontSize: "0.82rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Assessments
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-      )}
+        );
+      })()}
 
       {tab === "attendance" && (
         <div style={{ display: "grid", gap: 16 }}>
@@ -803,20 +1153,53 @@ function CoachWorkspace({
               borderRadius: 14,
             }}
           >
-            <input
+            <select
               required
-              placeholder="Athlete User ID (IRSSPL-ST-...)"
+              style={inputStyle}
+              value={attForm.batch_name}
+              onChange={(e) =>
+                setAttForm({ ...attForm, batch_name: e.target.value, user_code: "" })
+              }
+            >
+              <option value="">
+                {batches.length === 0
+                  ? "No batches assigned by Admin 1 yet"
+                  : "1. Select Assigned Batch"}
+              </option>
+              {batches.map((b) => (
+                <option key={b.batch_id} value={b.name}>
+                  {b.name} ({b.category})
+                </option>
+              ))}
+            </select>
+            <select
+              required
               style={inputStyle}
               value={attForm.user_code}
               onChange={(e) => setAttForm({ ...attForm, user_code: e.target.value })}
-            />
-            <input
-              required
-              placeholder="Batch Name"
-              style={inputStyle}
-              value={attForm.batch_name}
-              onChange={(e) => setAttForm({ ...attForm, batch_name: e.target.value })}
-            />
+            >
+              {(() => {
+                const filtered = attForm.batch_name
+                  ? assignedStudents.filter(
+                      (s) => !s.batch_names?.length || s.batch_names.includes(attForm.batch_name)
+                    )
+                  : assignedStudents;
+                return (
+                  <>
+                    <option value="">
+                      {filtered.length === 0
+                        ? "No students in this batch yet"
+                        : "2. Select Assigned Student"}
+                    </option>
+                    {filtered.map((s) => (
+                      <option key={s.user_code} value={s.user_code}>
+                        {s.full_name} ({s.user_code})
+                      </option>
+                    ))}
+                  </>
+                );
+              })()}
+            </select>
             <input
               type="date"
               required
@@ -857,322 +1240,542 @@ function CoachWorkspace({
         </div>
       )}
 
-      {tab === "stopwatch" && (
-        <div style={{ display: "grid", gap: 16 }}>
-          <div
-            style={{
-              background: "#F4510B", color: "#000000",
-              padding: 20,
-              borderRadius: 16,
-              display: "grid",
-              gap: 12,
-            }}
-          >
-            <div style={{ fontSize: "0.78rem", letterSpacing: "0.08em", opacity: 0.85 }}>
-              MONOTONIC TRAINING STOPWATCH (CENTISECOND)
-            </div>
-            <div style={{ fontFamily: "monospace", fontSize: "2.4rem", fontWeight: 800 }}>
-              {formatCentiseconds(elapsedMs)}
-            </div>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                onClick={handleStartStop}
-                style={{ ...btnStyle, background: "#F3F0E8", color: "#303B3B" }}
-              >
-                {running ? "Pause" : "Start"}
-              </button>
-              <button
-                type="button"
-                onClick={handleLap}
-                style={{ ...btnStyle, background: "#F3F0E8", color: "#303B3B" }}
-              >
-                Record Lap
-              </button>
-              <button
-                type="button"
-                onClick={handleResetWatch}
-                style={{
-                  ...btnStyle,
-                  background: "transparent",
-                  border: "1.5px solid #F3F0E8",
-                }}
-              >
-                Reset
-              </button>
-            </div>
-            {laps.length > 0 && (
-              <div style={{ fontSize: "0.86rem" }}>
-                Laps:{" "}
-                {laps.map((l) => `#${l.lap_number}: ${formatCentiseconds(l.duration_ms)}`).join(" | ")}
-              </div>
-            )}
-          </div>
+      {tab === "assessments" && (() => {
+        const filteredPerfStudents = perfBatchFilter
+          ? assignedStudents.filter(
+              (s) => !s.batch_names?.length || s.batch_names.includes(perfBatchFilter)
+            )
+          : assignedStudents;
+        const selectPerfStudent = (code: string) => {
+          setManualTimingForm((prev) => ({ ...prev, athlete_user_code: code }));
+          setWinForm((prev) => ({ ...prev, athlete_user_code: code }));
+          setAssessForm((prev) => ({ ...prev, athlete_user_code: code }));
+        };
 
-          <div
-            style={{
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-              display: "grid",
-              gap: 10,
-            }}
-          >
-            <strong>Simultaneous Multi-Athlete Lanes (Crash-Recovered)</strong>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <input
-                placeholder="Add Athlete User ID (e.g. IRSSPL-ST-000001)"
-                style={{ ...inputStyle, flex: "1 1 220px" }}
-                value={laneInput}
-                onChange={(e) => setLaneInput(e.target.value)}
-              />
-              <button
-                type="button"
-                style={btnStyle}
-                onClick={() => {
-                  const code = laneInput.trim();
-                  if (!code || lanes.some((l) => l.athlete_user_code === code)) return;
-                  setLanes((prev) => [...prev, { athlete_user_code: code, finish_ms: null, saved: false }]);
-                  setLaneInput("");
-                }}
-              >
-                + Add Lane
-              </button>
-            </div>
-            {lanes.map((lane) => (
-              <div
-                key={lane.athlete_user_code}
-                style={{
-                  background: "#FFFFFF",
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 8,
-                }}
-              >
-                <div>
-                  <strong>{lane.athlete_user_code}</strong>{" "}
-                  {lane.finish_ms !== null ? `· ${formatCentiseconds(lane.finish_ms)}` : "· Running/Ready"}
-                  {lane.saved ? " (Saved)" : ""}
-                </div>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button
-                    type="button"
-                    style={btnStyle}
-                    onClick={() => {
-                      const snap = Math.max(10, Math.round(elapsedMs));
-                      setLanes((prev) =>
-                        prev.map((l) =>
-                          l.athlete_user_code === lane.athlete_user_code
-                            ? { ...l, finish_ms: snap }
-                            : l
-                        )
-                      );
-                    }}
-                  >
-                    Mark Split
-                  </button>
-                  {lane.finish_ms !== null && !lane.saved && (
-                    <button
-                      type="button"
-                      style={{ ...btnStyle, background: "#22543D" }}
-                      onClick={() => {
-                        const fin = lane.finish_ms || 1000;
-                        void coachApi
-                          .recordTiming(token, {
-                            athlete_user_code: lane.athlete_user_code,
-                            session_label: timingMeta.session_label,
-                            distance_m: timingMeta.distance_m,
-                            elapsed_ms: fin,
-                            laps: laps.map((l) => ({ ...l, distance_m: timingMeta.lap_distance_m })),
-                          })
-                          .then(() => {
-                            setLanes((prev) =>
-                              prev.map((l) =>
-                                l.athlete_user_code === lane.athlete_user_code
-                                  ? { ...l, saved: true }
-                                  : l
-                              )
-                            );
-                            setNotice(`Saved lane time for ${lane.athlete_user_code}.`);
-                            return refreshAll();
-                          })
-                          .catch((err) =>
-                            setError(err instanceof Error ? err.message : "Failed to save lane time.")
-                          );
-                      }}
-                    >
-                      Save Athlete
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <form
-            onSubmit={handleSaveTiming}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <input
-              required
-              placeholder="Athlete User ID (IRSSPL-ST-...)"
-              style={inputStyle}
-              value={timingMeta.athlete_user_code}
-              onChange={(e) =>
-                setTimingMeta({ ...timingMeta, athlete_user_code: e.target.value })
-              }
-            />
-            <input
-              required
-              placeholder="Session Label"
-              style={inputStyle}
-              value={timingMeta.session_label}
-              onChange={(e) => setTimingMeta({ ...timingMeta, session_label: e.target.value })}
-            />
-            <input
-              type="number"
-              min={10}
-              required
-              placeholder="Total Distance (m)"
-              style={inputStyle}
-              value={timingMeta.distance_m}
-              onChange={(e) =>
-                setTimingMeta({ ...timingMeta, distance_m: Number(e.target.value) || 300 })
-              }
-            />
-            <button type="submit" style={btnStyle}>
-              Save Training Time
-            </button>
-          </form>
-
-          <div style={{ display: "grid", gap: 8 }}>
-            {timings.map((t) => (
-              <div
-                key={t.timing_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
-              >
-                <strong>{t.user_code}</strong> · {t.session_label} ({t.distance_m}m) ·{" "}
-                <strong>{formatCentiseconds(t.elapsed_ms)}</strong>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "assessments" && (
-        <div style={{ display: "grid", gap: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <strong>Batch Timing Analytics & Reports</strong>
+        return (
+        <div style={{ display: "grid", gap: 18 }}>
+          {/* Top Mode Toggle: Training or Win */}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button
               type="button"
-              style={btnStyle}
-              onClick={() => {
-                const header = "AthleteCode,SessionLabel,DistanceM,ElapsedMs,RecordedAt\n";
-                const csv =
-                  header +
-                  timings
-                    .map(
-                      (t) =>
-                        `${t.user_code},"${t.session_label.replaceAll('"', '""')}",${t.distance_m},${t.elapsed_ms},${t.recorded_at}`
-                    )
-                    .join("\n");
-                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "irsspl-coach-timings.csv";
-                a.click();
-                URL.revokeObjectURL(url);
+              onClick={() => setPerfMode("training")}
+              style={{
+                borderRadius: 9999,
+                padding: "10px 20px",
+                fontSize: "0.86rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                border: perfMode === "training" ? "none" : "1px solid #E2E5E7",
+                background:
+                  perfMode === "training"
+                    ? "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)"
+                    : "#FFFFFF",
+                color: perfMode === "training" ? "#FFFFFF" : "#303B3B",
               }}
             >
-              Export CSV Report
+              Training
+            </button>
+            <button
+              type="button"
+              onClick={() => setPerfMode("win")}
+              style={{
+                borderRadius: 9999,
+                padding: "10px 20px",
+                fontSize: "0.86rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                border: perfMode === "win" ? "none" : "1px solid #E2E5E7",
+                background:
+                  perfMode === "win"
+                    ? "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)"
+                    : "#FFFFFF",
+                color: perfMode === "win" ? "#FFFFFF" : "#303B3B",
+              }}
+            >
+              Win
             </button>
           </div>
-          <PerformanceTrendChart
-            title="Athlete Training Timing Trend"
-            unit="ms"
-            points={timings.slice(0, 10).map((t) => ({
-              label: t.user_code.slice(-6),
-              value: t.elapsed_ms,
-              subtitle: `${t.session_label} (${t.distance_m}m)`,
-            }))}
-          />
-          <form
-            onSubmit={handleCreateAssessment}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <input
-              required
-              placeholder="Athlete User ID"
-              style={inputStyle}
-              value={assessForm.athlete_user_code}
-              onChange={(e) =>
-                setAssessForm({ ...assessForm, athlete_user_code: e.target.value })
-              }
-            />
-            <input
-              required
-              placeholder="Training Goal"
-              style={inputStyle}
-              value={assessForm.goal}
-              onChange={(e) => setAssessForm({ ...assessForm, goal: e.target.value })}
-            />
-            <input
-              required
-              placeholder="Feedback"
-              style={inputStyle}
-              value={assessForm.feedback}
-              onChange={(e) => setAssessForm({ ...assessForm, feedback: e.target.value })}
-            />
-            <input
-              type="number"
-              min={1}
-              max={10}
-              required
-              style={inputStyle}
-              value={assessForm.rating}
-              onChange={(e) =>
-                setAssessForm({ ...assessForm, rating: Number(e.target.value) || 7 })
-              }
-            />
-            <button type="submit" style={btnStyle}>
-              Save Assessment
-            </button>
-          </form>
 
-          <div style={{ display: "grid", gap: 8 }}>
-            {assessments.map((a) => (
-              <div
-                key={a.assessment_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
+          {perfMode === "training" ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const secs = Number(manualTimingForm.elapsed_sec);
+                if (!manualTimingForm.athlete_user_code || !Number.isFinite(secs) || secs <= 0) {
+                  setError("Select a student and enter a valid time in seconds.");
+                  return;
+                }
+                setError(null);
+                setNotice(null);
+                const distM = Number(manualTimingForm.distance_m) || 300;
+                const elapsedMs = Math.round(secs * 1000);
+                void coachApi
+                  .recordTiming(token, {
+                    athlete_user_code: manualTimingForm.athlete_user_code,
+                    session_label: manualTimingForm.session_label.trim(),
+                    distance_m: distM,
+                    elapsed_ms: elapsedMs,
+                    laps: [{ lap_number: 1, duration_ms: elapsedMs, distance_m: distM }],
+                  })
+                  .then(() => {
+                    setNotice("Training timing saved to athlete profile.");
+                    setManualTimingForm((prev) => ({ ...prev, session_label: "", elapsed_sec: "" }));
+                    return refreshAll();
+                  })
+                  .catch((err) =>
+                    setError(err instanceof Error ? err.message : "Failed to save training data.")
+                  );
+              }}
+              style={{
+                display: "grid",
+                gap: 10,
+                background: "#FFFFFF",
+                border: "1px solid #E2E5E7",
+                padding: 18,
+                borderRadius: 18,
+                alignContent: "start",
+              }}
+            >
+              <strong style={{ fontSize: "1rem", color: "#101820" }}>Add Training Data</strong>
+              <select
+                required
+                style={inputStyle}
+                value={perfBatchFilter}
+                onChange={(e) => {
+                  setPerfBatchFilter(e.target.value);
+                  setManualTimingForm((prev) => ({ ...prev, athlete_user_code: "" }));
+                }}
               >
-                <strong>
-                  {a.athlete_user_code} — {a.goal} ({a.rating}/10)
-                </strong>
-                <div style={{ fontSize: "0.82rem", color: "#536060" }}>{a.feedback}</div>
+                <option value="">
+                  {batches.length === 0
+                    ? "No batches assigned by Admin 1 yet"
+                    : "1. Select Assigned Batch"}
+                </option>
+                {batches.map((b) => (
+                  <option key={b.batch_id} value={b.name}>
+                    {b.name} ({b.category})
+                  </option>
+                ))}
+              </select>
+              <select
+                required
+                style={inputStyle}
+                value={manualTimingForm.athlete_user_code}
+                onChange={(e) =>
+                  setManualTimingForm({ ...manualTimingForm, athlete_user_code: e.target.value })
+                }
+              >
+                <option value="">
+                  {filteredPerfStudents.length === 0
+                    ? "No students in this batch yet"
+                    : "2. Select Assigned Student"}
+                </option>
+                {filteredPerfStudents.map((s) => (
+                  <option key={s.user_code} value={s.user_code}>
+                    {s.full_name} ({s.user_code})
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="Session Label (e.g. 500m Time Trial)"
+                style={inputStyle}
+                value={manualTimingForm.session_label}
+                onChange={(e) =>
+                  setManualTimingForm({ ...manualTimingForm, session_label: e.target.value })
+                }
+              />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <input
+                  type="number"
+                  min={50}
+                  required
+                  placeholder="Distance (m)"
+                  style={inputStyle}
+                  value={manualTimingForm.distance_m}
+                  onChange={(e) =>
+                    setManualTimingForm({
+                      ...manualTimingForm,
+                      distance_m: Number(e.target.value) || 300,
+                    })
+                  }
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0.1}
+                  required
+                  placeholder="Time (seconds, e.g. 28.45)"
+                  style={inputStyle}
+                  value={manualTimingForm.elapsed_sec}
+                  onChange={(e) =>
+                    setManualTimingForm({ ...manualTimingForm, elapsed_sec: e.target.value })
+                  }
+                />
               </div>
-            ))}
-          </div>
+              <button type="submit" style={btnStyle}>
+                Save Training Data
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const secs = Number(winForm.time_sec);
+                if (!winForm.athlete_user_code || !winForm.event_id || !Number.isFinite(secs) || secs <= 0) {
+                  setError("Select a student, competition, and enter a valid race time.");
+                  return;
+                }
+                setError(null);
+                setNotice(null);
+                void coachApi
+                  .recordWin(token, {
+                    athlete_user_code: winForm.athlete_user_code,
+                    event_id: winForm.event_id,
+                    category: winForm.category.trim(),
+                    position: Number(winForm.position) || 1,
+                    official_time_ms: Math.round(secs * 1000),
+                    points: Number(winForm.points) || 0,
+                  })
+                  .then(() => {
+                    setNotice("Winning / result record saved to athlete dashboard.");
+                    setWinForm((prev) => ({ ...prev, category: "", time_sec: "" }));
+                    return refreshAll();
+                  })
+                  .catch((err) =>
+                    setError(err instanceof Error ? err.message : "Failed to save winning data.")
+                  );
+              }}
+              style={{
+                display: "grid",
+                gap: 10,
+                background: "#FFFFFF",
+                border: "1px solid #E2E5E7",
+                padding: 18,
+                borderRadius: 18,
+                alignContent: "start",
+              }}
+            >
+              <strong style={{ fontSize: "1rem", color: "#101820" }}>Add Winning / Result Data</strong>
+              <select
+                required
+                style={inputStyle}
+                value={perfBatchFilter}
+                onChange={(e) => {
+                  setPerfBatchFilter(e.target.value);
+                  setWinForm((prev) => ({ ...prev, athlete_user_code: "" }));
+                }}
+              >
+                <option value="">
+                  {batches.length === 0
+                    ? "No batches assigned by Admin 1 yet"
+                    : "1. Select Assigned Batch"}
+                </option>
+                {batches.map((b) => (
+                  <option key={b.batch_id} value={b.name}>
+                    {b.name} ({b.category})
+                  </option>
+                ))}
+              </select>
+              <select
+                required
+                style={inputStyle}
+                value={winForm.athlete_user_code}
+                onChange={(e) => setWinForm({ ...winForm, athlete_user_code: e.target.value })}
+              >
+                <option value="">
+                  {filteredPerfStudents.length === 0
+                    ? "No students in this batch yet"
+                    : "2. Select Assigned Student"}
+                </option>
+                {filteredPerfStudents.map((s) => (
+                  <option key={s.user_code} value={s.user_code}>
+                    {s.full_name} ({s.user_code})
+                  </option>
+                ))}
+              </select>
+              <select
+                required
+                style={inputStyle}
+                value={winForm.event_id}
+                onChange={(e) => setWinForm({ ...winForm, event_id: e.target.value })}
+              >
+                <option value="">Select Competition</option>
+                {(winsData?.competitions ?? []).map((c) => (
+                  <option key={c.event_id} value={c.event_id}>
+                    {c.event_code} — {c.title}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="Category (e.g. 500m Rink Race)"
+                style={inputStyle}
+                value={winForm.category}
+                onChange={(e) => setWinForm({ ...winForm, category: e.target.value })}
+              />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  placeholder="Rank (1)"
+                  title="Position / Rank"
+                  style={inputStyle}
+                  value={winForm.position}
+                  onChange={(e) =>
+                    setWinForm({ ...winForm, position: Number(e.target.value) || 1 })
+                  }
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0.1}
+                  required
+                  placeholder="Time (s)"
+                  style={inputStyle}
+                  value={winForm.time_sec}
+                  onChange={(e) => setWinForm({ ...winForm, time_sec: e.target.value })}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Points"
+                  style={inputStyle}
+                  value={winForm.points}
+                  onChange={(e) =>
+                    setWinForm({ ...winForm, points: Number(e.target.value) || 0 })
+                  }
+                />
+              </div>
+              <button type="submit" style={btnStyle}>
+                Save Win / Result
+              </button>
+            </form>
+          )}
+
+          {/* History by Year & Month for Each Student & Batch */}
+          {(() => {
+            const studentMap = new Map(assignedStudents.map((s) => [s.user_code, s]));
+            const monthNames = [
+              "January", "February", "March", "April", "May", "June",
+              "July", "August", "September", "October", "November", "December",
+            ];
+            type HistoryEntry = {
+              id: string;
+              kind: "TRAINING" | "WIN";
+              athlete_code: string;
+              athlete_name: string;
+              batches: string[];
+              dateIso: string;
+              year: string;
+              month: string;
+              title: string;
+              detail: string;
+            };
+            const allEntries: HistoryEntry[] = [];
+            for (const t of timings) {
+              const dt = new Date(t.recorded_at);
+              const valid = !Number.isNaN(dt.getTime());
+              const y = valid ? String(dt.getFullYear()) : "Unknown";
+              const m = valid ? String(dt.getMonth() + 1).padStart(2, "0") : "00";
+              const st = studentMap.get(t.user_code);
+              allEntries.push({
+                id: `t-${t.timing_id}`,
+                kind: "TRAINING",
+                athlete_code: t.user_code,
+                athlete_name: st?.full_name || t.user_code,
+                batches: st?.batch_names || [],
+                dateIso: t.recorded_at,
+                year: y,
+                month: m,
+                title: `${t.session_label} (${t.distance_m}m)`,
+                detail: `${(t.elapsed_ms / 1000).toFixed(2)}s`,
+              });
+            }
+            for (const w of winsData?.wins ?? []) {
+              const rawDate = w.created_at || new Date().toISOString();
+              const dt = new Date(rawDate);
+              const valid = !Number.isNaN(dt.getTime());
+              const y = valid ? String(dt.getFullYear()) : "Unknown";
+              const m = valid ? String(dt.getMonth() + 1).padStart(2, "0") : "00";
+              const st = studentMap.get(w.athlete_code);
+              allEntries.push({
+                id: `w-${w.result_id}`,
+                kind: "WIN",
+                athlete_code: w.athlete_code,
+                athlete_name: w.athlete_name || st?.full_name || w.athlete_code,
+                batches: st?.batch_names || [],
+                dateIso: rawDate,
+                year: y,
+                month: m,
+                title: `#${w.position} · ${w.event_code} (${w.category})`,
+                detail: `${(w.official_time_ms / 1000).toFixed(2)}s · ${w.points} pts`,
+              });
+            }
+
+            const years = Array.from(new Set(allEntries.map((e) => e.year)))
+              .filter((y) => y !== "Unknown")
+              .sort((a, b) => b.localeCompare(a));
+
+            const filtered = allEntries
+              .filter((e) => {
+                if (historyYear && e.year !== historyYear) return false;
+                if (historyMonth && e.month !== historyMonth) return false;
+                if (perfBatchFilter && e.batches.length > 0 && !e.batches.includes(perfBatchFilter))
+                  return false;
+                if (historyStudent && e.athlete_code !== historyStudent) return false;
+                return true;
+              })
+              .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+
+            const grouped = new Map<string, HistoryEntry[]>();
+            for (const item of filtered) {
+              const mIdx = Number(item.month) - 1;
+              const label =
+                item.year !== "Unknown" && mIdx >= 0 && mIdx < 12
+                  ? `${item.year} · ${monthNames[mIdx]}`
+                  : "Other";
+              const list = grouped.get(label) ?? [];
+              list.push(item);
+              grouped.set(label, list);
+            }
+
+            return (
+              <div
+                className="irsspl-card-clean"
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #E2E5E7",
+                  borderRadius: 18,
+                  padding: 18,
+                  display: "grid",
+                  gap: 14,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <strong style={{ fontSize: "1rem", color: "#101820" }}>
+                    History by Year & Month ({filtered.length})
+                  </strong>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                  <select
+                    style={inputStyle}
+                    value={historyYear}
+                    onChange={(e) => setHistoryYear(e.target.value)}
+                  >
+                    <option value="">All Years</option>
+                    {years.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={historyMonth}
+                    onChange={(e) => setHistoryMonth(e.target.value)}
+                  >
+                    <option value="">All Months</option>
+                    {monthNames.map((name, idx) => (
+                      <option key={name} value={String(idx + 1).padStart(2, "0")}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={perfBatchFilter}
+                    onChange={(e) => {
+                      setPerfBatchFilter(e.target.value);
+                      setHistoryStudent("");
+                    }}
+                  >
+                    <option value="">All Batches</option>
+                    {batches.map((b) => (
+                      <option key={b.batch_id} value={b.name}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={historyStudent}
+                    onChange={(e) => setHistoryStudent(e.target.value)}
+                  >
+                    <option value="">All Students</option>
+                    {filteredPerfStudents.map((s) => (
+                      <option key={s.user_code} value={s.user_code}>
+                        {s.full_name} ({s.user_code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {filtered.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "0.86rem", color: "#526060" }}>
+                    No training or winning history found for the selected filters.
+                  </p>
+                ) : (
+                  <div style={{ display: "grid", gap: 14 }}>
+                    {Array.from(grouped.entries()).map(([groupLabel, items]) => (
+                      <div key={groupLabel} style={{ display: "grid", gap: 8 }}>
+                        <strong style={{ fontSize: "0.88rem", color: "#B73700" }}>{groupLabel}</strong>
+                        {items.map((item) => (
+                          <div
+                            key={item.id}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              flexWrap: "wrap",
+                              gap: 8,
+                              padding: "10px 14px",
+                              borderRadius: 12,
+                              background: "#F3F0E8",
+                              fontSize: "0.85rem",
+                            }}
+                          >
+                            <div>
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  marginRight: 8,
+                                  padding: "2px 8px",
+                                  borderRadius: 9999,
+                                  fontSize: "0.72rem",
+                                  fontWeight: 700,
+                                  background: item.kind === "WIN" ? "#DCFCE7" : "#FFF0E1",
+                                  color: item.kind === "WIN" ? "#166534" : "#B73700",
+                                }}
+                              >
+                                {item.kind}
+                              </span>
+                              <strong>
+                                {item.athlete_name} ({item.athlete_code})
+                              </strong>{" "}
+                              — {item.title}
+                              {item.batches.length > 0 ? ` · ${item.batches.join(", ")}` : ""}
+                            </div>
+                            <div style={{ fontWeight: 700, color: "#101820" }}>
+                              {item.detail} ·{" "}
+                              <span style={{ fontWeight: 500, color: "#526060" }}>
+                                {new Date(item.dateIso).toLocaleDateString()}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
-      )}
+        );
+      })()}
 
       {tab === "membership" && (
         <div style={{ display: "grid", gap: 16 }}>
@@ -1218,7 +1821,7 @@ function CoachWorkspace({
                 {coachMembership?.membership_id && (
                   <button
                     type="button"
-                    style={{ ...btnStyle, background: "#8B5E34" }}
+                    style={{ ...btnStyle, background: "#303B3B", color: "#FFFFFF" }}
                     onClick={() =>
                       void membershipApi
                         .activateMembership(token, coachMembership.membership_id!)
@@ -1367,12 +1970,21 @@ function CoachWorkspace({
             onSubmit={(e) => {
               e.preventDefault();
               if (!nomForm.team_id) return;
+              const selectedComp = (winsData?.competitions ?? []).find(
+                (c) => c.event_id === nomCompetitionId
+              );
+              const rationaleText = [
+                selectedComp ? `Competition: ${selectedComp.event_code} (${selectedComp.title})` : "",
+                nomForm.selection_rationale.trim(),
+              ]
+                .filter(Boolean)
+                .join(" · ");
               void safeLeaApi
                 .nominateRoster(token, nomForm.team_id, {
                   athlete_user_code: nomForm.athlete_user_code,
                   roster_role: nomForm.roster_role,
                   trial_score: nomForm.trial_score,
-                  selection_rationale: nomForm.selection_rationale || undefined,
+                  selection_rationale: rationaleText || undefined,
                 })
                 .then(() => {
                   setNotice("Athlete nominated for team roster (awaiting guardian confirmation).");
@@ -1393,6 +2005,23 @@ function CoachWorkspace({
             <select
               required
               style={inputStyle}
+              value={nomCompetitionId}
+              onChange={(e) => setNomCompetitionId(e.target.value)}
+            >
+              <option value="">
+                {(winsData?.competitions?.length ?? 0) === 0
+                  ? "No competitions available"
+                  : "Select Competition"}
+              </option>
+              {(winsData?.competitions ?? []).map((c) => (
+                <option key={c.event_id} value={c.event_id}>
+                  {c.event_code} — {c.title}
+                </option>
+              ))}
+            </select>
+            <select
+              required
+              style={inputStyle}
               value={nomForm.team_id}
               onChange={(e) => setNomForm({ ...nomForm, team_id: e.target.value })}
             >
@@ -1403,13 +2032,23 @@ function CoachWorkspace({
                 </option>
               ))}
             </select>
-            <input
+            <select
               required
-              placeholder="Athlete User ID (IRSSPL-ST-...)"
               style={inputStyle}
               value={nomForm.athlete_user_code}
               onChange={(e) => setNomForm({ ...nomForm, athlete_user_code: e.target.value })}
-            />
+            >
+              <option value="">
+                {assignedStudents.length === 0
+                  ? "No students assigned by Admin 1 yet"
+                  : "Select Assigned Student"}
+              </option>
+              {assignedStudents.map((s) => (
+                <option key={s.user_code} value={s.user_code}>
+                  {s.full_name} ({s.user_code})
+                </option>
+              ))}
+            </select>
             <select
               style={inputStyle}
               value={nomForm.roster_role}
@@ -1431,155 +2070,606 @@ function CoachWorkspace({
               Nominate for Team
             </button>
           </form>
-        </div>
-      )}
 
-      {tab === "offline" && (
-        <div style={{ display: "grid", gap: 16 }}>
-          <div style={{ background: "#F3F0E8", padding: 16, borderRadius: 14, display: "grid", gap: 10 }}>
-            <strong>Offline IndexedDB Sync Queue ({offlinePending.length} pending — survives reload)</strong>
-            {offlineCacheSummary && (
-              <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                Cached Offline Snapshot: {offlineCacheSummary}
-              </div>
-            )}
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                style={btnStyle}
-                onClick={() => {
-                  const item: OfflineQueuedOp = {
-                    idempotency_key: `off-${Date.now()}`,
-                    entity_type: "TIMING_SESSION",
-                    payload: {
-                      athlete_user_code: timingMeta.athlete_user_code || "IRSSPL-ST-000001",
-                      session_label: timingMeta.session_label,
-                      distance_m: timingMeta.distance_m,
-                      elapsed_ms: Math.max(1000, Math.round(elapsedMs) || 28500),
-                    },
-                  };
-                  void offlineQueueStore.enqueue(user.user_code, item).then(() => {
-                    setOfflinePending((prev) => [...prev, item]);
-                    setNotice("Queued timing in IndexedDB for offline reload & sync.");
-                  });
-                }}
-              >
-                Queue Current Timing Offline
-              </button>
-              <button
-                type="button"
-                style={{ ...btnStyle, background: "#8B5E34" }}
-                onClick={() => {
-                  void Promise.all(
-                    offlinePending.map((op) =>
-                      comPrvOffApi
-                        .submitSyncOperation(token, {
-                          device_id: "coach-pwa-browser",
-                          ...op,
-                        })
-                        .then(() => offlineQueueStore.remove(user.user_code, op.idempotency_key))
-                    )
-                  )
-                    .then(() => {
-                      setOfflinePending([]);
-                      setNotice("Offline IndexedDB queue synced with server.");
-                      return refreshAll();
-                    })
-                    .catch((err) => setError(err instanceof Error ? err.message : "Sync failed."));
-                }}
-              >
-                Flush Offline Queue to Server
-              </button>
-              <button
-                type="button"
-                style={{ ...btnStyle, background: "#000000" }}
-                onClick={() =>
-                  void comPrvOffApi.syncBootstrap(token).then(async (b) => {
-                    await offlineCacheStore.put(`bootstrap:${user.user_code}`, b);
-                    const msg = `${b.batches.length} batches & ${b.competitions.length} events cached offline`;
-                    setOfflineCacheSummary(msg);
-                    setNotice(`Bootstrapped ${msg}.`);
-                  })
-                }
-              >
-                Refresh Offline Roster Cache
-              </button>
-            </div>
-          </div>
+          {(() => {
+            const studentMap = new Map(assignedStudents.map((s) => [s.user_code, s]));
+            const teamMap = new Map(teams.map((t) => [t.team_id, t]));
+            const monthNames = [
+              "January", "February", "March", "April", "May", "June",
+              "July", "August", "September", "October", "November", "December",
+            ];
+            const allNoms = Object.entries(teamRosters).flatMap(([tid, list]) => {
+              const tm = teamMap.get(tid);
+              return list.map((r) => {
+                const rawDate = r.created_at || new Date().toISOString();
+                const dt = new Date(rawDate);
+                const valid = !Number.isNaN(dt.getTime());
+                const y = valid ? String(dt.getFullYear()) : "Unknown";
+                const m = valid ? String(dt.getMonth() + 1).padStart(2, "0") : "00";
+                const st = studentMap.get(r.athlete_user_code);
+                return {
+                  ...r,
+                  teamName: tm ? `${tm.name} (${tm.category})` : tid,
+                  athleteName: st?.full_name || r.athlete_user_code,
+                  batches: st?.batch_names || [],
+                  dateIso: rawDate,
+                  year: y,
+                  month: m,
+                };
+              });
+            });
 
-          <div style={{ display: "grid", gap: 8 }}>
-            <strong>My Compensation & Coaching Commissions ({earnings.length})</strong>
-            {earnings.map((er) => (
+            const years = Array.from(new Set(allNoms.map((n) => n.year)))
+              .filter((y) => y !== "Unknown")
+              .sort((a, b) => b.localeCompare(a));
+
+            const filteredStudentsForLeague = leagueHistBatch
+              ? assignedStudents.filter(
+                  (s) => !s.batch_names?.length || s.batch_names.includes(leagueHistBatch)
+                )
+              : assignedStudents;
+
+            const filteredNoms = allNoms
+              .filter((n) => {
+                if (leagueHistYear && n.year !== leagueHistYear) return false;
+                if (leagueHistMonth && n.month !== leagueHistMonth) return false;
+                if (leagueHistBatch && n.batches.length > 0 && !n.batches.includes(leagueHistBatch))
+                  return false;
+                if (leagueHistStudent && n.athlete_user_code !== leagueHistStudent) return false;
+                return true;
+              })
+              .sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+
+            const grouped = new Map<string, typeof filteredNoms>();
+            for (const item of filteredNoms) {
+              const mIdx = Number(item.month) - 1;
+              const label =
+                item.year !== "Unknown" && mIdx >= 0 && mIdx < 12
+                  ? `${item.year} · ${monthNames[mIdx]}`
+                  : "Other";
+              const bucket = grouped.get(label) ?? [];
+              bucket.push(item);
+              grouped.set(label, bucket);
+            }
+
+            return (
               <div
-                key={er.expense_id}
-                style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
-              >
-                [{er.period_code}] {er.category} · INR {(er.amount_minor / 100).toFixed(2)} ·{" "}
-                {er.description} ({er.status})
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "byoc" && (
-        <div style={{ display: "grid", gap: 8 }}>
-          {byocList.length === 0 ? (
-            <p style={{ margin: 0, color: "#536060" }}>No BYOC requests assigned to you yet.</p>
-          ) : (
-            byocList.map((b) => (
-              <div
-                key={b.entry_id}
+                className="irsspl-card-clean"
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 10,
-                  padding: "12px 14px",
-                  borderRadius: 12,
-                  background: "#F3F0E8",
+                  background: "#FFFFFF",
+                  border: "1px solid #E2E5E7",
+                  borderRadius: 18,
+                  padding: 18,
+                  display: "grid",
+                  gap: 14,
                 }}
               >
-                <div>
-                  <strong>
-                    {b.event_code} · {b.athlete_user_code} ({b.category})
-                  </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    BYOC Status: <strong>{b.byoc_status}</strong>
-                  </div>
+                <strong style={{ fontSize: "1rem", color: "#101820" }}>
+                  Nomination History by Year & Month ({filteredNoms.length})
+                </strong>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                  <select
+                    style={inputStyle}
+                    value={leagueHistYear}
+                    onChange={(e) => setLeagueHistYear(e.target.value)}
+                  >
+                    <option value="">All Years</option>
+                    {years.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={leagueHistMonth}
+                    onChange={(e) => setLeagueHistMonth(e.target.value)}
+                  >
+                    <option value="">All Months</option>
+                    {monthNames.map((name, idx) => (
+                      <option key={name} value={String(idx + 1).padStart(2, "0")}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={leagueHistBatch}
+                    onChange={(e) => {
+                      setLeagueHistBatch(e.target.value);
+                      setLeagueHistStudent("");
+                    }}
+                  >
+                    <option value="">All Batches</option>
+                    {batches.map((b) => (
+                      <option key={b.batch_id} value={b.name}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={leagueHistStudent}
+                    onChange={(e) => setLeagueHistStudent(e.target.value)}
+                  >
+                    <option value="">All Students</option>
+                    {filteredStudentsForLeague.map((s) => (
+                      <option key={s.user_code} value={s.user_code}>
+                        {s.full_name} ({s.user_code})
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                {b.byoc_status === "PENDING_COACH" && (
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button
-                      type="button"
-                      style={btnStyle}
-                      onClick={() =>
-                        void coachApi
-                          .respondByoc(token, b.entry_id, "COACH_CONFIRMED")
-                          .then(() => refreshAll())
-                      }
-                    >
-                      Confirm BYOC
-                    </button>
-                    <button
-                      type="button"
-                      style={{ ...btnStyle, background: "#F4510B" }}
-                      onClick={() =>
-                        void coachApi
-                          .respondByoc(token, b.entry_id, "DECLINED")
-                          .then(() => refreshAll())
-                      }
-                    >
-                      Decline
-                    </button>
+
+                {filteredNoms.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "0.86rem", color: "#526060" }}>
+                    No nominations found for the selected filters.
+                  </p>
+                ) : (
+                  <div style={{ display: "grid", gap: 14 }}>
+                    {Array.from(grouped.entries()).map(([groupLabel, items]) => (
+                      <div key={groupLabel} style={{ display: "grid", gap: 8 }}>
+                        <strong style={{ fontSize: "0.88rem", color: "#B73700" }}>{groupLabel}</strong>
+                        {items.map((n) => (
+                          <div
+                            key={n.roster_id}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              flexWrap: "wrap",
+                              gap: 8,
+                              padding: "10px 14px",
+                              borderRadius: 12,
+                              background: "#F3F0E8",
+                              fontSize: "0.85rem",
+                            }}
+                          >
+                            <div>
+                              <strong>
+                                {n.athleteName} ({n.athlete_user_code})
+                              </strong>{" "}
+                              — {n.teamName} · Role: <strong>{n.roster_role}</strong>
+                              {n.batches.length > 0 ? ` · ${n.batches.join(", ")}` : ""}
+                              {n.selection_rationale ? ` · ${n.selection_rationale}` : ""}
+                            </div>
+                            <div style={{ fontWeight: 700, color: "#101820" }}>
+                              {n.status} ·{" "}
+                              <span style={{ fontWeight: 500, color: "#526060" }}>
+                                {new Date(n.dateIso).toLocaleDateString()}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
-            ))
-          )}
+            );
+          })()}
         </div>
       )}
+
+      {tab === "offline" && (() => {
+        const pendingInvoices = invoices.filter((i) => i.status === "PENDING");
+        const historyInvoices = invoices.filter((i) => i.status !== "PENDING");
+
+        return (
+        <div style={{ display: "grid", gap: 18 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+              gap: 18,
+              alignItems: "start",
+            }}
+          >
+            {/* Left Side: Pay Box (matching Student Payment Page) */}
+            <div
+              className="irsspl-card-clean"
+              style={{
+                background: "#FFFFFF",
+                border: "1px solid #E2E5E7",
+                borderRadius: 18,
+                padding: 20,
+                display: "grid",
+                gap: 14,
+              }}
+            >
+              <strong style={{ fontSize: "1.08rem", color: "#101820" }}>Pay</strong>
+
+              {pendingInvoices.length === 0 ? (
+                coachMembership?.status !== "ACTIVE" ? (
+                  <div
+                    style={{
+                      padding: "12px 14px",
+                      borderRadius: 12,
+                      background: "#F3F0E8",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <strong>Annual IRSSPL Coach Membership</strong>
+                      <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                        Membership Status: <strong>{coachMembership?.status ?? "PENDING_PAYMENT"}</strong>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={payingInvoiceId === "initiate"}
+                      style={{
+                        ...btnStyle,
+                        opacity: payingInvoiceId === "initiate" ? 0.7 : 1,
+                      }}
+                      onClick={() => {
+                        setError(null);
+                        setPayingInvoiceId("initiate");
+                        void membershipApi
+                          .initiateMembership(token, {})
+                          .then(async (initRes) => {
+                            await refreshAll();
+                            const res = await bilFinSpnApi.createPaymentIntent(token, {
+                              invoice_id: initRes.invoice_id,
+                              method: "UPI",
+                              idempotency_key: `rzp-coach-${initRes.invoice_id}-${Date.now()}`,
+                            });
+                            const gw = res.gateway_order;
+                            if (gw?.provider === "razorpay" && gw.key_id && gw.order_id) {
+                              const loaded = await loadRazorpayScript();
+                              const RazorpayCtor = (
+                                window as unknown as {
+                                  Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+                                }
+                              ).Razorpay;
+                              if (loaded && RazorpayCtor) {
+                                const rzp = new RazorpayCtor({
+                                  key: gw.key_id,
+                                  amount: gw.amount_minor ?? initRes.amount_minor,
+                                  currency: gw.currency ?? initRes.currency,
+                                  name: "IRSSPL",
+                                  description: `Coach Membership (${initRes.invoice_number})`,
+                                  order_id: gw.order_id,
+                                  prefill: {
+                                    name: user.full_name,
+                                    email: user.email ?? undefined,
+                                  },
+                                  theme: { color: "#F4510B" },
+                                  handler: (response: {
+                                    razorpay_order_id: string;
+                                    razorpay_payment_id: string;
+                                    razorpay_signature: string;
+                                  }) => {
+                                    void bilFinSpnApi
+                                      .verifyRazorpayPayment(token, {
+                                        transaction_ref: res.transaction_ref,
+                                        razorpay_order_id: response.razorpay_order_id,
+                                        razorpay_payment_id: response.razorpay_payment_id,
+                                        razorpay_signature: response.razorpay_signature,
+                                      })
+                                      .then(() => {
+                                        setActiveGatewayOrder(null);
+                                        setNotice("Payment verified! Your membership & invoice are now updated.");
+                                        return refreshAll();
+                                      })
+                                      .catch((err) =>
+                                        setError(
+                                          err instanceof Error
+                                            ? err.message
+                                            : "Payment verification failed."
+                                        )
+                                      );
+                                  },
+                                });
+                                rzp.open();
+                                return;
+                              }
+                            }
+                            setActiveGatewayOrder({
+                              transaction_ref: res.transaction_ref,
+                              invoice_id: initRes.invoice_id,
+                              provider: gw?.provider ?? "upi-sandbox",
+                              order_id: gw?.order_id,
+                              key_id: gw?.key_id,
+                              upi_uri: gw?.upi_uri,
+                              amount_minor: gw?.amount_minor ?? initRes.amount_minor,
+                              currency: gw?.currency ?? initRes.currency,
+                            });
+                            setNotice(
+                              gw?.provider === "razorpay"
+                                ? `Razorpay Order created (${res.transaction_ref}).`
+                                : `Invoice ${initRes.invoice_number} & Sandbox Order created (${res.transaction_ref}). Configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET to launch Razorpay Checkout.`
+                            );
+                          })
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Payment initiation failed.")
+                          )
+                          .finally(() => setPayingInvoiceId(null));
+                      }}
+                    >
+                      {payingInvoiceId === "initiate" ? "Opening Checkout..." : "Pay with Razorpay"}
+                    </button>
+                  </div>
+                ) : (
+                  <p style={{ margin: 0, color: "#536060", fontSize: "0.9rem" }}>
+                    No pending dues to pay.
+                  </p>
+                )
+              ) : (
+                pendingInvoices.map((inv) => (
+                  <div
+                    key={inv.invoice_id}
+                    style={{
+                      padding: "12px 14px",
+                      borderRadius: 12,
+                      background: "#F3F0E8",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <strong>
+                        {inv.invoice_number} — {inv.description}
+                      </strong>
+                      <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                        {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
+                        <strong>{inv.status}</strong>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={payingInvoiceId === inv.invoice_id}
+                      style={{
+                        ...btnStyle,
+                        opacity: payingInvoiceId === inv.invoice_id ? 0.7 : 1,
+                      }}
+                      onClick={() => {
+                        setError(null);
+                        setPayingInvoiceId(inv.invoice_id);
+                        void bilFinSpnApi
+                          .createPaymentIntent(token, {
+                            invoice_id: inv.invoice_id,
+                            method: "UPI",
+                            idempotency_key: `rzp-coach-${inv.invoice_id}-${Date.now()}`,
+                          })
+                          .then(async (res) => {
+                            const gw = res.gateway_order;
+                            if (gw?.provider === "razorpay" && gw.key_id && gw.order_id) {
+                              const loaded = await loadRazorpayScript();
+                              const RazorpayCtor = (
+                                window as unknown as {
+                                  Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+                                }
+                              ).Razorpay;
+                              if (loaded && RazorpayCtor) {
+                                const rzp = new RazorpayCtor({
+                                  key: gw.key_id,
+                                  amount: gw.amount_minor ?? inv.amount_minor,
+                                  currency: gw.currency ?? inv.currency,
+                                  name: "IRSSPL",
+                                  description: inv.description || inv.invoice_number,
+                                  order_id: gw.order_id,
+                                  prefill: {
+                                    name: user.full_name,
+                                    email: user.email ?? undefined,
+                                  },
+                                  theme: { color: "#F4510B" },
+                                  handler: (response: {
+                                    razorpay_order_id: string;
+                                    razorpay_payment_id: string;
+                                    razorpay_signature: string;
+                                  }) => {
+                                    void bilFinSpnApi
+                                      .verifyRazorpayPayment(token, {
+                                        transaction_ref: res.transaction_ref,
+                                        razorpay_order_id: response.razorpay_order_id,
+                                        razorpay_payment_id: response.razorpay_payment_id,
+                                        razorpay_signature: response.razorpay_signature,
+                                      })
+                                      .then(() => {
+                                        setActiveGatewayOrder(null);
+                                        setNotice("Payment verified! Your membership & invoice are now updated.");
+                                        return refreshAll();
+                                      })
+                                      .catch((err) =>
+                                        setError(
+                                          err instanceof Error
+                                            ? err.message
+                                            : "Payment verification failed."
+                                        )
+                                      );
+                                  },
+                                });
+                                rzp.open();
+                                return;
+                              }
+                            }
+
+                            setActiveGatewayOrder({
+                              transaction_ref: res.transaction_ref,
+                              invoice_id: inv.invoice_id,
+                              provider: gw?.provider ?? "upi-sandbox",
+                              order_id: gw?.order_id,
+                              key_id: gw?.key_id,
+                              upi_uri: gw?.upi_uri,
+                              amount_minor: gw?.amount_minor ?? inv.amount_minor,
+                              currency: gw?.currency ?? inv.currency,
+                            });
+                            setNotice(
+                              gw?.provider === "razorpay"
+                                ? `Razorpay Order created (${res.transaction_ref}).`
+                                : `Sandbox order created (${res.transaction_ref}). Configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET to launch Razorpay Checkout.`
+                            );
+                          })
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : "Payment intent failed.")
+                          )
+                          .finally(() => setPayingInvoiceId(null));
+                      }}
+                    >
+                      {payingInvoiceId === inv.invoice_id ? "Opening Checkout..." : "Pay with Razorpay"}
+                    </button>
+                  </div>
+                ))
+              )}
+
+              {activeGatewayOrder && (
+                <div
+                  style={{
+                    background: "#FFF0E1",
+                    border: "1px solid rgba(244, 81, 11, 0.35)",
+                    borderRadius: 12,
+                    padding: 16,
+                    display: "grid",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <strong>
+                      Checkout Order · {activeGatewayOrder.currency}{" "}
+                      {(activeGatewayOrder.amount_minor / 100).toFixed(2)}
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => setActiveGatewayOrder(null)}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        color: "#B73700",
+                        cursor: "pointer",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <div style={{ fontSize: "0.84rem", color: "#303B3B" }}>
+                    Provider: <strong>{activeGatewayOrder.provider}</strong> · Ref:{" "}
+                    <code>{activeGatewayOrder.transaction_ref}</code>
+                    {activeGatewayOrder.order_id ? (
+                      <>
+                        {" "}
+                        · Order ID: <code>{activeGatewayOrder.order_id}</code>
+                      </>
+                    ) : null}
+                  </div>
+                  {activeGatewayOrder.upi_uri ? (
+                    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                      <a
+                        href={activeGatewayOrder.upi_uri}
+                        style={{
+                          ...btnStyle,
+                          textDecoration: "none",
+                          display: "inline-block",
+                        }}
+                      >
+                        Open UPI App to Pay
+                      </a>
+                      <code style={{ fontSize: "0.78rem", color: "#303B3B", wordBreak: "break-all" }}>
+                        {activeGatewayOrder.upi_uri}
+                      </code>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: "0.82rem", color: "#303B3B" }}>
+                      Razorpay Order ID <code>{activeGatewayOrder.order_id}</code> ready (Key:{" "}
+                      <code>{activeGatewayOrder.key_id ?? "configured"}</code>). Once paid, webhook
+                      settlement activates your membership automatically.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right Side: Payment History & Commissions (matching Student Payment Page) */}
+            <div
+              className="irsspl-card-clean"
+              style={{
+                background: "#FFFFFF",
+                border: "1px solid #E2E5E7",
+                borderRadius: 18,
+                padding: 20,
+                display: "grid",
+                gap: 12,
+              }}
+            >
+              <strong style={{ fontSize: "1.08rem", color: "#101820" }}>
+                Payment History ({historyInvoices.length})
+              </strong>
+              {historyInvoices.length === 0 ? (
+                <p style={{ margin: 0, color: "#536060", fontSize: "0.9rem" }}>
+                  No completed payments yet.
+                </p>
+              ) : (
+                <div style={{ display: "grid", gap: 8 }}>
+                  {historyInvoices.map((inv) => (
+                    <div
+                      key={inv.invoice_id}
+                      style={{
+                        padding: "12px 14px",
+                        borderRadius: 12,
+                        background: "#F3F0E8",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 8,
+                      }}
+                    >
+                      <div>
+                        <strong>
+                          {inv.invoice_number} — {inv.description}
+                        </strong>
+                        <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                          {inv.currency} {(inv.amount_minor / 100).toFixed(2)}
+                          {inv.payment_ref ? ` · Ref: ${inv.payment_ref}` : ""}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 9999,
+                          fontSize: "0.76rem",
+                          fontWeight: 700,
+                          background: inv.status === "PAID" ? "#DCFCE7" : "#FFF0E1",
+                          color: inv.status === "PAID" ? "#166534" : "#B73700",
+                        }}
+                      >
+                        {inv.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {earnings.length > 0 && (
+                <div style={{ display: "grid", gap: 8, marginTop: 6 }}>
+                  <strong style={{ fontSize: "0.94rem", color: "#101820" }}>
+                    My Compensation & Commissions ({earnings.length})
+                  </strong>
+                  {earnings.map((er) => (
+                    <div
+                      key={er.expense_id}
+                      style={{ padding: "8px 12px", borderRadius: 10, background: "#FAF9F7", border: "1px solid #E2E5E7", fontSize: "0.84rem" }}
+                    >
+                      [{er.period_code}] {er.category} · INR {(er.amount_minor / 100).toFixed(2)} ·{" "}
+                      {er.description} ({er.status})
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        );
+      })()}
+
       {tab === "support" && <SupportTicketPanel token={token} role={user.role} />}
       {tab === "security" && <AccountSecurityPanel user={user} token={token} />}
     </div>

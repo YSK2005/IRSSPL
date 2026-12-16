@@ -24,7 +24,13 @@ from app.models.iam import (
     Person,
     Role,
 )
-from app.models.superadmin import Academy, FeePlan, MasterSetting, RulebookVersion
+from app.models.superadmin import (
+    Academy,
+    FeePlan,
+    FeePlanVersion,
+    MasterSetting,
+    RulebookVersion,
+)
 from app.services.iam_service import ensure_roles_and_permissions, record_audit
 
 router = APIRouter(prefix="/superadmin", tags=["superadmin"])
@@ -45,19 +51,72 @@ class UpdateAcademyStatusRequest(BaseModel):
     status: Literal["ACTIVE", "INACTIVE"]
 
 
+FEE_PLAN_CATEGORIES = Literal[
+    "STUDENT_MEMBERSHIP",
+    "COACH_MEMBERSHIP",
+    "TRAINING_BATCH",
+    "BATCH_TRAINING",
+    "PERSONAL_COACHING",
+    "COMPETITION_ENTRY",
+    "RACE_CATEGORY",
+    "TEAM_REGISTRATION",
+    "EXTERNAL_PARTICIPANT",
+    "EXTERNAL_COACH",
+    "CAMP_WORKSHOP",
+    "PHYSICAL_ID_CARD",
+    "SPONSORSHIP_PACKAGE",
+    "DISCOUNT_SCHOLARSHIP",
+    "LATE_PAYMENT_FEE",
+]
+
+FEE_BILLING_CYCLES = Literal["ANNUAL", "ONE_TIME", "MONTHLY", "PER_EVENT", "PER_SESSION"]
+FEE_PLAN_STATUSES = Literal["DRAFT", "SCHEDULED", "ACTIVE", "INACTIVE", "ARCHIVED"]
+
+
 class CreateFeePlanRequest(BaseModel):
     plan_code: str = Field(min_length=3, max_length=48)
     title: str = Field(min_length=3, max_length=160)
-    applies_to: Literal[
-        "STUDENT_MEMBERSHIP", "COACH_MEMBERSHIP", "COMPETITION_ENTRY", "TRAINING_BATCH"
-    ]
+    applies_to: FEE_PLAN_CATEGORIES
     amount_minor: int = Field(ge=0, le=100_000_000)
     currency: str = Field(default="INR", min_length=3, max_length=8)
-    billing_cycle: Literal["ANNUAL", "ONE_TIME", "MONTHLY"] = "ANNUAL"
+    billing_cycle: FEE_BILLING_CYCLES = "ANNUAL"
+    academy_id: str | None = None
+    batch_id: str | None = None
+    category_code: str | None = Field(default=None, max_length=48)
+    tax_rate_bps: int = Field(default=0, ge=0, le=5000)
+    coach_commission_pct: int = Field(default=0, ge=0, le=100)
+    status: FEE_PLAN_STATUSES = "ACTIVE"
+    effective_from: datetime | None = None
+    effective_to: datetime | None = None
+    notes: str = Field(default="", max_length=255)
 
 
-class ToggleFeePlanRequest(BaseModel):
-    is_active: bool
+class UpdateFeePlanRequest(BaseModel):
+    is_active: bool | None = None
+    title: str | None = Field(default=None, min_length=3, max_length=160)
+    amount_minor: int | None = Field(default=None, ge=0, le=100_000_000)
+    billing_cycle: FEE_BILLING_CYCLES | None = None
+    academy_id: str | None = None
+    clear_academy: bool = False
+    batch_id: str | None = None
+    category_code: str | None = Field(default=None, max_length=48)
+    tax_rate_bps: int | None = Field(default=None, ge=0, le=5000)
+    coach_commission_pct: int | None = Field(default=None, ge=0, le=100)
+    status: FEE_PLAN_STATUSES | None = None
+    effective_from: datetime | None = None
+    effective_to: datetime | None = None
+    clear_effective_to: bool = False
+    notes: str | None = Field(default=None, max_length=255)
+    change_reason: str = Field(default="", max_length=255)
+
+
+ToggleFeePlanRequest = UpdateFeePlanRequest
+
+
+class PricingPoliciesPayload(BaseModel):
+    discounts_scholarships: dict[str, Any] = Field(default_factory=dict)
+    late_payment: dict[str, Any] = Field(default_factory=dict)
+    refund_policy: dict[str, Any] = Field(default_factory=dict)
 
 
 class CreateRulebookRequest(BaseModel):
@@ -274,12 +333,55 @@ def list_admin_accounts(
     return result
 
 
+DEFAULT_PRICING_POLICIES: dict[str, dict[str, Any]] = {
+    "pricing.discounts_scholarships": {
+        "sibling_discount_pct": 10,
+        "merit_scholarship_pct": 25,
+        "early_bird_discount_pct": 10,
+        "max_discount_cap_pct": 50,
+        "require_superadmin_approval_above_pct": 20,
+    },
+    "pricing.late_payment": {
+        "grace_period_days": 7,
+        "late_fee_type": "FIXED",
+        "late_fee_value": 20000,
+        "auto_suspend_after_days": 30,
+    },
+    "pricing.refund_policy": {
+        "full_refund_before_days": 14,
+        "partial_refund_pct": 50,
+        "processing_fee_minor": 10000,
+        "non_refundable_categories": ["PHYSICAL_ID_CARD", "EXTERNAL_PARTICIPANT"],
+        "superadmin_approval_above_minor": 500000,
+    },
+    "pricing.coach_compensation": {
+        "base_batch_commission_pct": 15,
+        "personal_coaching_commission_pct": 70,
+        "payout_cycle": "MONTHLY",
+    },
+}
+
+
+def _resolve_academy_uuid(db: Session, academy_id: str | None) -> Academy | None:
+    if not academy_id:
+        return None
+    try:
+        aid = uuid.UUID(academy_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Academy not found.") from exc
+    academy = db.get(Academy, aid)
+    if academy is None:
+        raise HTTPException(status_code=404, detail="Academy not found.")
+    return academy
+
+
 @router.get("/fee-plans")
 def list_fee_plans(
     _auth: AuthContext = Depends(require_roles("SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(FeePlan).order_by(FeePlan.created_at.desc())).all()
+    academies = {a.academy_id: a for a in db.scalars(select(Academy)).all()}
     return [
         {
             "fee_plan_id": str(f.fee_plan_id),
@@ -289,7 +391,20 @@ def list_fee_plans(
             "amount_minor": f.amount_minor,
             "currency": f.currency,
             "billing_cycle": f.billing_cycle,
+            "academy_id": str(f.academy_id) if f.academy_id else None,
+            "academy_code": academies[f.academy_id].code if f.academy_id in academies else None,
+            "academy_name": academies[f.academy_id].name if f.academy_id in academies else None,
+            "batch_id": str(f.batch_id) if f.batch_id else None,
+            "category_code": f.category_code,
+            "tax_rate_bps": f.tax_rate_bps,
+            "coach_commission_pct": f.coach_commission_pct,
+            "status": f.status,
+            "version": f.version,
+            "effective_from": f.effective_from.isoformat() if f.effective_from else None,
+            "effective_to": f.effective_to.isoformat() if f.effective_to else None,
+            "notes": f.notes or "",
             "is_active": f.is_active,
+            "updated_at": f.updated_at.isoformat() if f.updated_at else None,
         }
         for f in rows
     ]
@@ -308,6 +423,12 @@ def create_fee_plan(
             detail={"code": "DUPLICATE_FEE_PLAN", "message": f"Plan code {plan_code} exists."},
         )
 
+    academy = _resolve_academy_uuid(db, payload.academy_id)
+    eff_from = payload.effective_from or utcnow()
+    eff_status = payload.status
+    if eff_status == "ACTIVE" and payload.effective_from and payload.effective_from > utcnow():
+        eff_status = "SCHEDULED"
+
     plan = FeePlan(
         plan_code=plan_code,
         title=payload.title.strip(),
@@ -315,31 +436,69 @@ def create_fee_plan(
         amount_minor=payload.amount_minor,
         currency=payload.currency.strip().upper(),
         billing_cycle=payload.billing_cycle,
-        is_active=True,
+        academy_id=academy.academy_id if academy else None,
+        batch_id=uuid.UUID(payload.batch_id) if payload.batch_id else None,
+        category_code=payload.category_code.strip().upper() if payload.category_code else None,
+        tax_rate_bps=payload.tax_rate_bps,
+        coach_commission_pct=payload.coach_commission_pct,
+        status=eff_status,
+        version=1,
+        effective_from=eff_from,
+        effective_to=payload.effective_to,
+        notes=payload.notes.strip(),
+        is_active=(eff_status == "ACTIVE"),
         created_by_account_id=auth.account.account_id,
     )
     db.add(plan)
     db.flush()
+    db.add(
+        FeePlanVersion(
+            fee_plan_id=plan.fee_plan_id,
+            version_number=1,
+            amount_minor=plan.amount_minor,
+            tax_rate_bps=plan.tax_rate_bps,
+            currency=plan.currency,
+            billing_cycle=plan.billing_cycle,
+            academy_id=plan.academy_id,
+            batch_id=plan.batch_id,
+            category_code=plan.category_code,
+            effective_from=plan.effective_from,
+            effective_to=plan.effective_to,
+            status=plan.status,
+            change_reason=payload.notes.strip() or "Initial pricing version",
+            approved_by_account_id=auth.account.account_id if eff_status == "ACTIVE" else None,
+            approved_at=utcnow() if eff_status == "ACTIVE" else None,
+            created_by_account_id=auth.account.account_id,
+        )
+    )
     record_audit(
         db,
         actor_account_id=auth.account.account_id,
         action="FEE_PLAN_CREATED",
         entity_type="FEE_PLAN",
         entity_id=str(plan.fee_plan_id),
-        details={"plan_code": plan.plan_code, "amount_minor": plan.amount_minor},
+        details={
+            "plan_code": plan.plan_code,
+            "applies_to": plan.applies_to,
+            "amount_minor": plan.amount_minor,
+            "academy_code": academy.code if academy else "GLOBAL",
+            "effective_from": plan.effective_from.isoformat(),
+        },
     )
     db.commit()
     return {
         "fee_plan_id": str(plan.fee_plan_id),
         "plan_code": plan.plan_code,
         "is_active": plan.is_active,
+        "academy_id": str(plan.academy_id) if plan.academy_id else None,
+        "effective_from": plan.effective_from.isoformat(),
     }
 
 
 @router.patch("/fee-plans/{fee_plan_id}")
 def toggle_fee_plan(
     fee_plan_id: str,
-    payload: ToggleFeePlanRequest,
+    payload: UpdateFeePlanRequest,
     auth: AuthContext = Depends(require_roles("SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -351,17 +510,264 @@ def toggle_fee_plan(
     if plan is None:
         raise HTTPException(status_code=404, detail="Fee plan not found.")
 
-    plan.is_active = payload.is_active
+    changes: dict[str, Any] = {}
+    if payload.is_active is not None:
+        changes["is_active"] = {"from": plan.is_active, "to": payload.is_active}
+        plan.is_active = payload.is_active
+    if payload.title is not None:
+        changes["title"] = payload.title.strip()
+        plan.title = payload.title.strip()
+    if payload.amount_minor is not None:
+        changes["amount_minor"] = {"from": plan.amount_minor, "to": payload.amount_minor}
+        plan.amount_minor = payload.amount_minor
+    if payload.billing_cycle is not None:
+        changes["billing_cycle"] = payload.billing_cycle
+        plan.billing_cycle = payload.billing_cycle
+    if payload.clear_academy:
+        changes["academy_id"] = None
+        plan.academy_id = None
+    elif payload.academy_id is not None:
+        academy = _resolve_academy_uuid(db, payload.academy_id)
+        changes["academy_id"] = str(academy.academy_id) if academy else None
+        plan.academy_id = academy.academy_id if academy else None
+    if payload.effective_from is not None:
+        changes["effective_from"] = payload.effective_from.isoformat()
+        plan.effective_from = payload.effective_from
+    if payload.clear_effective_to:
+        changes["effective_to"] = None
+        plan.effective_to = None
+    elif payload.effective_to is not None:
+        changes["effective_to"] = payload.effective_to.isoformat()
+        plan.effective_to = payload.effective_to
+    if payload.notes is not None:
+        changes["notes"] = payload.notes.strip()
+        plan.notes = payload.notes.strip()
+    if payload.tax_rate_bps is not None:
+        changes["tax_rate_bps"] = payload.tax_rate_bps
+        plan.tax_rate_bps = payload.tax_rate_bps
+    if payload.coach_commission_pct is not None:
+        changes["coach_commission_pct"] = payload.coach_commission_pct
+        plan.coach_commission_pct = payload.coach_commission_pct
+    if payload.category_code is not None:
+        changes["category_code"] = payload.category_code.strip().upper()
+        plan.category_code = payload.category_code.strip().upper()
+    if payload.status is not None:
+        changes["status"] = payload.status
+        plan.status = payload.status
+        plan.is_active = payload.status == "ACTIVE"
+
+    if any(k in changes for k in ("amount_minor", "tax_rate_bps", "effective_from", "status")):
+        plan.version = (plan.version or 1) + 1
+        db.add(
+            FeePlanVersion(
+                fee_plan_id=plan.fee_plan_id,
+                version_number=plan.version,
+                amount_minor=plan.amount_minor,
+                tax_rate_bps=plan.tax_rate_bps,
+                currency=plan.currency,
+                billing_cycle=plan.billing_cycle,
+                academy_id=plan.academy_id,
+                batch_id=plan.batch_id,
+                category_code=plan.category_code,
+                effective_from=plan.effective_from,
+                effective_to=plan.effective_to,
+                status=plan.status,
+                change_reason=payload.change_reason.strip() or payload.notes or "Price/schedule update",
+                approved_by_account_id=auth.account.account_id if plan.status == "ACTIVE" else None,
+                approved_at=utcnow() if plan.status == "ACTIVE" else None,
+                created_by_account_id=auth.account.account_id,
+            )
+        )
+
+    action = "FEE_PLAN_TOGGLED" if list(changes.keys()) == ["is_active"] else "FEE_PLAN_UPDATED"
     record_audit(
         db,
         actor_account_id=auth.account.account_id,
-        action="FEE_PLAN_TOGGLED",
+        action=action,
         entity_type="FEE_PLAN",
         entity_id=str(plan.fee_plan_id),
-        details={"is_active": payload.is_active},
+        details=changes,
     )
     db.commit()
-    return {"fee_plan_id": str(plan.fee_plan_id), "is_active": plan.is_active}
+    return {
+        "fee_plan_id": str(plan.fee_plan_id),
+        "is_active": plan.is_active,
+        "status": plan.status,
+        "version": plan.version,
+        "amount_minor": plan.amount_minor,
+        "effective_from": plan.effective_from.isoformat() if plan.effective_from else None,
+        "effective_to": plan.effective_to.isoformat() if plan.effective_to else None,
+    }
+
+
+@router.get("/fee-plans/{fee_plan_id}/versions")
+def list_fee_plan_versions(
+    fee_plan_id: str,
+    _auth: AuthContext = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    try:
+        fid = uuid.UUID(fee_plan_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Fee plan not found.") from exc
+    rows = db.scalars(
+        select(FeePlanVersion)
+        .where(FeePlanVersion.fee_plan_id == fid)
+        .order_by(FeePlanVersion.version_number.asc())
+    ).all()
+    out: list[dict[str, Any]] = []
+    prev_amount: int | None = None
+    for v in rows:
+        delta = (v.amount_minor - prev_amount) if prev_amount is not None else 0
+        out.append(
+            {
+                "version_id": str(v.version_id),
+                "version_number": v.version_number,
+                "amount_minor": v.amount_minor,
+                "previous_amount_minor": prev_amount,
+                "delta_minor": delta,
+                "tax_rate_bps": v.tax_rate_bps,
+                "currency": v.currency,
+                "billing_cycle": v.billing_cycle,
+                "status": v.status,
+                "effective_from": v.effective_from.isoformat(),
+                "effective_to": v.effective_to.isoformat() if v.effective_to else None,
+                "change_reason": v.change_reason,
+                "approved_at": v.approved_at.isoformat() if v.approved_at else None,
+                "created_at": v.created_at.isoformat(),
+            }
+        )
+        prev_amount = v.amount_minor
+    return out
+
+
+@router.post("/fee-plans/{fee_plan_id}/publish")
+def publish_fee_plan(
+    fee_plan_id: str,
+    auth: AuthContext = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        fid = uuid.UUID(fee_plan_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Fee plan not found.") from exc
+    plan = db.get(FeePlan, fid)
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Fee plan not found.")
+    plan.status = "ACTIVE"
+    plan.is_active = True
+    plan.version = (plan.version or 1) + 1
+    now = utcnow()
+    db.add(
+        FeePlanVersion(
+            fee_plan_id=plan.fee_plan_id,
+            version_number=plan.version,
+            amount_minor=plan.amount_minor,
+            tax_rate_bps=plan.tax_rate_bps,
+            currency=plan.currency,
+            billing_cycle=plan.billing_cycle,
+            academy_id=plan.academy_id,
+            batch_id=plan.batch_id,
+            category_code=plan.category_code,
+            effective_from=plan.effective_from,
+            effective_to=plan.effective_to,
+            status="ACTIVE",
+            change_reason="Published by Super Admin",
+            approved_by_account_id=auth.account.account_id,
+            approved_at=now,
+            created_by_account_id=auth.account.account_id,
+        )
+    )
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="FEE_PLAN_PUBLISHED",
+        entity_type="FEE_PLAN",
+        entity_id=str(plan.fee_plan_id),
+        details={"plan_code": plan.plan_code, "version": plan.version, "amount_minor": plan.amount_minor},
+    )
+    db.commit()
+    return {"fee_plan_id": str(plan.fee_plan_id), "status": plan.status, "version": plan.version}
+
+
+@router.get("/pricing-policies")
+def get_pricing_policies(
+    _auth: AuthContext = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    rows = {
+        s.setting_key: s.setting_value
+        for s in db.scalars(
+            select(MasterSetting).where(
+                MasterSetting.setting_key.in_(list(DEFAULT_PRICING_POLICIES.keys()))
+            )
+        ).all()
+    }
+    return {
+        "discounts_scholarships": {
+            **DEFAULT_PRICING_POLICIES["pricing.discounts_scholarships"],
+            **rows.get("pricing.discounts_scholarships", {}),
+        },
+        "late_payment": {
+            **DEFAULT_PRICING_POLICIES["pricing.late_payment"],
+            **rows.get("pricing.late_payment", {}),
+        },
+        "refund_policy": {
+            **DEFAULT_PRICING_POLICIES["pricing.refund_policy"],
+            **rows.get("pricing.refund_policy", {}),
+        },
+    }
+
+
+@router.put("/pricing-policies")
+def update_pricing_policies(
+    payload: PricingPoliciesPayload,
+    auth: AuthContext = Depends(require_roles("SUPER_ADMIN")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    mapping = {
+        "pricing.discounts_scholarships": (
+            payload.discounts_scholarships,
+            "Discounts & scholarship rules (sibling, merit, early-bird, caps)",
+        ),
+        "pricing.late_payment": (
+            payload.late_payment,
+            "Late payment grace period, charges, and suspension rules",
+        ),
+        "pricing.refund_policy": (
+            payload.refund_policy,
+            "Refund windows, processing fees, and non-refundable categories",
+        ),
+    }
+    for key, (val, desc) in mapping.items():
+        if not val:
+            continue
+        merged = {**DEFAULT_PRICING_POLICIES[key], **val}
+        existing = db.get(MasterSetting, key)
+        if existing is None:
+            db.add(
+                MasterSetting(
+                    setting_key=key,
+                    setting_value=merged,
+                    description=desc,
+                    updated_by_account_id=auth.account.account_id,
+                )
+            )
+        else:
+            existing.setting_value = merged
+            existing.description = desc
+            existing.updated_by_account_id = auth.account.account_id
+
+    record_audit(
+        db,
+        actor_account_id=auth.account.account_id,
+        action="PRICING_POLICIES_UPDATED",
+        entity_type="MASTER_SETTING",
+        entity_id="pricing.*",
+        details=payload.model_dump(),
+    )
+    db.commit()
+    return get_pricing_policies(_auth=auth, db=db)
 
 
 @router.get("/rulebooks")

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  accountSecurityApi,
   getPortalUrl,
   loginWithUserCode,
   verifyMfaCode,
@@ -20,6 +19,12 @@ function roleToPortalUrl(role: UserRole, accessToken?: string | null): string {
     case "COACH":
       base = getPortalUrl("coach");
       break;
+    case "ADMIN":
+      base = getPortalUrl("admin");
+      break;
+    case "SUPER_ADMIN":
+      base = getPortalUrl("superadmin");
+      break;
     default:
       base = "/";
   }
@@ -29,41 +34,52 @@ function roleToPortalUrl(role: UserRole, accessToken?: string | null): string {
   return base;
 }
 
+const pillInputWrapStyle: React.CSSProperties = {
+  position: "relative",
+  display: "flex",
+  alignItems: "center",
+  width: "100%",
+};
+
 const pillInputStyle: React.CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
-  padding: "12px 18px",
+  padding: "15px 48px 15px 48px",
   borderRadius: 9999,
   border: "1px solid #DDDCD5",
   background: "#F3F0E8",
   color: "#303B3B",
-  fontSize: "0.92rem",
+  fontSize: "1.06rem",
+  outline: "none",
 };
 
 const pillBtnStyle: React.CSSProperties = {
   width: "100%",
-  padding: "12px 18px",
+  padding: "15px 22px",
   borderRadius: 9999,
   border: "none",
-  background: "#F4510B", color: "#000000",
+  background: "#F4510B",
+  color: "#FFFFFF",
   fontWeight: 700,
-  fontSize: "0.94rem",
+  fontSize: "1.08rem",
   cursor: "pointer",
 };
 
 export default function PublicLoginPage() {
   const [userCode, setUserCode] = useState("");
   const [password, setPassword] = useState("");
-  const [loginMode, setLoginMode] = useState<"member" | "external_coach">("member");
-  const [extCode, setExtCode] = useState("");
-  const [extEmail, setExtEmail] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
-  const [verifiedRole, setVerifiedRole] = useState<UserRole | null>(null);
-  const [verifiedCode, setVerifiedCode] = useState<string | null>(null);
-  const [verifiedToken, setVerifiedToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function completeLoginRedirect(role: UserRole, accessToken: string) {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(`irsspl_token_${role.toLowerCase()}`, accessToken);
+      window.location.href = roleToPortalUrl(role, accessToken);
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -71,19 +87,13 @@ export default function PublicLoginPage() {
     setLoading(true);
     try {
       const res = await loginWithUserCode(userCode, password);
-      if (res.role !== "STUDENT" && res.role !== "COACH") {
-        setError("Please sign in with a Student or Coach User ID on Member Login.");
-        return;
-      }
       if (res.mfa_required) {
         setPendingToken(res.access_token);
       } else {
-        setVerifiedRole(res.role);
-        setVerifiedCode(res.user_code);
-        setVerifiedToken(res.access_token);
+        completeLoginRedirect(res.role, res.access_token);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-in failed.");
+      setError(err instanceof Error ? err.message : "Invalid credentials.");
     } finally {
       setLoading(false);
     }
@@ -97,9 +107,7 @@ export default function PublicLoginPage() {
     try {
       const res = await verifyMfaCode(pendingToken, mfaCode);
       setPendingToken(null);
-      setVerifiedRole(res.role);
-      setVerifiedCode(res.user_code);
-      setVerifiedToken(res.access_token);
+      completeLoginRedirect(res.role, res.access_token);
     } catch (err) {
       setError(err instanceof Error ? err.message : "MFA verification failed.");
     } finally {
@@ -110,134 +118,105 @@ export default function PublicLoginPage() {
   return (
     <div
       style={{
+        position: "relative",
         minHeight: "100vh",
+        overflow: "hidden",
+        background:
+          "radial-gradient(circle at 8% 8%, rgba(244, 81, 11, 0.16) 0%, transparent 38%), linear-gradient(145deg, #2B3737 0%, #172324 100%)",
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+        alignItems: "center",
         fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
       }}
     >
-      {/* Left Half: Centered IRSSPL Logo on Sage Grid */}
+      {/* Subtle full-screen curved track decorative arcs */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          pointerEvents: "none",
+        }}
+      >
+        <circle cx="80" cy="40" r="280" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1.5" />
+        <path
+          d="M 280 900 Q 540 520 960 410"
+          fill="none"
+          stroke="rgba(255,255,255,0.07)"
+          strokeWidth="1.5"
+        />
+        <circle cx="1360" cy="840" r="170" fill="none" stroke="rgba(244, 81, 11, 0.25)" strokeWidth="1.5" />
+        <circle cx="1360" cy="840" r="220" fill="none" stroke="rgba(244, 81, 11, 0.14)" strokeWidth="1.5" />
+      </svg>
+
+      <Link
+        href="/"
+        style={{
+          position: "absolute",
+          top: 22,
+          left: 26,
+          zIndex: 2,
+          fontSize: "0.86rem",
+          fontWeight: 700,
+          color: "#F3F0E8",
+          textDecoration: "none",
+          opacity: 0.88,
+        }}
+      >
+        &larr; Back to Home
+      </Link>
+
+      {/* Left Side: IRSSPL Brand Logo */}
       <div
         style={{
           position: "relative",
-          backgroundColor: "#ffffff",
-          backgroundImage:
-            "linear-gradient(to right, #DDDCD5 1px, transparent 1px), linear-gradient(to bottom, #DDDCD5 1px, transparent 1px)",
-          backgroundSize: "72px 72px",
+          zIndex: 1,
           display: "flex",
-          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          padding: "48px 32px",
-          gap: 18,
+          padding: "56px 32px 24px",
         }}
       >
-        <Link
-          href="/"
-          style={{
-            position: "absolute",
-            top: 22,
-            left: 24,
-            fontSize: "0.86rem",
-            fontWeight: 700,
-            color: "#303B3B",
-            textDecoration: "none",
-          }}
-        >
-          â† Back to Home
-        </Link>
-
-        <IrssplBrandLogo width={340} />
+        <IrssplBrandLogo width={450} variant="dark" />
       </div>
 
-      {/* Right Half: Colored Panel with Centered White Sign-In Card */}
+      {/* Right Side: Centered White Sign-In Card */}
       <div
         style={{
           position: "relative",
-          overflow: "hidden",
-          backgroundColor: "#303B3B",
+          zIndex: 1,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          padding: "48px 24px",
+          padding: "32px 24px 48px",
         }}
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 320 320"
-          style={{
-            position: "absolute",
-            right: -70,
-            bottom: -70,
-            width: 300,
-            height: 300,
-            pointerEvents: "none",
-            opacity: 0.22,
-          }}
-        >
-          <circle cx="180" cy="180" r="110" fill="none" stroke="#F4510B" strokeWidth="1.5" />
-          <circle cx="180" cy="180" r="145" fill="none" stroke="#F4510B" strokeWidth="1.5" />
-        </svg>
-
         <div
           style={{
-            position: "relative",
-            zIndex: 1,
             width: "100%",
-            maxWidth: 400,
+            maxWidth: 500,
             backgroundColor: "#FFFFFF",
-            borderRadius: 18,
-            padding: "34px 30px",
-            boxShadow: "0 20px 50px rgba(26, 6, 12, 0.28)",
+            borderRadius: 24,
+            padding: "50px 40px",
+            boxShadow: "0 24px 60px rgba(0, 0, 0, 0.35)",
             color: "#303B3B",
           }}
         >
-          <h1 style={{ margin: "0 0 6px", fontSize: "1.55rem", fontWeight: 800 }}>Hello!</h1>
-          <p style={{ margin: "0 0 14px", fontSize: "0.9rem", color: "#536060" }}>
-            Sign in with your IRSSPL User ID, Google account, or verified External Coach pass.
-          </p>
-          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMode("member");
-                setError(null);
-              }}
-              style={{
-                flex: 1,
-                padding: "8px 10px",
-                borderRadius: 9999,
-                border: "1px solid #DDDCD5",
-                background: loginMode === "member" ? "#F4510B" : "#F3F0E8",
-                color: loginMode === "member" ? "#ffffff" : "#536060",
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                cursor: "pointer",
-              }}
-            >
-              Student / Coach
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMode("external_coach");
-                setError(null);
-              }}
-              style={{
-                flex: 1,
-                padding: "8px 10px",
-                borderRadius: 9999,
-                border: "1px solid #DDDCD5",
-                background: loginMode === "external_coach" ? "#F4510B" : "#F3F0E8",
-                color: loginMode === "external_coach" ? "#ffffff" : "#536060",
-                fontWeight: 700,
-                fontSize: "0.8rem",
-                cursor: "pointer",
-              }}
-            >
-              External Coach Pass
-            </button>
-          </div>
+          <h1
+            style={{
+              margin: "0 0 32px",
+              fontSize: "2.25rem",
+              fontWeight: 800,
+              textAlign: "center",
+              color: "#303B3B",
+            }}
+          >
+            Sign In
+          </h1>
 
           {error && (
             <div
@@ -256,31 +235,15 @@ export default function PublicLoginPage() {
             </div>
           )}
 
-          {verifiedRole ? (
-            <div style={{ display: "grid", gap: 12 }}>
-              <p style={{ color: "#22543D", fontWeight: 700, margin: 0 }}>
-                Verified {verifiedCode} ({verifiedRole})
-              </p>
-              <a
-                href={roleToPortalUrl(verifiedRole, verifiedToken)}
-                style={{
-                  ...pillBtnStyle,
-                  display: "block",
-                  textAlign: "center",
-                  textDecoration: "none",
-                  boxSizing: "border-box",
-                }}
-              >
-                Open {verifiedRole} Portal →
-              </a>
-            </div>
-          ) : pendingToken ? (
-            <form onSubmit={handleMfa} style={{ display: "grid", gap: 12 }}>
+          {pendingToken ? (
+            <form onSubmit={handleMfa} style={{ display: "grid", gap: 14 }}>
               <input
-                id="login-mfa"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
                 required
-                style={pillInputStyle}
-                placeholder="6-digit TOTP Authenticator Code"
+                placeholder="6-digit MFA code"
+                style={{ ...pillInputStyle, padding: "12px 18px" }}
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
               />
@@ -288,119 +251,154 @@ export default function PublicLoginPage() {
                 {loading ? "Verifying..." : "Verify MFA"}
               </button>
             </form>
-          ) : loginMode === "external_coach" ? (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setError(null);
-                setLoading(true);
-                try {
-                  const res = await accountSecurityApi.loginExternalCoach({
-                    accreditation_code: extCode.trim(),
-                    email: extEmail.trim(),
-                  });
-                  setVerifiedRole(res.role);
-                  setVerifiedCode(res.user_code);
-                  setVerifiedToken(res.access_token);
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : "External coach sign-in failed.");
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              style={{ display: "grid", gap: 12 }}
-            >
-              <input
-                required
-                style={pillInputStyle}
-                placeholder="Accreditation Code (e.g. EXT-CO-XXXXXX)"
-                value={extCode}
-                onChange={(e) => setExtCode(e.target.value)}
-              />
-              <input
-                type="email"
-                required
-                style={pillInputStyle}
-                placeholder="Registered Email"
-                value={extEmail}
-                onChange={(e) => setExtEmail(e.target.value)}
-              />
-              <button type="submit" disabled={loading} style={pillBtnStyle}>
-                {loading ? "Verifying Accreditation..." : "Open Restricted Coach Portal"}
-              </button>
-            </form>
           ) : (
-            <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
-              <input
-                id="login-user-code"
-                required
-                style={pillInputStyle}
-                placeholder="User ID or Email (e.g. IRSSPL-ST-000001)"
-                value={userCode}
-                onChange={(e) => setUserCode(e.target.value)}
-              />
-              <input
-                id="login-password"
-                type="password"
-                required
-                style={pillInputStyle}
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <button type="submit" disabled={loading} style={{ ...pillBtnStyle, marginTop: 4 }}>
-                {loading ? "Signing in..." : "Login"}
+            <form onSubmit={handleLogin} style={{ display: "grid", gap: 18 }}>
+              <div style={pillInputWrapStyle}>
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#526060"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ position: "absolute", left: 16, pointerEvents: "none" }}
+                >
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                <input
+                  type="text"
+                  required
+                  aria-label="User ID or Email"
+                  placeholder="User ID or Email"
+                  style={pillInputStyle}
+                  value={userCode}
+                  onChange={(e) => setUserCode(e.target.value)}
+                />
+              </div>
+
+              <div style={pillInputWrapStyle}>
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#526060"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ position: "absolute", left: 16, pointerEvents: "none" }}
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  aria-label="Password"
+                  placeholder="Password"
+                  style={pillInputStyle}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  style={{
+                    position: "absolute",
+                    right: 14,
+                    background: "none",
+                    border: "none",
+                    padding: 4,
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    color: "#526060",
+                  }}
+                >
+                  {showPassword ? (
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+
+              <button type="submit" disabled={loading} style={pillBtnStyle}>
+                {loading ? "Signing In..." : "Login"}
               </button>
+
+              <GoogleSignInControl
+                mode="login"
+                buttonLabel="Continue with Google"
+                onSuccessLogin={(res) => {
+                  setError(null);
+                  if (res.role !== "STUDENT" && res.role !== "COACH") {
+                    setError("Admins and Super Admins must sign in with User ID and password.");
+                    return;
+                  }
+                  if (res.mfa_required) {
+                    setPendingToken(res.access_token);
+                  } else {
+                    completeLoginRedirect(res.role, res.access_token);
+                  }
+                }}
+                onError={(msg) => setError(msg)}
+              />
 
               <div
                 style={{
-                  borderTop: "1px solid #DDDCD5",
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  gap: 16,
                   paddingTop: 12,
-                  marginTop: 4,
-                  display: "grid",
-                  gap: 10,
+                  fontSize: "0.96rem",
                 }}
               >
-                <GoogleSignInControl
-                  mode="login"
-                  buttonLabel="Continue with Google"
-                  onSuccessLogin={(res) => {
-                    setError(null);
-                    if (res.role !== "STUDENT" && res.role !== "COACH") {
-                      setError("Please sign in with a Student or Coach Google account on Member Login.");
-                      return;
-                    }
-                    if (res.mfa_required) {
-                      setPendingToken(res.access_token);
-                    } else {
-                      setVerifiedRole(res.role);
-                      setVerifiedCode(res.user_code);
-                      setVerifiedToken(res.access_token);
-                    }
-                  }}
-                  onError={(msg) => setError(msg)}
-                />
-                <div style={{ fontSize: "0.82rem", color: "#536060", textAlign: "center", display: "grid", gap: 4 }}>
-                  <div>
-                    New here?{" "}
-                    <Link href="/register/student" style={{ color: "#B73700", fontWeight: 700 }}>
-                      Register Student
-                    </Link>{" "}
-                    ·{" "}
-                    <Link href="/register/coach" style={{ color: "#B73700", fontWeight: 700 }}>
-                      Register Coach
-                    </Link>
-                  </div>
-                  <div>
-                    <Link href="/recover" style={{ color: "#B73700", fontWeight: 700 }}>
-                      Forgot Password?
-                    </Link>{" "}
-                    ·{" "}
-                    <Link href="/register/status" style={{ color: "#B73700", fontWeight: 700 }}>
-                      Application Status
-                    </Link>
-                  </div>
-                </div>
+                <Link
+                  href="/register"
+                  style={{ color: "#F4510B", fontWeight: 700, textDecoration: "none" }}
+                >
+                  Create Account
+                </Link>
+                <span style={{ color: "#E5E7EB" }}>|</span>
+                <Link
+                  href="/recover"
+                  style={{ color: "#F4510B", fontWeight: 700, textDecoration: "none" }}
+                >
+                  Forgot Password
+                </Link>
               </div>
             </form>
           )}
@@ -409,5 +407,3 @@ export default function PublicLoginPage() {
     </div>
   );
 }
-
-

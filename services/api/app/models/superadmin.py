@@ -45,7 +45,65 @@ class FeePlan(Base):
     amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
     billing_cycle: Mapped[str] = mapped_column(String(24), nullable=False, default="ANNUAL")
+    academy_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("academies.academy_id"), nullable=True
+    )
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("batches.batch_id"), nullable=True
+    )
+    category_code: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    tax_rate_bps: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    coach_commission_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="ACTIVE")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    effective_from: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    effective_to: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    notes: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by_account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class FeePlanVersion(Base):
+    __tablename__ = "fee_plan_versions"
+
+    version_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    fee_plan_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("fee_plans.fee_plan_id"), nullable=False, index=True
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)
+    tax_rate_bps: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
+    billing_cycle: Mapped[str] = mapped_column(String(24), nullable=False, default="ANNUAL")
+    academy_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("academies.academy_id"), nullable=True
+    )
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("batches.batch_id"), nullable=True
+    )
+    category_code: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    effective_from: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="ACTIVE")
+    change_reason: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    approved_by_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("account.account_id"), nullable=True
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by_account_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("account.account_id"), nullable=False
     )

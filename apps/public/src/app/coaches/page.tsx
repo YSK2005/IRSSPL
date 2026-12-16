@@ -69,21 +69,21 @@ export default function PublicCoachesPage() {
         >
           {filtered.map((coach) => (
             <div key={coach.user_code} style={cardStyle}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#7B2D41" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#B73700" }}>
                 {coach.user_code}
               </div>
-              <h2 style={{ margin: "4px 0 6px", fontSize: 19 }}>{coach.full_name}</h2>
-              <div style={{ fontSize: 14, color: "#4A3A40", marginBottom: 10 }}>
+              <h2 style={{ margin: "4px 0 6px", fontSize: 19, color: "#101820" }}>{coach.full_name}</h2>
+              <div style={{ fontSize: 14, color: "#526060", marginBottom: 10 }}>
                 <strong>Specialty:</strong> {coach.specialty}
                 {coach.experience_years !== null ? ` · ${coach.experience_years} yrs exp.` : ""}
               </div>
               {coach.academy_preference && (
-                <div style={{ fontSize: 13.5, color: "#5C4B51", marginBottom: 4 }}>
+                <div style={{ fontSize: 13.5, color: "#526060", marginBottom: 4 }}>
                   <strong>Academy:</strong> {coach.academy_preference}
                 </div>
               )}
               {coach.education && (
-                <div style={{ fontSize: 13.5, color: "#5C4B51", marginBottom: 4 }}>
+                <div style={{ fontSize: 13.5, color: "#526060", marginBottom: 4 }}>
                   <strong>Qualification:</strong> {coach.education}
                 </div>
               )}

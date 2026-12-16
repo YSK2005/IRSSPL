@@ -79,12 +79,7 @@ def _load_auth_context(
         )
 
     role_code = account.role.role_code
-    if (
-        not allow_unverified_mfa
-        and account.mfa_enabled
-        and role_code not in {"ADMIN", "SUPER_ADMIN"}
-        and not session.mfa_verified
-    ):
+    if not allow_unverified_mfa and account.mfa_enabled and not session.mfa_verified:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "MFA_REQUIRED", "message": "Account requires MFA verification"},
@@ -148,6 +143,23 @@ def require_permission(permission_code: str):
                 detail={
                     "code": "PERMISSION_DENIED",
                     "message": f"Missing required permission: {permission_code}",
+                },
+            )
+        return auth
+
+    return _checker
+
+
+def require_any_permission(*permission_codes: str):
+    def _checker(auth: AuthContext = Depends(get_current_auth)) -> AuthContext:
+        if auth.role_code == "SUPER_ADMIN":
+            return auth
+        if not any(code in auth.permissions for code in permission_codes):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "PERMISSION_DENIED",
+                    "message": f"Missing one of required permissions: {', '.join(permission_codes)}",
                 },
             )
         return auth

@@ -21,3 +21,16 @@
 - **Coach Assignment Scope (`P1-05`)**: Internal coaches can read/write attendance, timings, and assessments strictly for athletes in their assigned `Batch`, `CoachAssignment`, `PersonalCoachingAssignment`, or active BYOC `EventEntry` (`403 COACH_SCOPE_FORBIDDEN`).
 - **External Coach Restricted Mode (`7.17`)**: `EXTERNAL_EVENT` / `EXT-CO-*` coaches can access only `/coach/overview`, their BYOC confirmations, and event check-ins for themselves or associated competition athletes (`403 EXTERNAL_COACH_RESTRICTED` on internal routes & official timing).
 - **Billing & Payment Ownership (`P1-07`)**: `STUDENT` and `COACH` users may only initiate payment intents, offline proofs, or refund requests for invoices matching their `user_code`, `person_email`, or verified `GuardianLink` ward (`403 INVOICE_ACCESS_DENIED`).
+
+
+---
+
+## 2026-12-15 — Updated 4-Admin Responsibility Group & Granular RBAC Registry
+
+- **4 Default Responsibility Groups**:
+  1. `ADMIN_1_ACADEMY_MEMBERSHIP` (Admin 1 — Academy & Membership)
+  2. `ADMIN_2_COMPETITION_LEAGUE` (Admin 2 — Competition & League)
+  3. `ADMIN_3_FINANCE_ACCOUNTING` (Admin 3 — Finance & Accounting)
+  4. `ADMIN_4_BUSINESS_SUPPORT_COMPLIANCE` (Admin 4 — Business, Support & Compliance)
+- **Granular Permissions**: Expanded `DEFAULT_PERMISSIONS` in `services/api/app/services/iam_service.py` across Admin 1–4, Common Admin (`admin.dashboard.read`, `admin.tasks.read_assigned`, `admin.tasks.update_assigned`, `admin.tasks.escalate`, `notifications.read_own`, `account.settings.manage_own`), and Exclusive Super Admin (`admins.*`, `pricing.*`, `academy.create`, `rules.configure`, `finance.policy.manage`, `finance.critical.approve`, `results.critical.approve`, `sponsors.agreements.approve`).
+- **Session Revocation & MFA**: `PUT /api/v1/admin/accounts/{account_id}/permissions` and `PUT /api/v1/admin/accounts/{account_id}/groups` immediately revoke active `AccountSession` rows. `deps.py` enforces MFA for all roles when `mfa_enabled=True`.

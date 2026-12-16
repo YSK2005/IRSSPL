@@ -296,20 +296,29 @@ export interface StudentRegistrationPayload {
   blood_group: string;
   mobile: string;
   address: string;
+  city?: string;
+  district?: string;
+  state?: string;
   pin_code: string;
   academy_preference?: string;
   skate_type?: "QUAD" | "INLINE";
   skill_level?: string;
+  previous_experience?: string;
+  previous_achievements?: string;
   emergency_contact_name: string;
   emergency_contact_phone: string;
   medical_notes?: string;
+  allergies?: string;
   fitness_declared: boolean;
   media_consent: boolean;
+  terms_accepted?: boolean;
+  privacy_accepted?: boolean;
   guardian_name?: string;
   guardian_email?: string;
   guardian_relationship?: string;
   guardian_consent_verified: boolean;
   aadhaar_number?: string;
+  identity_verification_status?: "SKIPPED" | "NOT_VERIFIED" | "PENDING" | "VERIFIED";
   google_id_token?: string;
   google_subject?: string;
   password?: string;
@@ -325,16 +334,28 @@ export interface CoachRegistrationPayload {
   blood_group?: string;
   mobile: string;
   address: string;
+  city?: string;
+  district?: string;
+  state?: string;
   pin_code: string;
   academy_preference?: string;
+  skate_type?: "QUAD" | "INLINE";
   coach_experience_years: number;
   coach_specialty: string;
   coach_education?: string;
   coach_certifications?: string;
   coach_prior_academy?: string;
+  previous_achievements?: string;
   coach_references?: string;
+  emergency_contact_name?: string;
+  emergency_contact_phone?: string;
+  fitness_declared?: boolean;
   coach_background_consent: boolean;
+  code_of_conduct_accepted?: boolean;
+  terms_accepted?: boolean;
+  privacy_accepted?: boolean;
   aadhaar_number?: string;
+  identity_verification_status?: "SKIPPED" | "NOT_VERIFIED" | "PENDING" | "VERIFIED";
   google_id_token?: string;
   google_subject?: string;
   password?: string;
@@ -448,6 +469,44 @@ export function getPortalUrl(portal: PortalKey): string {
   return routeMap[portal];
 }
 
+export async function checkGoogleRegistration(
+  payload: {
+    id_token?: string;
+    google_subject?: string;
+    email: string;
+    role_code: "STUDENT" | "COACH";
+  },
+  apiBaseUrl = getApiBaseUrl()
+): Promise<{
+  exists: boolean;
+  user_code?: string;
+  role?: string;
+  status?: string;
+  redirect_to?: string;
+  message?: string;
+  email?: string;
+  google_subject?: string | null;
+}> {
+  const res = await fetch(`${apiBaseUrl}/api/v1/registrations/google/check`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function getAadhaarStatus(
+  apiBaseUrl = getApiBaseUrl()
+): Promise<{ available: boolean; provider: string; status: string; message: string }> {
+  const res = await fetch(`${apiBaseUrl}/api/v1/registrations/aadhaar/status`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
 export async function submitStudentRegistration(
   payload: StudentRegistrationPayload,
   apiBaseUrl = getApiBaseUrl()
@@ -514,6 +573,40 @@ export async function uploadCoachCertificate(
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as UploadedCertificateFile;
+}
+
+export interface ParentRegistrationPayload {
+  google_email: string;
+  full_name: string;
+  dob: string;
+  gender: string;
+  mobile: string;
+  address: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  pin_code: string;
+  aadhaar_number?: string;
+  identity_verification_status?: "SKIPPED" | "NOT_VERIFIED" | "PENDING" | "VERIFIED";
+  google_id_token?: string;
+  google_subject?: string;
+  password?: string;
+  terms_accepted?: boolean;
+  privacy_accepted?: boolean;
+  photo_id?: string;
+}
+
+export async function submitParentRegistration(
+  payload: ParentRegistrationPayload,
+  apiBaseUrl = getApiBaseUrl()
+): Promise<RegistrationSubmitResponse> {
+  const res = await fetch(`${apiBaseUrl}/api/v1/registrations/parent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as RegistrationSubmitResponse;
 }
 
 export async function submitCoachRegistration(
@@ -640,7 +733,37 @@ export interface FeePlanItem {
   amount_minor: number;
   currency: string;
   billing_cycle: string;
+  academy_id?: string | null;
+  academy_code?: string | null;
+  academy_name?: string | null;
+  effective_from?: string | null;
+  effective_to?: string | null;
+  notes?: string;
   is_active: boolean;
+  updated_at?: string | null;
+}
+
+export interface PricingPolicies {
+  discounts_scholarships: {
+    sibling_discount_pct: number;
+    merit_scholarship_pct: number;
+    early_bird_discount_pct: number;
+    max_discount_cap_pct: number;
+    require_superadmin_approval_above_pct: number;
+  };
+  late_payment: {
+    grace_period_days: number;
+    late_fee_type: "FIXED" | "PERCENT";
+    late_fee_value: number;
+    auto_suspend_after_days: number;
+  };
+  refund_policy: {
+    full_refund_before_days: number;
+    partial_refund_pct: number;
+    processing_fee_minor: number;
+    non_refundable_categories: string[];
+    superadmin_approval_above_minor: number;
+  };
 }
 
 export interface RulebookItem {
@@ -752,6 +875,10 @@ export const superAdminApi = {
       amount_minor: number;
       currency: string;
       billing_cycle: string;
+      academy_id?: string | null;
+      effective_from?: string | null;
+      effective_to?: string | null;
+      notes?: string;
     }
   ) =>
     authedJson<{ fee_plan_id: string; plan_code: string }>(
@@ -759,12 +886,45 @@ export const superAdminApi = {
       token,
       { method: "POST", body: JSON.stringify(payload) }
     ),
+  updateFeePlan: (
+    token: string,
+    feePlanId: string,
+    payload: {
+      is_active?: boolean;
+      title?: string;
+      amount_minor?: number;
+      billing_cycle?: string;
+      academy_id?: string | null;
+      clear_academy?: boolean;
+      effective_from?: string | null;
+      effective_to?: string | null;
+      clear_effective_to?: boolean;
+      notes?: string;
+    }
+  ) =>
+    authedJson<{
+      fee_plan_id: string;
+      is_active: boolean;
+      amount_minor: number;
+      effective_from?: string | null;
+      effective_to?: string | null;
+    }>(`/api/v1/superadmin/fee-plans/${encodeURIComponent(feePlanId)}`, token, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   toggleFeePlan: (token: string, feePlanId: string, is_active: boolean) =>
     authedJson<{ fee_plan_id: string; is_active: boolean }>(
       `/api/v1/superadmin/fee-plans/${encodeURIComponent(feePlanId)}`,
       token,
       { method: "PATCH", body: JSON.stringify({ is_active }) }
     ),
+  getPricingPolicies: (token: string) =>
+    authedJson<PricingPolicies>("/api/v1/superadmin/pricing-policies", token),
+  updatePricingPolicies: (token: string, payload: Partial<PricingPolicies>) =>
+    authedJson<PricingPolicies>("/api/v1/superadmin/pricing-policies", token, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
   listRulebooks: (token: string) =>
     authedJson<RulebookItem[]>("/api/v1/superadmin/rulebooks", token),
   createRulebook: (
@@ -1097,6 +1257,7 @@ export interface StudentProfileOption {
   user_code: string;
   full_name: string;
   relationship: "SELF" | "WARD";
+  account_type?: "PARENT" | "STUDENT";
 }
 
 export interface StudentProfileDetail {
@@ -1196,8 +1357,16 @@ export interface StudentCompetitionsData {
     event_code: string;
     title: string;
     venue: string;
+    event_tier?: string;
     starts_at: string;
+    ends_at?: string;
+    rule_version_code?: string | null;
     status: string;
+    eligibility?: {
+      eligible: boolean;
+      requirements: string[];
+      blocking_reasons: string[];
+    };
   }>;
   my_entries: Array<{
     entry_id: string;
@@ -1226,6 +1395,35 @@ function withTarget(path: string, targetUserCode?: string): string {
 export const studentApi = {
   listProfiles: (token: string) =>
     authedJson<StudentProfileOption[]>("/api/v1/student/children", token),
+  addChild: (
+    token: string,
+    payload: {
+      full_name: string;
+      dob: string;
+      gender: string;
+      blood_group: string;
+      relationship: string;
+      skate_type: "QUAD" | "INLINE";
+      skill_level: string;
+      academy_preference?: string;
+      emergency_contact_name?: string;
+      emergency_contact_phone?: string;
+      medical_notes?: string;
+      allergies?: string;
+      fitness_declared: boolean;
+      guardian_consent_verified: boolean;
+      media_consent: boolean;
+    }
+  ) =>
+    authedJson<{
+      user_code: string;
+      full_name: string;
+      relationship: string;
+      age: number;
+    }>("/api/v1/student/children", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   profile: (token: string, targetUserCode?: string) =>
     authedJson<StudentProfileDetail>(withTarget("/api/v1/student/profile", targetUserCode), token),
   updateProfile: (
@@ -1356,11 +1554,60 @@ export interface CoachByocItem {
   byoc_status: string;
 }
 
+export interface CoachAssignedStudentItem {
+  user_code: string;
+  full_name: string;
+  status: string;
+  batch_names?: string[];
+}
+
+export interface CoachWinItem {
+  result_id: string;
+  event_id: string;
+  event_code: string;
+  event_title: string;
+  athlete_code: string;
+  athlete_name: string;
+  category: string;
+  position: number;
+  official_time_ms: number;
+  points: number;
+  result_status: string;
+  created_at?: string;
+}
+
+export interface CoachWinsResponse {
+  competitions: Array<{ event_id: string; event_code: string; title: string }>;
+  wins: CoachWinItem[];
+}
+
 export const coachApi = {
   overview: (token: string) =>
     authedJson<CoachOverview>("/api/v1/coach/overview", token),
   listBatches: (token: string) =>
     authedJson<CoachBatchItem[]>("/api/v1/coach/batches", token),
+  listStudents: (token: string) =>
+    authedJson<CoachAssignedStudentItem[]>("/api/v1/coach/students", token),
+  listInvoices: (token: string) =>
+    authedJson<InvoiceItem[]>("/api/v1/coach/invoices", token),
+  listWins: (token: string) =>
+    authedJson<CoachWinsResponse>("/api/v1/coach/wins", token),
+  recordWin: (
+    token: string,
+    payload: {
+      athlete_user_code: string;
+      event_id: string;
+      category: string;
+      position: number;
+      official_time_ms: number;
+      points?: number;
+    }
+  ) =>
+    authedJson<{ result_id: string; athlete_code: string; position: number }>(
+      "/api/v1/coach/wins",
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
   listAttendance: (token: string) =>
     authedJson<CoachAttendanceItem[]>("/api/v1/coach/attendance", token),
   markAttendance: (
@@ -1541,7 +1788,96 @@ export interface MembershipPlanItem {
   billing_cycle: string;
 }
 
+export const MAHARASHTRA_CITIES = [
+  "Ahmednagar (Ahilyanagar)",
+  "Akola",
+  "Amravati",
+  "Beed",
+  "Bhandara",
+  "Bhiwandi",
+  "Buldhana",
+  "Chandrapur",
+  "Chhatrapati Sambhajinagar (Aurangabad)",
+  "Dharashiv (Osmanabad)",
+  "Dhule",
+  "Gadchiroli",
+  "Gondia",
+  "Hingoli",
+  "Ichalkaranji",
+  "Jalgaon",
+  "Jalna",
+  "Kalyan-Dombivli",
+  "Kolhapur",
+  "Latur",
+  "Malegaon",
+  "Mira-Bhayandar",
+  "Mumbai",
+  "Nagpur",
+  "Nanded",
+  "Nandurbar",
+  "Nashik",
+  "Navi Mumbai",
+  "Palghar",
+  "Panvel",
+  "Parbhani",
+  "Pimpri-Chinchwad",
+  "Pune",
+  "Raigad",
+  "Ratnagiri",
+  "Sangli",
+  "Satara",
+  "Sindhudurg",
+  "Solapur",
+  "Thane",
+  "Ulhasnagar",
+  "Vasai-Virar",
+  "Wardha",
+  "Washim",
+  "Yavatmal",
+] as const;
+
+export interface AssignmentOverviewData {
+  students: Array<{
+    user_code: string;
+    full_name: string;
+    account_status: string;
+    membership_status: string;
+    skate_type: string | null;
+    skill_level: string | null;
+    city?: string | null;
+    preferred_academy: string | null;
+    assigned_batches: string[];
+    awaiting_assignment: boolean;
+  }>;
+  coaches: Array<{
+    user_code: string;
+    full_name: string;
+    account_status: string;
+    membership_status: string;
+    specialization: string | null;
+    skate_type: string | null;
+    city?: string | null;
+    preferred_academy: string | null;
+    assigned_batches: string[];
+    verified_active: boolean;
+  }>;
+  academies: Array<{ academy_id: string; code: string; name: string; city: string }>;
+  batches: Array<{
+    batch_id: string;
+    academy_id: string;
+    academy_code: string | null;
+    name: string;
+    category: string;
+    schedule_summary: string;
+    capacity: number;
+    occupied: number;
+    is_active: boolean;
+  }>;
+}
+
 export const orgApi = {
+  getAssignmentOverview: (token: string) =>
+    authedJson<AssignmentOverviewData>("/api/v1/org/assignment-overview", token),
   listAcademies: (token: string) =>
     authedJson<OrgAcademyItem[]>("/api/v1/org/academies", token),
   listBatches: (token: string) =>
@@ -1810,6 +2146,7 @@ export interface TeamRosterItem {
   status: string;
   replaced_by_user_code: string | null;
   version: number;
+  created_at?: string;
 }
 
 export const safeLeaApi = {
@@ -2124,6 +2461,18 @@ export interface SyncConflictItem {
 }
 
 export const evtResApi = {
+  listByocRequests: (token: string) =>
+    authedJson<CoachByocItem[]>("/api/v1/admin/byoc-requests", token),
+  decideByocRequest: (
+    token: string,
+    entryId: string,
+    decision: "COACH_CONFIRMED" | "DECLINED"
+  ) =>
+    authedJson<{ entry_id: string; byoc_status: string }>(
+      `/api/v1/admin/byoc-requests/${encodeURIComponent(entryId)}/decide`,
+      token,
+      { method: "POST", body: JSON.stringify({ decision }) }
+    ),
   listCategoryTemplates: (token: string) =>
     authedJson<CategoryTemplateItem[]>("/api/v1/category-templates", token),
   createCategoryTemplate: (
@@ -2293,6 +2642,24 @@ export const bilFinSpnApi = {
       token,
       { method: "POST", body: JSON.stringify(payload) }
     ),
+  verifyRazorpayPayment: (
+    token: string,
+    payload: {
+      transaction_ref: string;
+      razorpay_order_id: string;
+      razorpay_payment_id: string;
+      razorpay_signature: string;
+    }
+  ) =>
+    authedJson<{
+      transaction_ref: string;
+      status: string;
+      invoice_status: string;
+      razorpay_payment_id: string;
+    }>("/api/v1/payments/razorpay/verify", token, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   submitOfflineProof: (
     token: string,
     payload: {
@@ -2307,6 +2674,36 @@ export const bilFinSpnApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  listPaymentVerificationQueue: (token: string) =>
+    authedJson<
+      Array<{
+        payment_id: string;
+        invoice_id: string;
+        invoice_number: string | null;
+        user_code: string | null;
+        person_email: string | null;
+        transaction_ref: string;
+        method: string;
+        amount_minor: number;
+        currency: string;
+        proof_ref: string | null;
+        status: string;
+        duplicate_warning: boolean;
+        verified_by_account_id: string | null;
+        settled_at: string | null;
+        created_at: string;
+      }>
+    >("/api/v1/payments/verification-queue", token),
+  verifyPaymentDecision: (
+    token: string,
+    paymentId: string,
+    payload: { decision: "VERIFY" | "REJECT" | "REQUEST_INFO" | "ESCALATE"; remarks?: string }
+  ) =>
+    authedJson<{ payment_id: string; status: string; invoice_status?: string }>(
+      `/api/v1/payments/${encodeURIComponent(paymentId)}/verify`,
+      token,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
   listRefunds: (token: string) => authedJson<RefundItem[]>("/api/v1/refunds", token),
   requestRefund: (
     token: string,

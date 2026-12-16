@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  MAHARASHTRA_CITIES,
   adminOpsApi,
   bilFinSpnApi,
   comPrvOffApi,
@@ -16,8 +17,10 @@ import {
   type AdminOverview,
   type AdminRegistrationItem,
   type AdminTaskItem,
+  type AssignmentOverviewData,
   type AuthUser,
   type BatchItem,
+  type CoachByocItem,
   type CompetitionItem,
   type CompetitionResultItem,
   type FinanceReconciliationData,
@@ -43,30 +46,116 @@ import {
   SupportTicketPanel,
 } from "@irsspl/ui";
 
+function extractCityKeyword(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  for (const city of MAHARASHTRA_CITIES) {
+    const key = city.split(" ")[0].toLowerCase();
+    if (lower.includes(key)) return key;
+  }
+  return text.trim().split(" ")[0].toLowerCase() || null;
+}
+
+function cityMatches(personCity: string | null | undefined, targetCityOrBatch: string | null | undefined): boolean {
+  const targetKey = extractCityKeyword(targetCityOrBatch);
+  if (!targetKey) return true;
+  const personKey = extractCityKeyword(personCity);
+  if (!personKey) return false;
+  return personKey === targetKey;
+}
+
 type TabKey =
   | "overview"
+  | "create_batch"
   | "tasks"
   | "registrations"
   | "guardians"
-  | "batches"
   | "safety_league"
   | "events"
   | "finance"
   | "cms_prv_off"
+  | "my_work"
   | "support"
   | "security";
 
 const TABS: Array<{ key: TabKey; label: string; requiredPerm?: string[] }> = [
-  { key: "overview", label: "Dashboard & Task Allocation" },
-  { key: "tasks", label: "Task Queue", requiredPerm: ["admin.tasks.manage"] },
-  { key: "registrations", label: "Student / Coach Verification", requiredPerm: ["registration.review"] },
-  { key: "guardians", label: "Guardian Links", requiredPerm: ["registration.review"] },
-  { key: "batches", label: "Academies, Batches & Transfers", requiredPerm: ["academy.ops"] },
-  { key: "safety_league", label: "Safety & League", requiredPerm: ["academy.ops", "events.manage"] },
-  { key: "events", label: "Events, External QR & Results", requiredPerm: ["events.manage", "results.verify"] },
-  { key: "finance", label: "Finance, Refunds & Sponsors", requiredPerm: ["finance.routine"] },
-  { key: "cms_prv_off", label: "Reports, Privacy & Sync" },
-  { key: "support", label: "Support Ticket Queue" },
+  { key: "overview", label: "Dashboard & My Tasks" },
+  {
+    key: "create_batch",
+    label: "Create Batch",
+    requiredPerm: ["batch.manage", "academy.ops"],
+  },
+  {
+    key: "tasks",
+    label: "My Tasks & Queue",
+    requiredPerm: [
+      "admin.tasks.read_assigned",
+      "admin.tasks.manage",
+      "admin.tasks.assign",
+      "admin.tasks.reassign",
+    ],
+  },
+  {
+    key: "registrations",
+    label: "Registration & Verification",
+    requiredPerm: ["registration.review", "registration.approve", "coach.credentials.review"],
+  },
+  {
+    key: "guardians",
+    label: "Guardian Links",
+    requiredPerm: ["registration.review", "guardian.verify"],
+  },
+  {
+    key: "safety_league",
+    label: "Safety, Safeguarding & League",
+    requiredPerm: [
+      "safety.incidents.manage",
+      "safeguarding.review",
+      "league.manage",
+      "teams.manage",
+      "academy.ops",
+      "events.manage",
+    ],
+  },
+  {
+    key: "events",
+    label: "Competitions, External QR & Results",
+    requiredPerm: [
+      "events.manage",
+      "events.external_qr.manage",
+      "races.schedule.manage",
+      "results.verify",
+    ],
+  },
+  {
+    key: "finance",
+    label: "Invoices, Payments & Refunds",
+    requiredPerm: [
+      "finance.routine",
+      "finance.read",
+      "invoices.manage",
+      "payments.verify",
+      "refunds.review",
+    ],
+  },
+  {
+    key: "cms_prv_off",
+    label: "Sponsorships, Reports & Privacy",
+    requiredPerm: [
+      "sponsors.manage",
+      "sponsors.proposals.manage",
+      "announcements.manage",
+      "privacy.requests.review",
+      "compliance.monitor",
+      "reports.operations.read",
+    ],
+  },
+  { key: "my_work", label: "My Work" },
+  {
+    key: "support",
+    label: "Support Ticket Queue",
+    requiredPerm: ["support.tickets.manage", "support.enquiries.manage"],
+  },
   { key: "security", label: "Account Security & Sessions" },
 ];
 
@@ -116,6 +205,7 @@ function AdminWorkspace({
   >([]);
   const [batches, setBatches] = useState<BatchItem[]>([]);
   const [competitions, setCompetitions] = useState<CompetitionItem[]>([]);
+  const [byocRequests, setByocRequests] = useState<CoachByocItem[]>([]);
   const [venueQrs, setVenueQrs] = useState<VenueQrItem[]>([]);
   const [results, setResults] = useState<CompetitionResultItem[]>([]);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
@@ -133,6 +223,47 @@ function AdminWorkspace({
   const [privacyReqs, setPrivacyReqs] = useState<PrivacyRequestItem[]>([]);
   const [syncConflicts, setSyncConflicts] = useState<SyncConflictItem[]>([]);
   const [storedFiles, setStoredFiles] = useState<StoredFileItem[]>([]);
+  const [assignmentOverview, setAssignmentOverview] = useState<AssignmentOverviewData | null>(null);
+  const [studentSortBy, setStudentSortBy] = useState<"awaiting" | "name" | "code" | "skate" | "skill">("awaiting");
+  const [studentFilter, setStudentFilter] = useState<"all" | "awaiting">("all");
+  const [studentSearch, setStudentSearch] = useState("");
+  const [studentAssignBatchId, setStudentAssignBatchId] = useState("");
+  const [batchCity, setBatchCity] = useState("");
+  const [regTypeFilter, setRegTypeFilter] = useState<"ALL" | "STUDENT" | "COACH">("ALL");
+  const [schedDays, setSchedDays] = useState<string[]>(["Mon", "Wed", "Fri"]);
+  const [schedStart, setSchedStart] = useState("17:00");
+  const [schedEnd, setSchedEnd] = useState("18:30");
+
+  const updateScheduleFromBuilder = (days: string[], start: string, end: string) => {
+    setSchedDays(days);
+    setSchedStart(start);
+    setSchedEnd(end);
+    const dayStr = days.length > 0 ? days.join("/") : "Daily";
+    const timeStr = start && end ? `${start}-${end}` : start || end || "";
+    setBatchForm((prev) => ({
+      ...prev,
+      schedule_summary: [dayStr, timeStr].filter(Boolean).join(" "),
+    }));
+  };
+  const [paymentQueue, setPaymentQueue] = useState<
+    Array<{
+      payment_id: string;
+      invoice_id: string;
+      invoice_number: string | null;
+      user_code: string | null;
+      person_email: string | null;
+      transaction_ref: string;
+      method: string;
+      amount_minor: number;
+      currency: string;
+      proof_ref: string | null;
+      status: string;
+      duplicate_warning: boolean;
+      verified_by_account_id: string | null;
+      settled_at: string | null;
+      created_at: string;
+    }>
+  >([]);
 
   const [seasonForm, setSeasonForm] = useState({
     season_code: "MH-2026",
@@ -229,6 +360,9 @@ function AdminWorkspace({
         preqs,
         confs,
         filesList,
+        assignOv,
+        payQ,
+        byocs,
       ] = await Promise.all([
         adminOpsApi.overview(token),
         adminOpsApi.listRegistrations(token).catch(() => []),
@@ -253,6 +387,9 @@ function AdminWorkspace({
         comPrvOffApi.listPrivacyRequests(token).catch(() => []),
         comPrvOffApi.listSyncConflicts(token).catch(() => []),
         filesApi.listMyFiles(token).catch(() => []),
+        orgApi.getAssignmentOverview(token).catch(() => null),
+        bilFinSpnApi.listPaymentVerificationQueue(token).catch(() => []),
+        evtResApi.listByocRequests(token).catch(() => []),
       ]);
       setOverview(ov);
       setRegistrations(reg);
@@ -260,6 +397,7 @@ function AdminWorkspace({
       setAcademies(ac);
       setBatches(ba);
       setCompetitions(co);
+      setByocRequests(byocs);
       setVenueQrs(qr);
       setResults(res);
       setInvoices(inv);
@@ -267,6 +405,11 @@ function AdminWorkspace({
       setPersonalCoaching(pcs);
       setMemberships(mems);
       setIncidents(incs);
+      setAssignmentOverview(assignOv);
+      if (ba.length > 0 && !studentAssignBatchId) {
+        setStudentAssignBatchId(ba[0].batch_id);
+      }
+      setPaymentQueue(payQ);
       setSeasons(seas);
       setTeams(tms);
       setProtests(prots);
@@ -337,11 +480,26 @@ function AdminWorkspace({
     setError(null);
     setNotice(null);
     try {
+      const baseName = batchForm.name.trim();
+      const cityName = batchCity.trim();
+      const fullBatchName =
+        cityName && !baseName.toLowerCase().includes(cityName.split(" ")[0].toLowerCase())
+          ? `${cityName} — ${baseName}`
+          : baseName;
+      const cityFirst = cityName.split(" ")[0].toLowerCase();
+      const matchedAcademy =
+        (cityFirst
+          ? academies.find((a) => a.name.toLowerCase().includes(cityFirst))
+          : undefined) || academies[0];
+      const targetAcademyId = batchForm.academy_id || matchedAcademy?.academy_id || "";
       const created = await adminOpsApi.createBatch(token, {
         ...batchForm,
+        academy_id: targetAcademyId,
+        name: fullBatchName,
         coach_user_code: batchForm.coach_user_code.trim() || undefined,
       });
       setNotice(`Batch "${created.name}" created.`);
+      setBatchCity("");
       setBatchForm((prev) => ({ ...prev, name: "", coach_user_code: "" }));
       await refreshAll();
     } catch (err) {
@@ -441,7 +599,7 @@ function AdminWorkspace({
             {user.full_name}
           </h2>
           <p style={{ margin: "4px 0 8px", fontSize: "0.88rem", color: "#526060" }}>
-            Central Admin · Permissions: <strong style={{ color: "#101820" }}>{Object.keys(user.permissions).join(", ") || "Base Admin"}</strong>
+            Admin ID: <strong style={{ color: "#101820" }}>{user.user_code}</strong>
           </p>
           <div
             aria-hidden="true"
@@ -694,13 +852,481 @@ function AdminWorkspace({
         </div>
       )}
 
-      {tab === "tasks" && (
-        <div style={{ display: "grid", gap: 8 }}>
-          {tasks.length === 0 ? (
-            <p style={{ margin: 0, color: "#536060" }}>
-              No claimable tasks (or `admin.tasks.manage` permission not assigned).
-            </p>
-          ) : (
+      {tab === "create_batch" && (
+        <div style={{ display: "grid", gap: 18 }}>
+          <form
+            onSubmit={handleCreateBatch}
+            className="irsspl-card-clean"
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid #E2E5E7",
+              borderRadius: 18,
+              padding: 20,
+              display: "grid",
+              gap: 12,
+            }}
+          >
+            <strong style={{ fontSize: "1.04rem", color: "#101820" }}>Create Batch</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10 }}>
+              <select
+                required
+                style={inputStyle}
+                value={batchCity}
+                onChange={(e) => {
+                  setBatchCity(e.target.value);
+                  setBatchForm((prev) => ({ ...prev, coach_user_code: "" }));
+                }}
+              >
+                <option value="">Select Maharashtra City</option>
+                {MAHARASHTRA_CITIES.map((city) => (
+                  <option key={city} value={city}>
+                    {city}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="Batch Name"
+                style={inputStyle}
+                value={batchForm.name}
+                onChange={(e) => setBatchForm({ ...batchForm, name: e.target.value })}
+              />
+              <input
+                required
+                placeholder="Category (e.g. Inline Junior)"
+                style={inputStyle}
+                value={batchForm.category}
+                onChange={(e) => setBatchForm({ ...batchForm, category: e.target.value })}
+              />
+              <input
+                required
+                placeholder="Schedule Summary (e.g. Mon/Wed/Fri 17:00-18:30)"
+                style={inputStyle}
+                value={batchForm.schedule_summary}
+                onChange={(e) =>
+                  setBatchForm({ ...batchForm, schedule_summary: e.target.value })
+                }
+              />
+              <select
+                style={inputStyle}
+                value={batchForm.coach_user_code}
+                onChange={(e) =>
+                  setBatchForm({ ...batchForm, coach_user_code: e.target.value })
+                }
+              >
+                {(() => {
+                  const cityCoaches = batchCity
+                    ? (assignmentOverview?.coaches ?? []).filter((c) =>
+                        cityMatches(c.city, batchCity)
+                      )
+                    : assignmentOverview?.coaches ?? [];
+                  return (
+                    <>
+                      <option value="">
+                        {!batchCity
+                          ? "Select City First (Coach optional)"
+                          : cityCoaches.length === 0
+                            ? `No coaches registered in ${batchCity}`
+                            : `Assign ${batchCity} Coach (optional)`}
+                      </option>
+                      {cityCoaches.map((c) => (
+                        <option key={c.user_code} value={c.user_code}>
+                          {c.full_name} ({c.user_code}){c.city ? ` · ${c.city}` : ""}
+                        </option>
+                      ))}
+                    </>
+                  );
+                })()}
+              </select>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 12px",
+                borderRadius: 12,
+                background: "#FAF9F7",
+                border: "1px solid #E2E5E7",
+              }}
+            >
+              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#526060" }}>
+                Schedule Picker:
+              </span>
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => {
+                const active = schedDays.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => {
+                      const next = active
+                        ? schedDays.filter((d) => d !== day)
+                        : [...schedDays, day];
+                      updateScheduleFromBuilder(next, schedStart, schedEnd);
+                    }}
+                    style={{
+                      padding: "4px 10px",
+                      borderRadius: 9999,
+                      fontSize: "0.76rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      border: active ? "none" : "1px solid #E2E5E7",
+                      background: active ? "#F4510B" : "#FFFFFF",
+                      color: active ? "#FFFFFF" : "#303B3B",
+                    }}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+              <input
+                type="time"
+                aria-label="Start time"
+                style={{ ...inputStyle, width: "auto", minHeight: 34, padding: "4px 10px" }}
+                value={schedStart}
+                onChange={(e) => updateScheduleFromBuilder(schedDays, e.target.value, schedEnd)}
+              />
+              <span style={{ fontSize: "0.8rem", color: "#526060" }}>to</span>
+              <input
+                type="time"
+                aria-label="End time"
+                style={{ ...inputStyle, width: "auto", minHeight: 34, padding: "4px 10px" }}
+                value={schedEnd}
+                onChange={(e) => updateScheduleFromBuilder(schedDays, schedStart, e.target.value)}
+              />
+            </div>
+            <div>
+              <button type="submit" style={btnStyle}>
+                Create Batch
+              </button>
+            </div>
+          </form>
+
+          <div
+            className="irsspl-card-clean"
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid #E2E5E7",
+              borderRadius: 18,
+              padding: 20,
+              display: "grid",
+              gap: 10,
+            }}
+          >
+            <strong style={{ fontSize: "1rem", color: "#101820" }}>
+              Existing Batches ({batches.length})
+            </strong>
+            {batches.length === 0 ? (
+              <p style={{ margin: 0, color: "#526060", fontSize: "0.88rem" }}>
+                No batches created yet.
+              </p>
+            ) : (
+              batches.map((b) => (
+                <div
+                  key={b.batch_id}
+                  style={{ padding: "12px 14px", borderRadius: 12, background: "#F3F0E8" }}
+                >
+                  <strong>
+                    {b.name} ({b.category})
+                  </strong>
+                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                    {b.schedule_summary} · Capacity {b.capacity} · Coach:{" "}
+                    <strong>{b.coach_user_code || "Unassigned"}</strong>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "tasks" && (() => {
+        const canManageAssignments =
+          user.role === "SUPER_ADMIN" ||
+          Boolean(
+            user.permissions["student.assignment.manage"] ||
+              user.permissions["coach.assignment.manage"] ||
+              user.permissions["batch.manage"] ||
+              user.permissions["academy.ops"]
+          );
+
+        const targetBatchObj = batches.find((b) => b.batch_id === studentAssignBatchId);
+        const targetBatchCity = extractCityKeyword(targetBatchObj?.name);
+        const q = studentSearch.trim().toLowerCase();
+        const sortedStudents = [...(assignmentOverview?.students ?? [])]
+          .filter((s) => {
+            if (studentFilter === "awaiting" && !s.awaiting_assignment) return false;
+            if (targetBatchCity && !cityMatches(s.city, targetBatchObj?.name)) return false;
+            if (q && !s.full_name.toLowerCase().includes(q) && !s.user_code.toLowerCase().includes(q))
+              return false;
+            return true;
+          })
+          .sort((a, b) => {
+            if (studentSortBy === "name") return a.full_name.localeCompare(b.full_name);
+            if (studentSortBy === "code") return a.user_code.localeCompare(b.user_code);
+            if (studentSortBy === "skate")
+              return (a.skate_type || "").localeCompare(b.skate_type || "");
+            if (studentSortBy === "skill")
+              return (a.skill_level || "").localeCompare(b.skill_level || "");
+            return Number(b.awaiting_assignment) - Number(a.awaiting_assignment);
+          });
+
+        return (
+        <div style={{ display: "grid", gap: 18 }}>
+          {canManageAssignments && assignmentOverview && (
+            <>
+              {/* 1. Manage & Sort Students */}
+              <div
+                className="irsspl-card-clean"
+                style={{
+                  background: "#FFFFFF",
+                  border: "1px solid #E2E5E7",
+                  borderRadius: 18,
+                  padding: 18,
+                  display: "grid",
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <strong style={{ fontSize: "1.02rem", color: "#101820" }}>
+                    Manage &amp; Sort Students ({sortedStudents.length})
+                  </strong>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "0.8rem", color: "#526060", fontWeight: 600 }}>Target Batch:</span>
+                    <select
+                      style={{ ...inputStyle, width: "auto" }}
+                      value={studentAssignBatchId}
+                      onChange={(e) => setStudentAssignBatchId(e.target.value)}
+                    >
+                      <option value="">Select Batch to Assign</option>
+                      {batches.map((b) => (
+                        <option key={b.batch_id} value={b.batch_id}>
+                          {b.name} ({b.category})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
+                  <input
+                    placeholder="Search student name or ID..."
+                    style={inputStyle}
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                  />
+                  <select
+                    style={inputStyle}
+                    value={studentFilter}
+                    onChange={(e) => setStudentFilter(e.target.value as "all" | "awaiting")}
+                  >
+                    <option value="all">All Students ({assignmentOverview.students.length})</option>
+                    <option value="awaiting">
+                      Awaiting Assignment ({assignmentOverview.students.filter((s) => s.awaiting_assignment).length})
+                    </option>
+                  </select>
+                  <select
+                    style={inputStyle}
+                    value={studentSortBy}
+                    onChange={(e) =>
+                      setStudentSortBy(
+                        e.target.value as "awaiting" | "name" | "code" | "skate" | "skill"
+                      )
+                    }
+                  >
+                    <option value="awaiting">Sort: Awaiting Assignment First</option>
+                    <option value="name">Sort: Name (A–Z)</option>
+                    <option value="code">Sort: User ID</option>
+                    <option value="skate">Sort: Skate Type</option>
+                    <option value="skill">Sort: Skill Level</option>
+                  </select>
+                </div>
+
+                {sortedStudents.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "0.86rem", color: "#526060" }}>
+                    No students match the current filter.
+                  </p>
+                ) : (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {sortedStudents.map((s) => (
+                      <div
+                        key={s.user_code}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: 10,
+                          padding: "10px 14px",
+                          borderRadius: 12,
+                          background: "#F3F0E8",
+                          fontSize: "0.84rem",
+                        }}
+                      >
+                        <div>
+                          <strong>
+                            {s.full_name} ({s.user_code})
+                          </strong>{" "}
+                          · City: <strong>{s.city || "Unset"}</strong> · Skate: {s.skate_type || "INLINE"} · Skill: {s.skill_level || "BEGINNER"} ·{" "}
+                          <strong>{s.awaiting_assignment ? "Awaiting Batch" : "Assigned"}</strong>
+                        </div>
+                        <button
+                          type="button"
+                          style={btnStyle}
+                          onClick={() => {
+                            if (!studentAssignBatchId) {
+                              setError("Select a Target Batch first.");
+                              return;
+                            }
+                            setError(null);
+                            setNotice(null);
+                            void orgApi
+                              .createEnrollment(token, {
+                                batch_id: studentAssignBatchId,
+                                target_user_code: s.user_code,
+                                enrollment_type: "PRIMARY",
+                              })
+                              .then(() => {
+                                setNotice(`Assigned ${s.full_name} (${s.user_code}) to batch.`);
+                                return refreshAll();
+                              })
+                              .catch((err) =>
+                                setError(err instanceof Error ? err.message : "Student assignment failed.")
+                              );
+                          }}
+                        >
+                          Assign to Batch
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Assign Coach */}
+              <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!coachAssignForm.batch_id || !coachAssignForm.coach_user_code) return;
+                    setError(null);
+                    setNotice(null);
+                    void orgApi
+                      .assignCoachToBatch(token, coachAssignForm)
+                      .then(() => {
+                        setNotice(`Assigned coach ${coachAssignForm.coach_user_code} to batch.`);
+                        setCoachAssignForm((prev) => ({
+                          ...prev,
+                          coach_user_code: "",
+                          is_substitute: false,
+                        }));
+                        return refreshAll();
+                      })
+                      .catch((err) =>
+                        setError(err instanceof Error ? err.message : "Coach assignment failed.")
+                      );
+                  }}
+                  className="irsspl-card-clean"
+                  style={{
+                    background: "#FFFFFF",
+                    border: "1px solid #E2E5E7",
+                    borderRadius: 18,
+                    padding: 18,
+                    display: "grid",
+                    gap: 10,
+                    alignContent: "start",
+                  }}
+                >
+                  <strong style={{ fontSize: "1rem", color: "#101820" }}>
+                    Manage Coaches &amp; Assign to Batch ({assignmentOverview.coaches.length} coaches)
+                  </strong>
+                  <select
+                    required
+                    style={inputStyle}
+                    value={coachAssignForm.batch_id}
+                    onChange={(e) =>
+                      setCoachAssignForm({ ...coachAssignForm, batch_id: e.target.value })
+                    }
+                  >
+                    <option value="">Select Batch</option>
+                    {batches.map((b) => (
+                      <option key={b.batch_id} value={b.batch_id}>
+                        {b.name} ({b.category}) — Coach: {b.coach_user_code || "Unassigned"}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    required
+                    style={inputStyle}
+                    value={coachAssignForm.coach_user_code}
+                    onChange={(e) =>
+                      setCoachAssignForm({ ...coachAssignForm, coach_user_code: e.target.value })
+                    }
+                  >
+                    {(() => {
+                      const selectedBatch = batches.find(
+                        (b) => b.batch_id === coachAssignForm.batch_id
+                      );
+                      const batchCityKey = extractCityKeyword(selectedBatch?.name);
+                      const eligibleCoaches = batchCityKey
+                        ? assignmentOverview.coaches.filter((c) =>
+                            cityMatches(c.city, selectedBatch?.name)
+                          )
+                        : assignmentOverview.coaches;
+                      return (
+                        <>
+                          <option value="">
+                            {eligibleCoaches.length === 0
+                              ? "No coaches registered in this batch's city"
+                              : "Select Coach"}
+                          </option>
+                          {eligibleCoaches.map((c) => (
+                            <option key={c.user_code} value={c.user_code}>
+                              {c.full_name} ({c.user_code}) · {c.city || "City unset"} ·{" "}
+                              {c.verified_active ? "Active" : c.account_status}
+                            </option>
+                          ))}
+                        </>
+                      );
+                    })()}
+                  </select>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "0.84rem", color: "#303B3B" }}>
+                    <input
+                      type="checkbox"
+                      checked={coachAssignForm.is_substitute}
+                      onChange={(e) =>
+                        setCoachAssignForm({ ...coachAssignForm, is_substitute: e.target.checked })
+                      }
+                    />
+                    Substitute Coach Assignment
+                  </label>
+                  <button type="submit" style={btnStyle}>
+                    Assign Coach to Batch
+                  </button>
+                </form>
+            </>
+          )}
+
+          <div
+            className="irsspl-card-clean"
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid #E2E5E7",
+              borderRadius: 18,
+              padding: 18,
+              display: "grid",
+              gap: 8,
+            }}
+          >
+            <strong style={{ fontSize: "1rem", color: "#101820" }}>
+              Task Queue ({tasks.length})
+            </strong>
+            {tasks.length === 0 ? (
+              <p style={{ margin: 0, color: "#536060", fontSize: "0.88rem" }}>
+                No pending tasks in queue.
+              </p>
+            ) : (
             tasks.map((t) => (
               <div
                 key={t.task_id}
@@ -795,15 +1421,60 @@ function AdminWorkspace({
               </div>
             ))
           )}
+          </div>
         </div>
-      )}
+        );
+      })()}
 
-      {tab === "registrations" && (
-        <div style={{ display: "grid", gap: 10 }}>
-          {registrations.length === 0 ? (
-            <p style={{ margin: 0, color: "#536060" }}>No registration applications yet.</p>
+      {tab === "registrations" && (() => {
+        const studentRegs = registrations.filter((r) => r.application_type !== "COACH");
+        const coachRegs = registrations.filter((r) => r.application_type === "COACH");
+        const visibleRegs =
+          regTypeFilter === "STUDENT"
+            ? studentRegs
+            : regTypeFilter === "COACH"
+              ? coachRegs
+              : registrations;
+
+        return (
+        <div style={{ display: "grid", gap: 12 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {(
+              [
+                { key: "ALL", label: `All (${registrations.length})` },
+                { key: "STUDENT", label: `Student (${studentRegs.length})` },
+                { key: "COACH", label: `Coach (${coachRegs.length})` },
+              ] as const
+            ).map((opt) => {
+              const active = regTypeFilter === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setRegTypeFilter(opt.key)}
+                  style={{
+                    borderRadius: 9999,
+                    padding: "9px 18px",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    border: active ? "none" : "1px solid #E2E5E7",
+                    background: active
+                      ? "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)"
+                      : "#FFFFFF",
+                    color: active ? "#FFFFFF" : "#303B3B",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {visibleRegs.length === 0 ? (
+            <p style={{ margin: 0, color: "#536060" }}>No registration applications in this category.</p>
           ) : (
-            registrations.map((r) => (
+            visibleRegs.map((r) => (
               <div
                 key={r.application_id}
                 style={{
@@ -840,7 +1511,7 @@ function AdminWorkspace({
                     </button>
                     <button
                       type="button"
-                      style={{ ...btnStyle, background: "#8B5E34" }}
+                      style={{ ...btnStyle, background: "#303B3B", color: "#FFFFFF" }}
                       onClick={() =>
                         void handleVerifyRegistration(r.application_id, "CORRECTION_REQUIRED")
                       }
@@ -853,7 +1524,8 @@ function AdminWorkspace({
             ))
           )}
         </div>
-      )}
+        );
+      })()}
 
       {tab === "guardians" && (
         <div style={{ display: "grid", gap: 8 }}>
@@ -894,267 +1566,6 @@ function AdminWorkspace({
               </button>
             </div>
           ))}
-        </div>
-      )}
-
-      {tab === "batches" && (
-        <div style={{ display: "grid", gap: 16 }}>
-          <form
-            onSubmit={handleCreateBatch}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <select
-              required
-              style={inputStyle}
-              value={batchForm.academy_id}
-              onChange={(e) => setBatchForm({ ...batchForm, academy_id: e.target.value })}
-            >
-              <option value="">Select Academy</option>
-              {academies.map((a) => (
-                <option key={a.academy_id} value={a.academy_id}>
-                  {a.code} — {a.name}
-                </option>
-              ))}
-            </select>
-            <input
-              required
-              placeholder="Batch Name"
-              style={inputStyle}
-              value={batchForm.name}
-              onChange={(e) => setBatchForm({ ...batchForm, name: e.target.value })}
-            />
-            <input
-              required
-              placeholder="Category"
-              style={inputStyle}
-              value={batchForm.category}
-              onChange={(e) => setBatchForm({ ...batchForm, category: e.target.value })}
-            />
-            <input
-              required
-              placeholder="Schedule Summary"
-              style={inputStyle}
-              value={batchForm.schedule_summary}
-              onChange={(e) =>
-                setBatchForm({ ...batchForm, schedule_summary: e.target.value })
-              }
-            />
-            <input
-              placeholder="Coach User ID (optional)"
-              style={inputStyle}
-              value={batchForm.coach_user_code}
-              onChange={(e) =>
-                setBatchForm({ ...batchForm, coach_user_code: e.target.value })
-              }
-            />
-            <button type="submit" style={btnStyle}>
-              Create Batch
-            </button>
-          </form>
-
-          <div style={{ display: "grid", gap: 8 }}>
-            {batches.map((b) => (
-              <div
-                key={b.batch_id}
-                style={{ padding: "12px 14px", borderRadius: 12, background: "#F3F0E8" }}
-              >
-                <strong>
-                  {b.name} ({b.category})
-                </strong>
-                <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                  {b.schedule_summary} · Capacity {b.capacity} · Coach:{" "}
-                  <strong>{b.coach_user_code || "Unassigned"}</strong>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!coachAssignForm.batch_id) return;
-              setError(null);
-              setNotice(null);
-              void orgApi
-                .assignCoachToBatch(token, coachAssignForm)
-                .then(() => {
-                  setNotice(`Assigned coach ${coachAssignForm.coach_user_code} to batch.`);
-                  setCoachAssignForm((prev) => ({ ...prev, coach_user_code: "", is_substitute: false }));
-                  return refreshAll();
-                })
-                .catch((err) =>
-                  setError(err instanceof Error ? err.message : "Coach assignment failed.")
-                );
-            }}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <select
-              required
-              style={inputStyle}
-              value={coachAssignForm.batch_id}
-              onChange={(e) => setCoachAssignForm({ ...coachAssignForm, batch_id: e.target.value })}
-            >
-              <option value="">Select Batch for Coach Assignment</option>
-              {batches.map((b) => (
-                <option key={b.batch_id} value={b.batch_id}>
-                  {b.name} ({b.category})
-                </option>
-              ))}
-            </select>
-            <input
-              required
-              placeholder="Coach User ID (IRSSPL-CO-...)"
-              style={inputStyle}
-              value={coachAssignForm.coach_user_code}
-              onChange={(e) =>
-                setCoachAssignForm({ ...coachAssignForm, coach_user_code: e.target.value })
-              }
-            />
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem" }}>
-              <input
-                type="checkbox"
-                checked={coachAssignForm.is_substitute}
-                onChange={(e) =>
-                  setCoachAssignForm({ ...coachAssignForm, is_substitute: e.target.checked })
-                }
-              />
-              Substitute Coach
-            </label>
-            <button type="submit" style={btnStyle}>
-              Assign Coach
-            </button>
-          </form>
-
-          <div style={{ display: "grid", gap: 8 }}>
-            <strong>Academy Transfer Requests ({transfers.length})</strong>
-            {transfers.map((tr) => (
-              <div
-                key={tr.transfer_id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 10,
-                  padding: "12px 14px",
-                  borderRadius: 12,
-                  background: "#F3F0E8",
-                }}
-              >
-                <div>
-                  <strong>
-                    {tr.athlete_user_code}: {tr.from_academy_name || "Unassigned"} →{" "}
-                    {tr.to_academy_name || tr.to_academy_id}
-                  </strong>
-                  <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                    Status: <strong>{tr.status}</strong> · Releasing: {tr.releasing_check_status} ·
-                    Receiving: {tr.receiving_check_status} · v{tr.version}
-                  </div>
-                </div>
-                {tr.status === "PENDING" && (
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {tr.releasing_check_status === "PENDING" && (
-                      <button
-                        type="button"
-                        style={btnStyle}
-                        onClick={() =>
-                          void orgApi
-                            .decideTransfer(token, tr.transfer_id, {
-                              check_side: "RELEASING",
-                              decision: "APPROVED",
-                              note: "Releasing academy cleared",
-                              expected_version: tr.version,
-                            })
-                            .then(() => refreshAll())
-                            .catch((err) =>
-                              setError(err instanceof Error ? err.message : "Transfer check failed.")
-                            )
-                        }
-                      >
-                        Approve Releasing
-                      </button>
-                    )}
-                    {tr.receiving_check_status === "PENDING" && (
-                      <button
-                        type="button"
-                        style={{ ...btnStyle, background: "#8B5E34" }}
-                        onClick={() =>
-                          void orgApi
-                            .decideTransfer(token, tr.transfer_id, {
-                              check_side: "RECEIVING",
-                              decision: "APPROVED",
-                              note: "Receiving academy capacity cleared",
-                              expected_version: tr.version,
-                            })
-                            .then(() => refreshAll())
-                            .catch((err) =>
-                              setError(err instanceof Error ? err.message : "Transfer check failed.")
-                            )
-                        }
-                      >
-                        Approve Receiving
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {personalCoaching.length > 0 && (
-              <>
-                <strong style={{ marginTop: 6 }}>
-                  Personal Coaching Requests ({personalCoaching.length})
-                </strong>
-                {personalCoaching.map((pc) => (
-                  <div
-                    key={pc.coaching_id}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      padding: "10px 14px",
-                      borderRadius: 12,
-                      background: "#F3F0E8",
-                    }}
-                  >
-                    <div>
-                      <strong>
-                        {pc.athlete_user_code} â†” {pc.coach_user_code}
-                      </strong>{" "}
-                      ({pc.academy_name}) · <strong>{pc.status}</strong>
-                    </div>
-                    {pc.status === "REQUESTED" && (
-                      <button
-                        type="button"
-                        style={btnStyle}
-                        onClick={() =>
-                          void orgApi
-                            .decidePersonalCoaching(token, pc.coaching_id, "ACTIVE")
-                            .then(() => refreshAll())
-                        }
-                      >
-                        Approve Assignment
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
         </div>
       )}
 
@@ -1564,6 +1975,87 @@ function AdminWorkspace({
                 )}
               </div>
             ))}
+            <div
+              style={{
+                marginTop: 10,
+                padding: 14,
+                borderRadius: 14,
+                background: "#FFFFFF",
+                border: "1px solid #E2E5E7",
+                display: "grid",
+                gap: 8,
+              }}
+            >
+              <strong>BYOC (Bring Your Own Coach) Requests ({byocRequests.length})</strong>
+              {byocRequests.length === 0 ? (
+                <p style={{ margin: 0, color: "#536060", fontSize: "0.84rem" }}>
+                  No BYOC coach associations submitted yet.
+                </p>
+              ) : (
+                byocRequests.map((b) => (
+                  <div
+                    key={b.entry_id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                      padding: "10px 14px",
+                      borderRadius: 12,
+                      background: "#F3F0E8",
+                    }}
+                  >
+                    <div>
+                      <strong>
+                        {b.event_code} · Athlete {b.athlete_user_code} → Coach {b.coach_user_code} ({b.category})
+                      </strong>
+                      <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                        BYOC Status: <strong>{b.byoc_status}</strong>
+                      </div>
+                    </div>
+                    {b.byoc_status === "PENDING_COACH" && (
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button
+                          type="button"
+                          style={btnStyle}
+                          onClick={() =>
+                            void evtResApi
+                              .decideByocRequest(token, b.entry_id, "COACH_CONFIRMED")
+                              .then(() => {
+                                setNotice(`BYOC approved for ${b.athlete_user_code}.`);
+                                return refreshAll();
+                              })
+                              .catch((err) =>
+                                setError(err instanceof Error ? err.message : "BYOC approval failed.")
+                              )
+                          }
+                        >
+                          Approve BYOC
+                        </button>
+                        <button
+                          type="button"
+                          style={{ ...btnStyle, background: "#303B3B", color: "#FFFFFF" }}
+                          onClick={() =>
+                            void evtResApi
+                              .decideByocRequest(token, b.entry_id, "DECLINED")
+                              .then(() => {
+                                setNotice(`BYOC declined for ${b.athlete_user_code}.`);
+                                return refreshAll();
+                              })
+                              .catch((err) =>
+                                setError(err instanceof Error ? err.message : "BYOC decline failed.")
+                              )
+                          }
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
             {protests.map((pt) => (
               <div
                 key={pt.protest_id}
@@ -1887,6 +2379,96 @@ function AdminWorkspace({
 
       {tab === "cms_prv_off" && (
         <div style={{ display: "grid", gap: 16 }}>
+          <div
+            style={{
+              background: "#FFFFFF",
+              border: "1px solid #E2E5E7",
+              borderRadius: 14,
+              padding: 16,
+              display: "grid",
+              gap: 10,
+            }}
+          >
+            <strong>Admin 4 — Membership Payment Verification Queue</strong>
+            {paymentQueue.length === 0 ? (
+              <div style={{ fontSize: "0.84rem", color: "#526060" }}>
+                No payment verification items in queue.
+              </div>
+            ) : (
+              paymentQueue.map((pq) => (
+                <div
+                  key={pq.payment_id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                    flexWrap: "wrap",
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    background: "#F3F0E8",
+                  }}
+                >
+                  <div style={{ fontSize: "0.84rem" }}>
+                    <strong>
+                      {pq.invoice_number || pq.invoice_id} · {pq.user_code || pq.person_email}
+                    </strong>
+                    <div>
+                      Ref: {pq.transaction_ref} · {pq.method} · {pq.currency}{" "}
+                      {(pq.amount_minor / 100).toFixed(2)} · Status: <strong>{pq.status}</strong>
+                      {pq.duplicate_warning ? " · ⚠ Duplicate attempt" : ""}
+                    </div>
+                  </div>
+                  {pq.status === "PENDING_VERIFICATION" && (
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        style={btnStyle}
+                        onClick={() =>
+                          void bilFinSpnApi
+                            .verifyPaymentDecision(token, pq.payment_id, {
+                              decision: "VERIFY",
+                              remarks: "Verified by Admin 4",
+                            })
+                            .then(() => refreshAll())
+                        }
+                      >
+                        Verify Payment
+                      </button>
+                      <button
+                        type="button"
+                        style={{ ...btnStyle, background: "#303B3B", color: "#FFFFFF" }}
+                        onClick={() =>
+                          void bilFinSpnApi
+                            .verifyPaymentDecision(token, pq.payment_id, {
+                              decision: "REQUEST_INFO",
+                              remarks: "Please upload clear transaction proof",
+                            })
+                            .then(() => refreshAll())
+                        }
+                      >
+                        Request Info
+                      </button>
+                      <button
+                        type="button"
+                        style={{ ...btnStyle, background: "#9B1C1C", color: "#FFFFFF" }}
+                        onClick={() =>
+                          void bilFinSpnApi
+                            .verifyPaymentDecision(token, pq.payment_id, {
+                              decision: "REJECT",
+                              remarks: "Transaction proof invalid",
+                            })
+                            .then(() => refreshAll())
+                        }
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -2086,6 +2668,64 @@ function AdminWorkspace({
         </div>
       )}
 
+      {tab === "my_work" && (
+        <div
+          className="irsspl-card-clean"
+          style={{
+            background: "#FFFFFF",
+            border: "1px solid #E2E5E7",
+            borderRadius: 18,
+            padding: 20,
+            display: "grid",
+            gap: 14,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <div>
+              <strong style={{ fontSize: "1.08rem", color: "#101820" }}>My Work & Permissions</strong>
+              <div style={{ fontSize: "0.84rem", color: "#526060", marginTop: 4 }}>
+                {user.full_name} · {user.user_code} · {user.role} · <strong>{user.status}</strong>
+              </div>
+            </div>
+            <span
+              style={{
+                padding: "4px 12px",
+                borderRadius: 9999,
+                background: "#FFF0E1",
+                color: "#B73700",
+                fontSize: "0.78rem",
+                fontWeight: 700,
+              }}
+            >
+              {Object.keys(user.permissions).length} permissions
+            </span>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {Object.keys(user.permissions).length === 0 ? (
+              <span style={{ fontSize: "0.86rem", color: "#526060" }}>Base Admin</span>
+            ) : (
+              Object.keys(user.permissions).map((perm) => (
+                <span
+                  key={perm}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 9999,
+                    background: "#F3F0E8",
+                    border: "1px solid #E2E5E7",
+                    color: "#303B3B",
+                    fontSize: "0.8rem",
+                    fontWeight: 600,
+                  }}
+                >
+                  {perm}
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
       {tab === "support" && <SupportTicketPanel token={token} role={user.role} />}
       {tab === "security" && <AccountSecurityPanel user={user} token={token} />}
     </div>
@@ -2098,7 +2738,7 @@ export default function AdminPortalPage() {
       portalName="IRSSPL Central Admin Portal"
       roleLabel="CENTRAL ADMIN"
       expectedRole="ADMIN"
-      subtitle="Sign in with your Central Admin email and password."
+      subtitle="Sign in with your Admin User ID or email and password."
       navItems={TABS}
       getNavItems={(me) => {
         if (me.role === "SUPER_ADMIN") return TABS;

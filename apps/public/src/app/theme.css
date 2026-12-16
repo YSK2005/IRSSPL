@@ -5,6 +5,7 @@
   --orange-strong: #B73700;
 
   --brand-slate: #303B3B;
+  --coated-slate: #434E4E;
   --midnight-slate: #14282E;
 
   --white: #FFFFFF;
@@ -45,6 +46,9 @@
   --radius-pill: 999px;
 
   --transition: 200ms ease;
+  --transition-fast: 150ms ease;
+  --transition-normal: 200ms ease;
+  --transition-slow: 350ms ease;
 
   /* Compatibility aliases */
   --brand-ivory: var(--ivory);
@@ -128,6 +132,45 @@
   background: var(--gradient-dark);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+.irsspl-card-highlight {
+  background: var(--surface-accent);
+  border: 1px solid rgba(244, 81, 11, 0.2);
+  border-radius: var(--radius-card);
+  color: var(--text-primary);
+}
+
+.irsspl-hero-banner {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #14282E 0%, #303B3B 65%, #434E4E 100%);
+  color: #FFFFFF;
+  border-radius: 22px;
+  padding: 28px 28px 26px;
+  box-shadow: var(--shadow-card);
+  border-bottom: 3px solid var(--brand-orange);
+}
+
+.irsspl-public-mobile-btn {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .irsspl-public-mobile-btn {
+    display: inline-flex !important;
+  }
+
+  .irsspl-public-nav[data-open="false"] {
+    display: none !important;
+  }
+
+  .irsspl-public-nav[data-open="true"] {
+    display: flex !important;
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
 }
 
 .irsspl-progress-fill {
