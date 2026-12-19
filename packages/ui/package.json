@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "lucide-react": "^1.88.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

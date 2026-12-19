@@ -55,15 +55,15 @@ export default function PublicContactPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
           gap: 18,
         }}
       >
         <div style={cardStyle}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#101820" }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#5F1D00" }}>
             Central Secretariat & Operations
           </h2>
-          <div style={{ display: "grid", gap: 10, fontSize: 14, color: "#526060", lineHeight: 1.5 }}>
+          <div style={{ display: "grid", gap: 10, fontSize: 14, color: "#785747", lineHeight: 1.5 }}>
             <div>
               <strong>National Rink Operations Desk</strong>
               <br />
@@ -90,7 +90,7 @@ export default function PublicContactPage() {
         </div>
 
         <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 18, color: "#101820" }}>Send a Direct Enquiry</h2>
+          <h2 style={{ margin: 0, fontSize: 18, color: "#5F1D00" }}>Send a Direct Enquiry</h2>
           {ticketId && (
             <div
               style={{

@@ -79,7 +79,7 @@ function RegistrationStatusInner() {
             role="alert"
             style={{
               background: "#fef2f2",
-              color: "#F4510B",
+              color: "var(--link)",
               padding: "10px 14px",
               borderRadius: 12,
               fontSize: "0.88rem",
@@ -93,10 +93,10 @@ function RegistrationStatusInner() {
         {result && (
           <div
             style={{
-              background: "#F3F0E8",
+              background: "#FCF8F5",
               borderRadius: 14,
               padding: 18,
-              border: "1px solid #DDDCD5",
+              border: "1px solid #E7D9D0",
               display: "grid",
               gap: 12,
             }}
@@ -104,7 +104,7 @@ function RegistrationStatusInner() {
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>{result.full_name}</div>
-                <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+                <div style={{ fontSize: "0.82rem", color: "#785747" }}>
                   Type: <strong>{result.application_type}</strong> · Submitted{" "}
                   {new Date(result.created_at).toLocaleDateString()}
                 </div>
@@ -118,13 +118,13 @@ function RegistrationStatusInner() {
                       ? "#E7F4EC"
                       : result.status === "REJECTED"
                       ? "#fef2f2"
-                      : "#F3F0E8",
+                      : "#FCF8F5",
                   color:
                     result.status === "APPROVED"
                       ? "#22543D"
                       : result.status === "REJECTED"
-                      ? "#F4510B"
-                      : "#F4510B",
+                      ? "#E66B35"
+                      : "#E66B35",
                   fontWeight: 800,
                   fontSize: "0.82rem",
                   height: "fit-content",
@@ -158,7 +158,7 @@ function RegistrationStatusInner() {
                     background: "#FFFFFF",
                     padding: "10px 12px",
                     borderRadius: 10,
-                    border: "1px solid #DDDCD5",
+                    border: "1px solid #E7D9D0",
                     fontSize: "0.84rem",
                   }}
                 >
@@ -166,7 +166,7 @@ function RegistrationStatusInner() {
                     {item.from_status ? `${item.from_status} → ` : ""}
                     {item.to_status}
                   </strong>{" "}
-                  <span style={{ color: "#536060" }}>
+                  <span style={{ color: "#785747" }}>
                     ({new Date(item.created_at).toLocaleString()})
                   </span>
                   {item.note && <div style={{ marginTop: 4 }}>{item.note}</div>}
@@ -176,16 +176,16 @@ function RegistrationStatusInner() {
           </div>
         )}
 
-        <div style={{ fontSize: "0.84rem", color: "#536060", textAlign: "center" }}>
-          <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
+        <div style={{ fontSize: "0.84rem", color: "#785747", textAlign: "center" }}>
+          <Link href="/login" style={{ color: "var(--link)", fontWeight: 700 }}>
             Member Login
           </Link>{" "}
           ·{" "}
-          <Link href="/register/student" style={{ color: "#F4510B", fontWeight: 700 }}>
+          <Link href="/register/student" style={{ color: "var(--link)", fontWeight: 700 }}>
             Student Registration
           </Link>{" "}
           ·{" "}
-          <Link href="/register/coach" style={{ color: "#F4510B", fontWeight: 700 }}>
+          <Link href="/register/coach" style={{ color: "var(--link)", fontWeight: 700 }}>
             Coach Registration
           </Link>
         </div>

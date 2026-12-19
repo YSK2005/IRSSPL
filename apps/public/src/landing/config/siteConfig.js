@@ -11,16 +11,16 @@ export const siteConfig = {
   },
 
   colors: {
-    paper: "#F3F0E8",
+    paper: "#FCF8F5",
     paperAlt: "#FFFFFF",
-    gridLine: "rgba(48, 59, 59, 0.12)",
-    gridLineDark: "rgba(243, 240, 232, 0.14)",
-    ink: "#303B3B",
-    mutedAsh: "#DDDCD5",
-    terracotta: "#F4510B",
-    mint: "#465454",
-    accentLime: "#F4510B",
-    grayText: "#536060",
+    gridLine: "rgba(95, 29, 0, 0.10)",
+    gridLineDark: "rgba(252, 248, 245, 0.16)",
+    ink: "#5F1D00",
+    mutedAsh: "#E7D9D0",
+    terracotta: "#E66B35",
+    mint: "#82462D",
+    accentLime: "#E66B35",
+    grayText: "#785747",
   },
 
   nav: {
@@ -28,8 +28,8 @@ export const siteConfig = {
     links: [
       { id: "nav-studio", label: "Studio.", href: "#hero" },
       { id: "nav-showcase", label: "Showcase.", href: "#showcase" },
-      { id: "nav-craft", label: "About Us.", href: "#craft" },
-      { id: "nav-work", label: "Roll Together.", href: "/login" },
+      { id: "nav-craft", label: "About Us.", href: "/about" },
+      { id: "nav-work", label: "Roll Together.", href: "#work-together" },
     ],
     floatingCta: {
       label: "Login",
@@ -217,7 +217,7 @@ export const siteConfig = {
           "IRSSPL club time trials & championship entry",
         ],
         ctaLabel: "Join Student Pass",
-        ctaHref: "/register/student",
+        ctaHref: "/register",
       },
       {
         id: "work-together-card-02",
@@ -242,7 +242,7 @@ export const siteConfig = {
         theme: "grid",
         question: "Not sure\nwhat\nfits?",
         ctaLabel: "Let's talk",
-        ctaHref: "/membership",
+        ctaHref: "/contact",
       },
     ],
   },
@@ -281,9 +281,8 @@ export const siteConfig = {
     subcopy:
       "Drop in for a boot fitting, test a wheel compound on the wood, or join the next evening session at IRSSPL.",
     primaryCta: {
-      label: "Reserve a Session",
-      href: "/login",
-      email: "hello@irsspl.example",
+      label: "Ask About a Session",
+      href: "/contact",
     },
     backToTopLabel: "Back to top ↑",
     note: "IRSSPL Roller Skate Landing Page — Editable Config",

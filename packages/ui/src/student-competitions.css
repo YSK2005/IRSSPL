@@ -1,0 +1,42 @@
+.irsspl-competitions { display:grid; gap:16px; min-width:0; color:#5F1D00; }
+.irsspl-competitions-top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:7px 12px; }
+.irsspl-competitions h3 { margin:0; font:800 clamp(1.05rem,2vw,1.35rem)/1.25 Manrope,Inter,sans-serif; }
+.irsspl-competitions-top a { display:inline-flex; align-items:center; gap:5px; min-height:40px; font:700 .84rem Inter,sans-serif; color:#89320F; }
+.irsspl-competitions-top span:not([aria-hidden]) { border-radius:100px; padding:3px 7px; background:#FCE8DD; color:#89320F; font:800 .75rem Inter,sans-serif; }
+.irsspl-event-pass { min-width:0; border:1px solid #E7D9D0; border-radius:18px; background:#fff; box-shadow:0 6px 20px #1018200b; }
+.irsspl-event-front { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; min-height:100px; }
+.irsspl-event-date { align-self:stretch; display:grid; gap:2px; place-content:center; justify-items:center; width:clamp(62px,10vw,116px); padding:10px 5px; border-radius:17px 0 0 0; border-inline-end:4px solid #E66B35; background:var(--black,#000); color:#FCE8DD; text-align:center; }
+.irsspl-event-date strong { font:800 clamp(1.5rem,4vw,2.7rem)/1 Manrope,Inter,sans-serif; }
+.irsspl-event-date span { font-size:.72rem; font-weight:700; letter-spacing:.035em; text-transform:uppercase; }
+.irsspl-event-info { display:grid; gap:5px; min-width:0; padding:13px clamp(10px,2vw,23px); overflow-wrap:anywhere; }
+.irsspl-event-info > p { margin:0; color:#89320F; font:800 .77rem Inter,sans-serif; letter-spacing:.035em; }
+.irsspl-event-meta { display:flex; flex-wrap:wrap; gap:2px 6px; color:#785747; font-size:.86rem; }
+.irsspl-event-badges { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:7px 13px; max-width:100%; }
+.irsspl-event-badge { display:inline-block; border-radius:99px; padding:4px 8px; background:#FCF8F5; color:#5F1D00; font:800 .75rem/1.3 Inter,sans-serif; overflow-wrap:anywhere; }
+.irsspl-event-badge[data-tone="ok"] { background:#e6f4ea; color:#185631; }
+.irsspl-event-badge[data-tone="hold"] { background:#FCE8DD; color:#89320F; }
+.irsspl-event-details { display:grid; gap:11px; padding:14px clamp(12px,2vw,23px); border-top:1px dashed #adb8b7; }
+.irsspl-event-applied,.irsspl-competition-empty,.irsspl-competition-history p { margin:0; color:#785747; font-size:.89rem; line-height:1.5; overflow-wrap:anywhere; }
+.irsspl-event-block { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:7px 12px; padding:9px 11px; border-inline-start:3px solid #C65325; border-radius:7px; background:#FCE8DD; color:#792a10; font-size:.87rem; overflow-wrap:anywhere; }
+.irsspl-event-block :is(ul,p) { margin:3px 0 0; }
+.irsspl-event-block ul,.irsspl-event-rules ul { padding-inline-start:19px; }
+.irsspl-event-secondary,.irsspl-event-primary { min-height:44px; max-width:100%; border-radius:99px; padding:7px 13px; font:750 .84rem Inter,sans-serif; cursor:pointer; }
+.irsspl-event-secondary { border:1px solid #a33200; background:#fff; color:#89320F; }
+.irsspl-event-primary { border:0; background:#E66B35; color:var(--text-on-primary); justify-self:start; }
+.irsspl-event-primary:disabled { opacity:.64; cursor:wait; }
+.irsspl-event-rules summary,.irsspl-event-apply summary { width:fit-content; cursor:pointer; font-size:.86rem; font-weight:800; padding:8px 3px; }
+.irsspl-event-rules summary span { margin-inline-start:4px; color:#785747; }
+.irsspl-event-rules > ul { color:#785747; margin:0; font-size:.87rem; }
+.irsspl-event-apply summary { border-radius:99px; padding:10px 13px; min-height:44px; background:#E66B35; color:var(--text-on-primary); }
+.irsspl-event-apply form { margin-top:12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:11px; }
+.irsspl-event-apply form label { display:grid; min-width:0; gap:4px; font-size:.85rem; font-weight:750; }
+.irsspl-event-apply form small { color:#785747; font-size:.75rem; }
+.irsspl-event-apply form input { box-sizing:border-box; min-width:0; width:100%; min-height:44px; border:1px solid #947668; border-radius:8px; padding:8px 10px; background:#FCF8F5; color:#5F1D00; font:inherit; font-size:1rem; }
+.irsspl-event-apply form > :is(p,button) { grid-column:1/-1; }
+.irsspl-event-error { margin:0; color:#89320F; font-weight:750; font-size:.87rem; }
+.irsspl-competitions :is(button,input,summary,a):focus-visible { outline:2px solid #a33200; outline-offset:2px; }
+.irsspl-competition-history { border-top:1px solid #E7D9D0; padding-top:12px; scroll-margin-top:80px; }
+.irsspl-competition-history > p { margin-top:6px; }
+.irsspl-competition-history ul { list-style:none; margin:8px 0 0; padding:0; }
+.irsspl-competition-history li { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:6px 12px; padding:10px 0; border-bottom:1px solid #E7D9D0; overflow-wrap:anywhere; }
+@media(max-width:780px) { .irsspl-event-front { grid-template-columns:auto minmax(0,1fr); } .irsspl-event-date { grid-row:span 2; } .irsspl-event-badges { grid-column:2; padding:0 10px 10px; } }

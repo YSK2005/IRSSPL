@@ -19,6 +19,8 @@ from app.core.security import utcnow
 from app.db.session import get_db
 from app.models.admin_ops import Invoice
 from app.models.iam import Account, Person
+from app.models.org_mem import MembershipPeriod
+from app.models.student_portal import Membership
 from app.models.registration import GuardianLink
 from app.services.notification_service import send_portal_notification
 from app.services.task_routing_service import create_routed_task
@@ -547,18 +549,28 @@ class PaymentVerifyDecisionRequest(BaseModel):
     remarks: str = Field(default="", max_length=500)
 
 
+def _finance_payment_review(auth: AuthContext) -> bool:
+    return auth.role_code == "SUPER_ADMIN" or "finance.routine" in auth.permissions
+
+
+def _is_membership_invoice(invoice_id):
+    return or_(
+        invoice_id.in_(select(Membership.invoice_id).where(Membership.invoice_id.is_not(None))),
+        invoice_id.in_(select(MembershipPeriod.invoice_id).where(MembershipPeriod.invoice_id.is_not(None))),
+    )
+
+
 @router.get("/payments/verification-queue")
 def list_payment_verification_queue(
-    _auth: AuthContext = Depends(require_any_permission("payments.verify", "finance.routine")),
+    auth: AuthContext = Depends(require_any_permission("payments.verify", "finance.routine")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    txns = db.scalars(
-        select(PaymentTransaction).order_by(PaymentTransaction.created_at.desc())
-    ).all()
-    inv_map = {
-        i.invoice_id: i
-        for i in db.scalars(select(Invoice)).all()
-    }
+    stmt = select(PaymentTransaction).order_by(PaymentTransaction.created_at.desc())
+    if not _finance_payment_review(auth):
+        stmt = stmt.where(_is_membership_invoice(PaymentTransaction.invoice_id))
+    txns = db.scalars(stmt).all()
+    invoice_ids = {txn.invoice_id for txn in txns}
+    inv_map = {i.invoice_id: i for i in db.scalars(select(Invoice).where(Invoice.invoice_id.in_(invoice_ids))).all()}
     count_by_inv: dict[uuid.UUID, int] = {}
     for t in txns:
         count_by_inv[t.invoice_id] = count_by_inv.get(t.invoice_id, 0) + 1
@@ -596,7 +608,10 @@ def verify_offline_payment(
         pid = uuid.UUID(payment_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail="Payment not found.") from exc
-    txn = db.get(PaymentTransaction, pid)
+    stmt = select(PaymentTransaction).where(PaymentTransaction.payment_id == pid)
+    if not _finance_payment_review(auth):
+        stmt = stmt.where(_is_membership_invoice(PaymentTransaction.invoice_id))
+    txn = db.scalar(stmt)
     if txn is None:
         raise HTTPException(status_code=404, detail="Payment not found.")
 
@@ -1149,7 +1164,7 @@ def submit_sponsor_enquiry(
 
 @router.get("/sponsors")
 def list_sponsors(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_any_permission("sponsors.manage", "sponsors.proposals.manage")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(Sponsor).order_by(Sponsor.created_at.desc())).all()
@@ -1278,7 +1293,7 @@ def create_sponsor_contract(
 
 @router.get("/sponsor-contracts")
 def list_sponsor_contracts(
-    _auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
+    _auth: AuthContext = Depends(require_any_permission("sponsors.manage", "sponsors.proposals.manage")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(SponsorContract).order_by(SponsorContract.created_at.desc())).all()

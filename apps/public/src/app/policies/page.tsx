@@ -19,13 +19,13 @@ export default function PublicPoliciesPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-PRV · Privacy, Terms & Child Safeguarding"
+      eyebrow="Privacy, Terms & Child Safeguarding"
       title="Governance Policies"
       subtitle="Published privacy, Aadhaar data-minimization, participation terms, child safeguarding, and optional media consent policies."
     >
       <div style={{ display: "grid", gap: 16 }}>
         {error && (
-          <div style={{ ...cardStyle, background: "#fef2f2", color: "#F4510B", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#982016", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -37,11 +37,11 @@ export default function PublicPoliciesPage() {
         ) : (
           policies.map((p) => (
             <article key={p.policy_version_id} style={cardStyle}>
-              <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#536060" }}>
+              <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#785747" }}>
                 {p.policy_type} · {p.version_code} · Effective {p.effective_at}
               </div>
               <h2 style={{ margin: "6px 0 8px", fontSize: "1.2rem" }}>{p.title}</h2>
-              <p style={{ margin: 0, lineHeight: 1.65, color: "#303B3B" }}>{p.content}</p>
+              <p style={{ margin: 0, lineHeight: 1.65, color: "#5F1D00" }}>{p.content}</p>
             </article>
           ))
         )}

@@ -1,0 +1,33 @@
+.irsspl-privacy { display:grid; gap:20px; max-width:960px; min-width:0; color:#5F1D00; }
+.irsspl-privacy-section { border-inline-start:3px solid #E66B35; padding-inline-start:clamp(10px,2vw,19px); min-width:0; }
+.irsspl-privacy-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px 10px; padding:2px 0 9px; }
+.irsspl-privacy-heading h3 { margin:0; font-size:1.11rem; font-weight:800; }
+.irsspl-privacy-heading p,.irsspl-privacy-empty { margin:4px 0 0; color:#785747; font-size:.88rem; }
+.irsspl-privacy-policy { background:#FCF8F5; color:#5F1D00; padding:4px 9px; border-radius:999px; font-size:.76rem; font-weight:750; overflow-wrap:anywhere; }
+.irsspl-privacy-list { list-style:none; margin:0; padding:0; }
+.irsspl-privacy-row { box-sizing:border-box; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 14px; align-items:center; min-height:49px; border-top:1px solid #E7D9D0; padding:10px 4px; overflow-wrap:anywhere; }
+.irsspl-privacy-row :is(strong,small) { display:block; }
+.irsspl-privacy-row small { margin-top:4px; color:#785747; font-size:.83rem; }
+.irsspl-privacy-preference:has(input:enabled), .irsspl-privacy-details summary { cursor:pointer; }
+.irsspl-privacy-control { display:flex; align-items:center; gap:6px; color:#5F1D00; font-size:.79rem; font-weight:750; }
+.irsspl-privacy-control input { appearance:none; margin:0; position:relative; width:42px; height:25px; border:1px solid #667475; border-radius:20px; background:#FCF8F5; cursor:inherit; }
+.irsspl-privacy-control input::before { content:""; display:block; position:absolute; inset:3px auto 3px 3px; width:17px; border-radius:50%; background:#5F1D00; }
+.irsspl-privacy-control input:checked { background:#E66B35; border-color:#b53b06; }
+.irsspl-privacy-control input:checked::before { inset-inline: auto 3px; background:#5F1D00; }
+.irsspl-privacy-details summary { list-style:none; }
+.irsspl-privacy-details summary::-webkit-details-marker { display:none; }
+.irsspl-privacy-details summary:hover,.irsspl-privacy-preference:hover { background:#FCF8F5; }
+.irsspl-privacy-caret { color:#89320F; font-weight:800; font-size:1.15rem; }
+.irsspl-privacy-details[open] .irsspl-privacy-caret { transform:rotate(45deg); }
+.irsspl-privacy-form { display:grid; gap:11px; padding:12px; margin:0 0 10px; background:#FCF8F5; border-radius:10px; }
+.irsspl-privacy-form label { display:grid; gap:4px; font-size:.86rem; font-weight:750; min-width:0; }
+.irsspl-privacy-form p { margin:0; font-size:.85rem; color:#785747; }
+.irsspl-privacy-form :is(select,textarea) { min-width:0; width:100%; box-sizing:border-box; min-height:44px; padding:8px; border:1px solid #947668; border-radius:8px; background:white; color:#5F1D00; font:inherit; font-size:1rem; }
+.irsspl-privacy-form textarea { resize:vertical; }
+.irsspl-privacy-button { width:fit-content; max-width:100%; min-height:44px; border:1px solid #947668; border-radius:8px; padding:7px 11px; background:white; color:#5F1D00; font:inherit; font-size:.83rem; font-weight:800; cursor:pointer; }
+.irsspl-privacy-primary { background:#E66B35; border-color:transparent; }
+.irsspl-privacy :is(input,button,select,textarea,summary):focus-visible { outline:2px solid #89320F; outline-offset:3px; }
+.irsspl-privacy :is(button,input):disabled { opacity:.67; cursor:wait; }
+.irsspl-privacy-history { padding-inline-start:11px; }
+.irsspl-privacy-details .irsspl-privacy-empty { margin:0; padding:8px 4px; }
+@media(max-width:420px){ .irsspl-privacy-row:has(> button) { grid-template-columns:minmax(0,1fr); } }

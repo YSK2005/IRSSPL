@@ -2,15 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
 import { createSkateMaterials } from "./skateMaterials";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { createDetailedQuadSkate } from "./skateModel";
+import { lightStudio, contactShadows } from "./skateStudio";
+import { createDetailedQuadSkate, companionSkate } from "./skateModel";
 import { createSkateChoreography } from "./skateChoreography";
 
 function hasWebGLSupport() {
   if (typeof document === "undefined") return true;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+    return Boolean(canvas.getContext("webgl2"));
   } catch {
     return false;
   }
@@ -44,13 +44,9 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
 
     const width = container.clientWidth || 640;
     const height = container.clientHeight || 420;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const compact = width <= 760;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 2));
     renderer.setSize(width, height);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -67,31 +63,8 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
     };
     updateCameraDistance();
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const environment = pmrem.fromScene(room, 0.04);
-    scene.environment = environment.texture;
-    scene.environmentIntensity = 0.65;
-    room.dispose();
-    pmrem.dispose();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8c9199, 0.5));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
-    keyLight.position.set(-3.5, 5.5, 5);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.left = -4;
-    keyLight.shadow.camera.right = 4;
-    keyLight.shadow.camera.top = 4;
-    keyLight.shadow.camera.bottom = -4;
-    keyLight.shadow.normalBias = 0.008;
-    keyLight.shadow.bias = -0.0002;
-    keyLight.shadow.radius = 7;
-    scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xe1eaff, 1.6);
-    fillLight.position.set(4, 3, -4);
-    scene.add(fillLight);
-
-    const materialSet = createSkateMaterials(Math.min(renderer.capabilities.getMaxAnisotropy(), 8));
+    const disposeStudio = lightStudio(renderer, scene, compact);
+    const materialSet = createSkateMaterials(Math.min(renderer.capabilities.getMaxAnisotropy(), 8), compact);
     const { mats } = materialSet;
 
     const disposables = [];
@@ -103,35 +76,42 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
     leftSkate.root.position.set(-1.18, 0, 0.4);
     leftSkate.root.rotation.set(0, 3.95, 0);
 
-    const rightSkate = createDetailedQuadSkate(1, mats, disposables);
+    const rightSkate = companionSkate(leftSkate, disposables);
     rightSkate.root.position.set(1.13, 0, -0.45);
     rightSkate.root.rotation.set(0, 2.9, 0);
 
     pairGroup.add(leftSkate.root, rightSkate.root);
 
+    const contacts = contactShadows(pairGroup, [leftSkate, rightSkate]);
     const initialProgress = prefersReducedMotion ? 1 : (scrollProgressRef?.current ?? 0);
     const choreography = createSkateChoreography([leftSkate, rightSkate], pairGroup);
     choreography.update(initialProgress);
     updateCameraDistance(initialProgress);
 
     const groundGeometry = new THREE.PlaneGeometry(200, 200);
-    const groundMaterial = new THREE.ShadowMaterial({ opacity: 0.13 });
+    const groundMaterial = new THREE.ShadowMaterial({ opacity: 0.16 });
     const ground = new THREE.Mesh(groundGeometry, groundMaterial);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.975;
-    groundMaterial.opacity = prefersReducedMotion ? 0.13 : 0;
+    groundMaterial.opacity = prefersReducedMotion ? 0.16 : 0;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    const occlusion = new SSAOPass(scene, camera, width, height, 16);
-    occlusion.renderToScreen = true;
-    occlusion.kernelRadius = 0.09;
-    occlusion.minDistance = 0.0005;
-    occlusion.maxDistance = 0.012;
+    const occlusion = compact ? null : new SSAOPass(scene, camera, width, height, 12);
+    if (occlusion) {
+      occlusion.renderToScreen = true;
+      occlusion.kernelRadius = 0.078;
+      occlusion.minDistance = 0.0004;
+      occlusion.maxDistance = 0.011;
+    }
     const renderScene = (progress) => {
+      contacts.update(progress);
+      renderer.shadowMap.enabled = progress > 0.65;
       renderer.render(scene, camera);
-      if (progress > 0.75) occlusion.render(renderer, null, null);
+      if (progress > 0.75) occlusion?.render(renderer, null, null);
     };
+    // Redraw a motion-reduced still once compressed texture maps arrive.
+    if (prefersReducedMotion) materialSet.manager.onLoad = () => renderScene(1);
 
     const pointer = { x: 0, y: 0 };
     const onPointerMove = (e) => {
@@ -149,7 +129,7 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
       updateCameraDistance(prefersReducedMotion ? 1 : (scrollProgressRef?.current ?? 0));
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      occlusion.setSize(w, h);
+      occlusion?.setSize(w, h);
       if (prefersReducedMotion) renderScene(1);
     };
     const resizeObserver = new ResizeObserver(onResize);
@@ -192,8 +172,16 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
         assemblyVelocity = 0;
       }
 
-      updateCameraDistance(assemblyProgress);
-      const inspect = THREE.MathUtils.smoothstep(assemblyProgress, 0.98, 1);
+      // Give the idle hero a complete product view. Fade out before the
+      // existing wheel entry, leaving the assembly timeline reversible.
+      const preview = assemblyProgress < 0.025;
+      const stage = preview ? 1 : assemblyProgress;
+      const opacity = preview
+        ? 1 - THREE.MathUtils.smoothstep(assemblyProgress, 0.002, 0.025)
+        : THREE.MathUtils.smoothstep(assemblyProgress, 0.025, 0.055);
+      renderer.domElement.style.opacity = String(opacity);
+      updateCameraDistance(stage);
+      const inspect = THREE.MathUtils.smoothstep(stage, 0.98, 1);
       if (inspect === 0) {
         orbitAngle = 0;
       } else {
@@ -203,10 +191,10 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
       wheelTime += dt * (holdRef.current ? 2.5 : 1) + Math.abs(assemblyVelocity) * dt * 2.2;
       const targetRotation = (orbitAngle + pointer.x * 0.12) * inspect;
       pairGroup.rotation.y += (targetRotation - pairGroup.rotation.y) * (1 - Math.exp(-dt * 6));
-      choreography.update(assemblyProgress, wheelTime, assemblyVelocity);
-      groundMaterial.opacity = 0.13 * THREE.MathUtils.smoothstep(assemblyProgress, 0.76, 0.99);
+      choreography.update(stage, wheelTime, assemblyVelocity);
+      groundMaterial.opacity = 0.16 * THREE.MathUtils.smoothstep(stage, 0.76, 0.99);
 
-      renderScene(assemblyProgress);
+      renderScene(stage);
     };
 
     if (prefersReducedMotion) {
@@ -223,12 +211,12 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
       renderer.dispose();
       disposables.forEach((g) => g.dispose());
       materialSet.dispose();
-      occlusion.dispose();
+      occlusion?.dispose();
       choreography.dispose();
-      environment.dispose();
+      contacts.dispose();
+      disposeStudio();
       groundGeometry.dispose();
       groundMaterial.dispose();
-      keyLight.shadow.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -242,21 +230,21 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
           <ellipse cx="230" cy="274" rx="165" ry="22" fill="rgba(20,20,20,0.16)" />
           {/* Left skate fallback */}
           <g transform="translate(55,34) scale(0.78)">
-            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#F3F0E8" stroke="#303B3B" strokeWidth="3" />
-            <rect x="86" y="176" width="154" height="14" rx="4" fill="#F4510B" />
-            <circle cx="106" cy="214" r="24" fill="#F4510B" stroke="#303B3B" strokeWidth="3" />
-            <circle cx="106" cy="214" r="12" fill="#C0C0C0" />
-            <circle cx="216" cy="214" r="24" fill="#F4510B" stroke="#303B3B" strokeWidth="3" />
-            <circle cx="216" cy="214" r="12" fill="#C0C0C0" />
+            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#FCF8F5" stroke="#5F1D00" strokeWidth="3" />
+            <rect x="86" y="176" width="154" height="14" rx="4" fill="#5F1D00" />
+            <circle cx="106" cy="214" r="24" fill="#5F1D00" stroke="#5F1D00" strokeWidth="3" />
+            <circle cx="106" cy="214" r="12" fill="#E66B35" />
+            <circle cx="216" cy="214" r="24" fill="#5F1D00" stroke="#5F1D00" strokeWidth="3" />
+            <circle cx="216" cy="214" r="12" fill="#E66B35" />
           </g>
           {/* Right skate fallback */}
           <g transform="translate(225,22) rotate(-12) scale(0.78)">
-            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#F3F0E8" stroke="#303B3B" strokeWidth="3" />
-            <rect x="86" y="176" width="154" height="14" rx="4" fill="#F4510B" />
-            <circle cx="106" cy="214" r="24" fill="#F4510B" stroke="#303B3B" strokeWidth="3" />
-            <circle cx="106" cy="214" r="12" fill="#C0C0C0" />
-            <circle cx="216" cy="214" r="24" fill="#F4510B" stroke="#303B3B" strokeWidth="3" />
-            <circle cx="216" cy="214" r="12" fill="#C0C0C0" />
+            <path d="M 80 44 L 136 44 L 152 126 L 238 140 C 258 144 264 168 246 176 L 76 176 Z" fill="#FCF8F5" stroke="#5F1D00" strokeWidth="3" />
+            <rect x="86" y="176" width="154" height="14" rx="4" fill="#5F1D00" />
+            <circle cx="106" cy="214" r="24" fill="#5F1D00" stroke="#5F1D00" strokeWidth="3" />
+            <circle cx="106" cy="214" r="12" fill="#E66B35" />
+            <circle cx="216" cy="214" r="24" fill="#5F1D00" stroke="#5F1D00" strokeWidth="3" />
+            <circle cx="216" cy="214" r="12" fill="#E66B35" />
           </g>
         </svg>
       </div>
@@ -285,4 +273,3 @@ export default function HeroSkate3D({ scrollProgressRef, fallbackLabel }) {
     />
   );
 }
-

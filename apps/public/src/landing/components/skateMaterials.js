@@ -1,129 +1,92 @@
 import * as THREE from "three";
 
-function textureFromPixels(size, pixel, color = false, repeat = 1) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  const image = ctx.createImageData(size, size);
+export const CHALK = 0xfcf8f5, CHESTNUT = 0x5f1d00, ORANGE = 0xe66b35;
+const tau = 2 * Math.PI;
+
+// Textile and tooling marks are periodic in both directions. Their UVs are
+// measured along the swept cross section and along the length of the strand.
+function relief(size, sample) {
+  const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      image.data.set([...pixel(x, y), 255], (y * size + x) * 4);
+      const i = 4 * (y * size + x);
+      const u = x / size, v = y / size, step = 1 / size;
+      const a = sample(u - step, v) - sample(u + step, v);
+      const b = sample(u, v - step) - sample(u, v + step);
+      const k = 127 / Math.hypot(a, b, 1);
+      pixels[i] = 128 + a * k;
+      pixels[i + 1] = 128 + b * k;
+      pixels[i + 2] = 128 + k;
+      pixels[i + 3] = 255;
     }
   }
-  ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  if (color) texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(repeat, repeat);
-  return texture;
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
 }
 
-export function createSkateMaterials(anisotropy = 8) {
-  const size = 512;
-  const heights = new Float32Array(size * size);
-  const hash = (x, y) => {
-    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-    return n - Math.floor(n);
-  };
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const gx = x / 9, gy = y / 9;
-      const ix = Math.floor(gx), iy = Math.floor(gy);
-      let first = 8, second = 8;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const cx = ix + dx, cy = iy + dy;
-          const distance = Math.hypot(gx - cx - hash(cx, cy), gy - cy - hash(cx + 93, cy + 18));
-          if (distance < first) { second = first; first = distance; }
-          else if (distance < second) second = distance;
-        }
-      }
-      heights[y * size + x] = 0.36 + Math.min(second - first, 0.3) * 0.9 + hash(x + 45, y) * 0.1;
-    }
+export function createSkateMaterials(anisotropy = 8, compact = false) {
+  const manager = new THREE.LoadingManager();
+  const loader = new THREE.TextureLoader(manager);
+  const albedo = loader.load(new URL("../assets/leather/albedo.webp", import.meta.url).href);
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  const grain = loader.load((compact
+    ? new URL("../assets/leather/normal-small.webp", import.meta.url)
+    : new URL("../assets/leather/normal.webp", import.meta.url)).href);
+  const packed = loader.load(new URL("../assets/leather/ao-roughness-height.webp", import.meta.url).href);
+  const weave = relief(256, (u, v) => {
+    const bias = Math.sin(tau * u * 2) > 0 ? 1 : -1;
+    const strand = tau * (13 * u + bias * 4 * v);
+    return 0.39 * Math.cos(strand) + 0.06 * Math.cos(strand * 3)
+      + 0.13 * Math.cos(tau * 34 * u) + 0.055 * Math.sin(tau * (46 * u - 12 * v));
+  });
+  const twist = relief(64, (u, v) => 0.36 * Math.sin(tau * (3 * u + 5 * v))
+    + 0.075 * Math.sin(tau * (12 * u + 20 * v)));
+  const brush = relief(128, (u, v) => Math.sin(tau * (42 * v + Math.sin(4 * tau * u) * 0.16))
+    + 0.6 * Math.sin(tau * 23 * v) + 0.15 * Math.cos(tau * (38 * u + 47 * v)));
+  const textures = [albedo, grain, packed, weave, twist, brush];
+  for (const t of textures) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = anisotropy;
   }
-  const heightAt = (x, y) => heights[((y + size) % size) * size + (x + size) % size];
-  const leatherColor = textureFromPixels(size, (x, y) => {
-    const grain = (heightAt(x, y) - 0.5) * 16;
-    const mottling = Math.sin(x * 0.031) * Math.cos(y * 0.047) * 1.4;
-    const delta = grain + mottling;
-    return [
-      Math.min(255, Math.max(215, 243 + delta)),
-      Math.min(255, Math.max(212, 240 + delta)),
-      Math.min(255, Math.max(204, 232 + delta)),
-    ];
-  }, true, 3);
-  const leatherNormal = textureFromPixels(size, (x, y) => {
-    const dx = (heightAt(x + 1, y) - heightAt(x - 1, y)) * 1.6;
-    const dy = (heightAt(x, y + 1) - heightAt(x, y - 1)) * 1.6;
-    const length = Math.hypot(dx, dy, 1);
-    return [128 - dx / length * 127, 128 - dy / length * 127, 128 + 127 / length];
-  }, false, 3);
-  const leatherRoughness = textureFromPixels(size, (x, y) => {
-    const value = 180 + heightAt(x, y) * 52;
-    return [value, value, value];
-  }, false, 3);
-  const weave = textureFromPixels(256, (x, y) => {
-    const value = 125 + 45 * Math.sin((x + y) * Math.PI / 4) * Math.cos((x - y) * Math.PI / 5);
-    return [value, value, value];
-  }, false, 10);
-  const wheelBump = textureFromPixels(256, (x, y) => {
-    const value = 145 + hash(x, y) * 22 + Math.sin(y * 1.8) * 3;
-    return [value, value, value];
-  }, false, 2);
-  const metalBrush = textureFromPixels(256, (x, y) => {
-    const value = 150 + hash(x, 1) * 40 + hash(x, y) * 6;
-    return [value, value, value];
-  }, false, 2);
-  const heelGrain = textureFromPixels(256, (x, y) => {
-    const line = Math.sin(y * 1.4 + Math.sin(x * 0.05) * 0.6) * 8 + hash(x, y) * 8;
-    return [Math.max(120, Math.min(220, 175 + line)), Math.max(0, 12 + line * 0.4), Math.max(12, 28 + line * 0.4)];
-  }, true, 3);
-  const labelCanvas = document.createElement("canvas");
-  labelCanvas.width = labelCanvas.height = 512;
-  const ctx = labelCanvas.getContext("2d");
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "600 28px Arial";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const arcText = (text, center, spread) => {
-    [...text].forEach((letter, i) => {
-      const angle = center + (i / (text.length - 1) - 0.5) * spread;
-      ctx.save();
-      ctx.translate(256 + Math.cos(angle) * 198, 256 + Math.sin(angle) * 198);
-      ctx.rotate(angle + Math.PI / 2);
-      ctx.fillText(letter, 0, 0);
-      ctx.restore();
-    });
-  };
-  arcText("IRSSPL", -Math.PI / 2, 1.1);
-  ctx.font = "500 20px Arial";
-  arcText("78A · 62MM", Math.PI / 2, 1.6);
-  const wheelLabel = new THREE.CanvasTexture(labelCanvas);
-  wheelLabel.colorSpace = THREE.SRGBColorSpace;
-  const textures = [leatherColor, leatherNormal, leatherRoughness, weave, wheelBump, metalBrush, heelGrain, wheelLabel];
-  textures.forEach(texture => { texture.anisotropy = anisotropy; });
-  const leather = {
-    map: leatherColor, normalMap: leatherNormal, normalScale: new THREE.Vector2(0.72, 0.72),
-    roughnessMap: leatherRoughness, roughness: 0.78, side: THREE.DoubleSide,
-    sheen: 0.16, sheenColor: new THREE.Color(0xf3f0e8), sheenRoughness: 0.75,
-  };
+  const standard = (color, roughness, options = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness, ...options });
+  const leather = (color, roughness, amount, coat) => new THREE.MeshPhysicalMaterial({
+    color, roughness, vertexColors: true, map: albedo, normalMap: grain, normalScale: new THREE.Vector2(amount, amount),
+    roughnessMap: packed, aoMap: packed, aoMapIntensity: 0.9,
+    clearcoat: coat, clearcoatRoughness: 0.45, side: THREE.DoubleSide,
+  });
+  const fine = (normalMap, amount) => ({ normalMap, normalScale: new THREE.Vector2(amount, amount) });
   const mats = {
-    leather: new THREE.MeshPhysicalMaterial({ ...leather }),
-    panel: new THREE.MeshPhysicalMaterial({ ...leather, color: 0x303b3b, roughness: 0.78 }),
-    tongue: new THREE.MeshPhysicalMaterial({ ...leather, color: 0xf3f0e8, roughness: 0.88 }),
-    lining: new THREE.MeshStandardMaterial({ color: 0x303b3b, roughness: 0.95, bumpMap: weave, bumpScale: 0.008, side: THREE.DoubleSide }),
-    trim: new THREE.MeshStandardMaterial({ color: 0x303b3b, roughness: 0.55, normalMap: leatherNormal, normalScale: new THREE.Vector2(0.35, 0.35) }),
-    welt: new THREE.MeshStandardMaterial({ map: heelGrain, color: 0x202929, roughness: 0.72, bumpMap: metalBrush, bumpScale: 0.003 }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x202929, roughness: 0.86, bumpMap: wheelBump, bumpScale: 0.006 }),
-    lace: new THREE.MeshStandardMaterial({ color: 0xf4510b, roughness: 0.82, bumpMap: weave, bumpScale: 0.012 }),
-    seam: new THREE.MeshStandardMaterial({ color: 0xff763d, roughness: 0.8 }),
-    thread: new THREE.MeshStandardMaterial({ color: 0xf4510b, roughness: 0.9 }),
-    metal: new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.2, metalness: 0.96, bumpMap: metalBrush, bumpScale: 0.0015 }),
-    polishedMetal: new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.14, metalness: 1 }),
-    urethane: new THREE.MeshPhysicalMaterial({ color: 0xf4510b, roughness: 0.24, bumpMap: wheelBump, bumpScale: 0.003, clearcoat: 0.45, clearcoatRoughness: 0.2, ior: 1.52 }),
-    hub: new THREE.MeshStandardMaterial({ color: 0xc0c0c0, roughness: 0.25, metalness: 0.9 }),
-    wheelLine: new THREE.MeshStandardMaterial({ color: 0xc83d00, roughness: 0.45 }),
-    wheelLabel: new THREE.MeshBasicMaterial({ map: wheelLabel, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide, toneMapped: false }),
+    leather: leather(CHALK, 0.61, 0.78, 0.04),
+    panel: leather(CHESTNUT, 0.435, 0.93, 0.095),
+    tongue: leather(CHALK, 0.65, 0.55, 0.03),
+    lining: standard(0x36160f, 0.93, { ...fine(weave, 0.55), side: THREE.DoubleSide }),
+    welt: standard(CHESTNUT, 0.49, fine(brush, 0.075)),
+    rubber: standard(CHESTNUT, 0.76, fine(grain, 0.26)),
+    edge: standard(0x361305, 0.51, { side: THREE.DoubleSide }),
+    recess: standard(0x160904, 0.88, { side: THREE.DoubleSide }),
+    lace: standard(ORANGE, 0.85, { ...fine(weave, 1.38), vertexColors: true }),
+    thread: standard(ORANGE, 0.71, fine(twist, 0.82)),
+    metal: standard(0xc7c6c4, 0.34, { metalness: 1, ...fine(brush, 0.055) }),
+    polishedMetal: standard(0xeae8e6, 0.215, { metalness: 1 }),
+    steel: standard(0x757472, 0.32, { metalness: 1 }),
+    urethane: new THREE.MeshPhysicalMaterial({
+      color: CHALK, vertexColors: true, roughness: 0.395, ...fine(brush, 0.035), clearcoat: 0.10,
+      clearcoatRoughness: 0.37, ior: 1.47, sheen: 0.18, sheenColor: CHALK, sheenRoughness: 0.65,
+    }),
+    hub: standard(CHESTNUT, 0.43, {vertexColors:true}),
+    wheelLine: standard(ORANGE, 0.42),
   };
-  return { mats, dispose: () => { textures.forEach(texture => texture.dispose()); Object.values(mats).forEach(material => material.dispose()); } };
+  return {
+    mats, manager,
+    dispose() {
+      manager.onLoad = undefined;
+      textures.forEach(t => t.dispose());
+      Object.values(mats).forEach(m => m.dispose());
+    },
+  };
 }

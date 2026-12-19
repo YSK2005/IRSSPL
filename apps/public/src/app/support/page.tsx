@@ -47,14 +47,14 @@ export default function PublicSupportPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-OPS · Help Desk & Grievance Support"
+      eyebrow="Help Desk & Grievance Support"
       title="IRSSPL Support Center"
       subtitle="Submit a registration, membership, billing, safeguarding, or technical support enquiry."
     >
       {created ? (
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, color: "#22543D" }}>Support Ticket Logged</h2>
-          <p style={{ color: "#536060" }}>
+          <p style={{ color: "#785747" }}>
             Ticket Reference: <strong>{created.ticket_id}</strong> · Status:{" "}
             <strong>{created.status}</strong>
           </p>
@@ -65,14 +65,14 @@ export default function PublicSupportPage() {
       ) : (
         <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 14 }}>
           {error && (
-            <div style={{ background: "#fef2f2", color: "#F4510B", padding: 12, borderRadius: 10 }}>
+            <div style={{ background: "#fef2f2", color: "#982016", padding: 12, borderRadius: 10 }}>
               {error}
             </div>
           )}
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
               gap: 14,
             }}
           >

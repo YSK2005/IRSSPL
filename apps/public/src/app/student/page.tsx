@@ -37,11 +37,16 @@ import {
   type TeamRosterItem,
 } from "@irsspl/shared";
 import {
-  AccountSecurityPanel,
+  StudentSecurity,
   DigitalIdCardView,
   PerformanceTrendChart,
   ProtectedPortalGate,
-  SupportTicketPanel,
+  StudentAssignments,
+  StudentSafety,
+  StudentTraining,
+  StudentPerformance,
+  StudentCompetitions,
+  StudentSupport,
 } from "@irsspl/ui";
 
 type TabKey =
@@ -77,9 +82,9 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid #DDDCD5",
-  background: "#F3F0E8",
-  color: "#303B3B",
+  border: "1px solid var(--border-control)",
+  background: "#FFFFFF",
+  color: "#5F1D00",
   fontSize: "0.9rem",
   boxSizing: "border-box",
 };
@@ -88,10 +93,19 @@ const btnStyle: React.CSSProperties = {
   padding: "9px 15px",
   borderRadius: 999,
   border: "none",
-  background: "#F4510B", color: "#000000",
+  background: "#E66B35", color: "#000000",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",
+};
+
+const EMPTY_MEDICAL_DRAFT = {
+  blood_group: "",
+  medical_details: "",
+  allergies: "",
+  emergency_contact_name: "",
+  emergency_contact_phone: "",
+  fitness_declared: true,
 };
 
 function StudentWorkspace({
@@ -108,6 +122,7 @@ function StudentWorkspace({
   onAccountTypeChange?: (isParent: boolean) => void;
 }) {
   const tab = activeTab;
+  const redesignedTab = tab === "academy" || tab === "safety" || tab === "training" || tab === "analytics" || tab === "competitions" || tab === "invoices" || tab === "consent" || tab === "support" || tab === "security";
   const [profiles, setProfiles] = useState<StudentProfileOption[]>([]);
   const isParentAccount = profiles.some(
     (p) => p.relationship === "WARD" || p.account_type === "PARENT"
@@ -119,14 +134,23 @@ function StudentWorkspace({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [privacyFeedback, setPrivacyFeedback] = useState<{ code: string; kind: "error" | "notice"; text: string } | null>(null);
+  const [supportRefresh, setSupportRefresh] = useState(0);
+  const [securityRefresh, setSecurityRefresh] = useState(0);
 
   const [profile, setProfile] = useState<StudentProfileDetail | null>(null);
   const [membership, setMembership] = useState<StudentMembershipDetail | null>(null);
   const [training, setTraining] = useState<StudentTrainingSummary | null>(null);
+  const [trainingCode, setTrainingCode] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<StudentAnalyticsData | null>(null);
+  const [analyticsCode, setAnalyticsCode] = useState<string | null>(null);
   const [competitions, setCompetitions] = useState<StudentCompetitionsData | null>(null);
+  const [competitionsCode, setCompetitionsCode] = useState<string | null>(null);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
+  const [invoicesCode, setInvoicesCode] = useState<string | null>(null);
   const [consent, setConsent] = useState<StudentConsentData | null>(null);
+  const [consentCode, setConsentCode] = useState<string | null>(null);
+  const [privacyBusy, setPrivacyBusy] = useState<"media_consent" | "marketing_consent" | "export" | "request" | null>(null);
   const [plans, setPlans] = useState<MembershipPlanItem[]>([]);
   const [academies, setAcademies] = useState<OrgAcademyItem[]>([]);
   const [batches, setBatches] = useState<OrgBatchItem[]>([]);
@@ -137,7 +161,9 @@ function StudentWorkspace({
   const [incidents, setIncidents] = useState<SafetyIncidentItem[]>([]);
   const [teams, setTeams] = useState<LeagueTeamItem[]>([]);
   const [teamRosters, setTeamRosters] = useState<Record<string, TeamRosterItem[]>>({});
-  const [refunds, setRefunds] = useState<RefundItem[]>([]);
+  const [batchUnavailable, setBatchUnavailable] = useState(false);
+  const [teamUnavailable, setTeamUnavailable] = useState(false);
+  const [refunds, setRefunds] = useState<RefundItem[] | null>(null);
   const [protests, setProtests] = useState<ProtestItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [privacyReqs, setPrivacyReqs] = useState<PrivacyRequestItem[]>([]);
@@ -158,27 +184,16 @@ function StudentWorkspace({
   >([]);
   const [sseUnreadCount, setSseUnreadCount] = useState<number | null>(null);
 
-  const [medForm, setMedForm] = useState({
-    blood_group: "",
-    medical_details: "",
-    allergies: "",
-    emergency_contact_name: "",
-    emergency_contact_phone: "",
-    fitness_declared: true,
-  });
+  const [medForm, setMedForm] = useState(EMPTY_MEDICAL_DRAFT);
+  const [medFormCode, setMedFormCode] = useState(activeCode);
+  const activeMedForm = medFormCode === activeCode ? medForm : EMPTY_MEDICAL_DRAFT;
   const [incForm, setIncForm] = useState({
     scope_type: "TRAINING" as "TRAINING" | "COMPETITION" | "SAFEGUARDING",
     severity: "MEDIUM" as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL",
     is_safeguarding: false,
     description: "",
   });
-  const [offlinePayForm, setOfflinePayForm] = useState({
-    invoice_id: "",
-    method: "BANK_TRANSFER" as "CASH" | "BANK_TRANSFER",
-    transaction_ref: "",
-    amount_minor: 250000,
-    proof_ref: "",
-  });
+  const [submittingOfflineProof, setSubmittingOfflineProof] = useState(false);
   const [payingInvoiceId, setPayingInvoiceId] = useState<string | null>(null);
   const [activeGatewayOrder, setActiveGatewayOrder] = useState<{
     transaction_ref: string;
@@ -297,13 +312,13 @@ function StudentWorkspace({
         membershipApi.listPlans().catch(() => []),
         orgApi.listAcademies(token).catch(() => []),
         orgApi.listBatches(token).catch(() => []),
-        orgApi.listEnrollments(token, activeCode).catch(() => []),
+        orgApi.listEnrollments(token, activeCode).catch(() => null),
         orgApi.listTransfers(token, activeCode).catch(() => []),
         orgApi.listPersonalCoaching(token, activeCode).catch(() => []),
         safeLeaApi.getMedical(token, activeCode).catch(() => null),
         safeLeaApi.listIncidents(token).catch(() => []),
-        safeLeaApi.listTeams(token).catch(() => []),
-        bilFinSpnApi.listRefunds(token).catch(() => []),
+        safeLeaApi.listTeams(token).catch(() => null),
+        bilFinSpnApi.listRefunds(token).catch(() => null),
         evtResApi.listProtests(token).catch(() => []),
         comPrvOffApi.listNotifications(token).catch(() => []),
         comPrvOffApi.listPrivacyRequests(token).catch(() => []),
@@ -319,18 +334,25 @@ function StudentWorkspace({
       });
       setMembership(mem);
       setTraining(trn);
+      setTrainingCode(activeCode);
       setAnalytics(ana);
+      setAnalyticsCode(activeCode);
       setCompetitions(cmp);
+      setCompetitionsCode(activeCode);
       setInvoices(inv);
+      setInvoicesCode(activeCode);
       setConsent(cns);
+      setConsentCode(activeCode);
       setPlans(plns);
       setAcademies(acads);
       setBatches(btchs);
-      setEnrollments(enrs);
+      setEnrollments(enrs ?? []);
+      setBatchUnavailable(enrs === null);
       setTransfers(trns);
       setPersonalCoaching(pcs);
       setMedical(med);
       if (med) {
+        setMedFormCode(activeCode);
         setMedForm({
           blood_group: med.blood_group || "",
           medical_details: med.medical_details || "",
@@ -341,23 +363,23 @@ function StudentWorkspace({
         });
       }
       setIncidents(incs);
-      setTeams(tms);
       setRefunds(refs);
       setProtests(prots);
       setNotifications(notifs);
       setPrivacyReqs(preqs);
       setCertificates(Array.isArray(certs) ? certs : []);
-      if (tms.length > 0) {
-        const rosterMap: Record<string, TeamRosterItem[]> = {};
-        await Promise.all(
-          tms.map(async (tm) => {
-            rosterMap[tm.team_id] = await safeLeaApi
-              .listTeamRosters(token, tm.team_id)
-              .catch(() => []);
-          })
-        );
-        setTeamRosters(rosterMap);
-      }
+      let rosterUnavailable = tms === null;
+      const rosterMap: Record<string, TeamRosterItem[]> = {};
+      await Promise.all(
+        (tms ?? []).map(async (tm) => {
+          const result = await safeLeaApi.listTeamRosters(token, tm.team_id).catch(() => null);
+          if (result === null) rosterUnavailable = true;
+          rosterMap[tm.team_id] = result ?? [];
+        })
+      );
+      setTeams(tms ?? []);
+      setTeamRosters(rosterMap);
+      setTeamUnavailable(rosterUnavailable);
       if (cmp.competitions.length > 0 && !entryForm.event_id) {
         setEntryForm((prev) => ({ ...prev, event_id: cmp.competitions[0].event_id }));
       }
@@ -369,6 +391,8 @@ function StudentWorkspace({
         setPcForm((prev) => ({ ...prev, academy_id: acads[0].academy_id }));
       }
     } catch (err) {
+      setBatchUnavailable(true);
+      setTeamUnavailable(true);
       setError(err instanceof Error ? err.message : "Failed to load student portal.");
     } finally {
       setLoading(false);
@@ -412,8 +436,11 @@ function StudentWorkspace({
       setNotice("Leave request submitted.");
       setLeaveForm({ from_date: "", to_date: "", reason: "" });
       await refreshData();
+      return null;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to submit leave request.");
+      const message = err instanceof Error ? err.message : "Failed to submit leave request.";
+      setError(message);
+      return message;
     }
   }
 
@@ -444,7 +471,7 @@ function StudentWorkspace({
   }
 
   return (
-    <div style={{ display: "grid", gap: 18 }}>
+    <div className={redesignedTab ? "irsspl-assignment-page" : undefined} style={{ display: "grid", gap: 18 }}>
       <div
         style={{
           display: "flex",
@@ -454,7 +481,7 @@ function StudentWorkspace({
           gap: 12,
         }}
       >
-        <div>
+        <div className={redesignedTab ? "irsspl-assignment-heading" : undefined}>
           <h2
             style={{
               margin: 0,
@@ -462,26 +489,33 @@ function StudentWorkspace({
               fontSize: "clamp(1.75rem, 2.5vw, 2.2rem)",
               fontWeight: 800,
               letterSpacing: "-0.02em",
-              color: "#101820",
+              color: "#421500",
             }}
           >
-            {profile?.full_name || user.full_name}
+            {tab === "security" ? "Account Security & Sessions" : tab === "support" ? "Help & Support" : tab === "consent" ? "Notifications & Privacy" : tab === "invoices" ? "Payments, Invoices & Refunds" : tab === "competitions" ? "Competitions & BYOC" : tab === "analytics" ? "Performance & Personal Bests" : tab === "training" ? "Training, Attendance & Leave" : tab === "safety" ? "Safety & Medical" : tab === "academy" ? "Batch & Teams" : (profile?.full_name || user.full_name)}
           </h2>
-          <p style={{ margin: "4px 0 8px", fontSize: "0.88rem", color: "#526060" }}>
-            Active User ID: <strong style={{ color: "#101820" }}>{activeCode}</strong>
-          </p>
+          {redesignedTab ? (
+            <p className="irsspl-assignment-profile">
+              <strong>{profile?.full_name || user.full_name}</strong>
+              <span className="irsspl-assignment-id" aria-label={"Active User ID: " + activeCode}>{activeCode}</span>
+            </p>
+          ) : (
+            <p style={{ margin: "4px 0 8px", fontSize: "0.88rem", color: "#785747" }}>
+              Active User ID: <strong style={{ color: "#421500" }}>{activeCode}</strong>
+            </p>
+          )}
           <div
             aria-hidden="true"
             style={{
               width: 56,
               height: 4,
               borderRadius: 9999,
-              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+              background: "#E66B35",
             }}
           />
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div className={redesignedTab ? "irsspl-assignment-actions" : undefined} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           {profiles.length > 1 && (
             <select
               aria-label="Switch athlete profile"
@@ -489,14 +523,21 @@ function StudentWorkspace({
                 ...inputStyle,
                 width: "auto",
                 background: "#FFFFFF",
-                border: "1px solid #E2E5E7",
+                border: "1px solid #E7D9D0",
                 borderRadius: 12,
-                color: "#101820",
+                color: "#421500",
                 fontWeight: 600,
                 boxShadow: "0 2px 8px rgba(16, 24, 32, 0.04)",
               }}
               value={activeCode}
-              onChange={(e) => setActiveCode(e.target.value)}
+              onChange={(e) => {
+                const nextCode = e.target.value;
+                if (nextCode === activeCode) return;
+                setLoading(true);
+                setActiveCode(nextCode);
+                setIncForm((prev) => ({ ...prev, description: "" }));
+                setLeaveForm({ from_date: "", to_date: "", reason: "" });
+              }}
             >
               {profiles.map((p) => (
                 <option key={p.user_code} value={p.user_code}>
@@ -507,21 +548,23 @@ function StudentWorkspace({
           )}
           <button
             type="button"
-            onClick={() => void refreshData()}
-            className="irsspl-btn"
+            onClick={() => { if (tab === "support") setSupportRefresh((count) => count + 1); else if (tab === "security") setSecurityRefresh((count) => count + 1); else void refreshData(); }}
+            disabled={redesignedTab && loading && tab !== "support" && tab !== "security"}
+            className={redesignedTab ? "irsspl-btn irsspl-assignment-refresh irsspl-student-refresh" : "irsspl-btn irsspl-student-refresh"}
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
               borderRadius: 9999,
-              border: "none",
-              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
-              color: "#FFFFFF",
+              border: "1px solid #947668",
+              background: "#FFFFFF",
+              color: "#421500",
+              minHeight: redesignedTab ? 44 : undefined,
               padding: "10px 18px",
               fontSize: "0.86rem",
               fontWeight: 700,
               cursor: "pointer",
-              boxShadow: "0 8px 24px rgba(244, 81, 11, 0.22)",
+              boxShadow: "none",
             }}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -538,7 +581,7 @@ function StudentWorkspace({
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#F4510B",
+            color: redesignedTab ? "#89320F" : "#E66B35",
             padding: "10px 14px",
             borderRadius: 10,
             fontWeight: 600,
@@ -550,6 +593,7 @@ function StudentWorkspace({
 
       {notice && (
         <div
+          role={tab === "safety" || tab === "training" || tab === "competitions" ? "status" : undefined}
           style={{
             background: "#E6F4EA",
             color: "#1E6B3A",
@@ -684,21 +728,21 @@ function StudentWorkspace({
                   background: "#FFFFFF",
                   borderRadius: 20,
                   padding: "16px 20px",
-                  border: "1px solid #E2E5E7",
+                  border: "1px solid #E7D9D0",
                   boxShadow: "0 4px 12px rgba(16,24,32,0.05)",
                   display: "grid",
                   gap: 12,
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                  <strong style={{ fontSize: "1rem", color: "#101820" }}>
+                  <strong style={{ fontSize: "1rem", color: "#421500" }}>
                     Onboarding Progress Tracker
                   </strong>
                 </div>
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(5, minmax(140px, 1fr))",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
                     gap: 8,
                     overflowX: "auto",
                     alignItems: "center",
@@ -720,9 +764,9 @@ function StudentWorkspace({
                         borderRadius: 999,
                         fontSize: "0.75rem",
                         fontWeight: 700,
-                        background: st.done ? "#DCFCE7" : "#F3F0E8",
-                        color: st.done ? "#166534" : "#526060",
-                        border: st.done ? "1px solid #86EFAC" : "1px solid #E2E5E7",
+                        background: st.done ? "#DCFCE7" : "#FCF8F5",
+                        color: st.done ? "#166534" : "#785747",
+                        border: st.done ? "1px solid #86EFAC" : "1px solid #E7D9D0",
                         cursor: "pointer",
                       }}
                     >
@@ -736,7 +780,7 @@ function StudentWorkspace({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 330px), 1fr))",
                 gap: 18,
                 alignItems: "stretch",
               }}
@@ -767,7 +811,7 @@ function StudentWorkspace({
                       height: 38,
                       borderRadius: "50%",
                       background: "#FFFFFF",
-                      color: "#F4510B",
+                      color: "#E66B35",
                       display: "grid",
                       placeItems: "center",
                     }}
@@ -796,7 +840,7 @@ function StudentWorkspace({
                         gap: 8,
                         marginTop: 8,
                         fontSize: "0.78rem",
-                        color: "#FFF0E1",
+                        color: "#FCE8DD",
                         fontWeight: 600,
                       }}
                     >
@@ -820,8 +864,8 @@ function StudentWorkspace({
                   }}
                 >
                   <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
-                    <path d="M 110 120 Q 150 55 210 25" fill="none" stroke="#F4510B" strokeWidth="2.5" />
-                    <path d="M 135 120 Q 170 70 215 48" fill="none" stroke="#F3F0E8" strokeWidth="1.5" opacity="0.5" />
+                    <path d="M 110 120 Q 150 55 210 25" fill="none" stroke="#E66B35" strokeWidth="2.5" />
+                    <path d="M 135 120 Q 170 70 215 48" fill="none" stroke="#FCF8F5" strokeWidth="1.5" opacity="0.5" />
                   </svg>
                   <div
                     style={{
@@ -831,7 +875,7 @@ function StudentWorkspace({
                       height: 38,
                       borderRadius: "50%",
                       background: "#FFFFFF",
-                      color: "#14282E",
+                      color: "#5F1D00",
                       display: "grid",
                       placeItems: "center",
                       fontWeight: 800,
@@ -859,7 +903,7 @@ function StudentWorkspace({
                         gap: 8,
                         marginTop: 8,
                         fontSize: "0.76rem",
-                        color: "#C5CECA",
+                        color: "#F4A27F",
                         fontWeight: 600,
                       }}
                     >
@@ -875,7 +919,7 @@ function StudentWorkspace({
                   style={{
                     position: "relative",
                     overflow: "hidden",
-                    color: "#101820",
+                    color: "#421500",
                     padding: "18px",
                     display: "grid",
                     gap: 14,
@@ -883,7 +927,7 @@ function StudentWorkspace({
                   }}
                 >
                   <svg aria-hidden="true" viewBox="0 0 180 120" style={{ position: "absolute", right: 0, top: 0, width: "65%", height: "100%", pointerEvents: "none" }}>
-                    <polygon points="90,0 180,0 180,90" fill="#E2E5E7" opacity="0.45" />
+                    <polygon points="90,0 180,0 180,90" fill="#E7D9D0" opacity="0.45" />
                   </svg>
                   <div
                     style={{
@@ -892,8 +936,8 @@ function StudentWorkspace({
                       width: 38,
                       height: 38,
                       borderRadius: "50%",
-                      background: "#FFF0E1",
-                      color: "#F4510B",
+                      background: "#FCE8DD",
+                      color: "#E66B35",
                       display: "grid",
                       placeItems: "center",
                     }}
@@ -909,7 +953,7 @@ function StudentWorkspace({
                         fontSize: "1.65rem",
                         fontWeight: 700,
                         lineHeight: 1.1,
-                        color: "#101820",
+                        color: "#421500",
                       }}
                     >
                       {attendanceValue}
@@ -922,7 +966,7 @@ function StudentWorkspace({
                         gap: 8,
                         marginTop: 8,
                         fontSize: "0.78rem",
-                        color: "#526060",
+                        color: "#785747",
                         fontWeight: 600,
                       }}
                     >
@@ -946,8 +990,8 @@ function StudentWorkspace({
                   }}
                 >
                   <svg aria-hidden="true" viewBox="0 0 200 120" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0.35 }}>
-                    <path d="M 105 120 Q 145 55 205 22" fill="none" stroke="#F4510B" strokeWidth="2.5" />
-                    <path d="M 130 120 Q 168 72 212 46" fill="none" stroke="#F3F0E8" strokeWidth="1.5" opacity="0.5" />
+                    <path d="M 105 120 Q 145 55 205 22" fill="none" stroke="#E66B35" strokeWidth="2.5" />
+                    <path d="M 130 120 Q 168 72 212 46" fill="none" stroke="#FCF8F5" strokeWidth="1.5" opacity="0.5" />
                   </svg>
                   <div
                     style={{
@@ -957,7 +1001,7 @@ function StudentWorkspace({
                       height: 38,
                       borderRadius: "50%",
                       background: "#FFFFFF",
-                      color: "#14282E",
+                      color: "#5F1D00",
                       display: "grid",
                       placeItems: "center",
                     }}
@@ -986,7 +1030,7 @@ function StudentWorkspace({
                         gap: 8,
                         marginTop: 8,
                         fontSize: "0.78rem",
-                        color: "#C5CECA",
+                        color: "#F4A27F",
                         fontWeight: 600,
                       }}
                     >
@@ -1009,7 +1053,7 @@ function StudentWorkspace({
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                  <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                  <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#421500" }}>
                     Progress Overview
                   </strong>
                   <button
@@ -1020,7 +1064,7 @@ function StudentWorkspace({
                       alignItems: "center",
                       gap: 7,
                       border: "none",
-                      background: "linear-gradient(145deg, #303B3B 0%, #14282E 100%)",
+                      background: "var(--brand-black)",
                       color: "#FFFFFF",
                       borderRadius: 10,
                       padding: "8px 14px",
@@ -1043,11 +1087,11 @@ function StudentWorkspace({
                     { label: "Invoices Cleared", pct: paidPct },
                   ].map((bar) => (
                     <div key={bar.label} style={{ display: "grid", gap: 6 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", color: "#526060", fontWeight: 600 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", color: "#785747", fontWeight: 600 }}>
                         <span>{bar.label}</span>
-                        <span style={{ color: "#101820", fontWeight: 700 }}>{bar.emptyNote ? `${bar.pct}% · ${bar.emptyNote}` : `${bar.pct}%`}</span>
+                        <span style={{ color: "#421500", fontWeight: 700 }}>{bar.emptyNote ? `${bar.pct}% · ${bar.emptyNote}` : `${bar.pct}%`}</span>
                       </div>
-                      <div style={{ height: 16, borderRadius: 9999, background: "#E2E5E7", overflow: "hidden" }}>
+                      <div style={{ height: 16, borderRadius: 9999, background: "#E7D9D0", overflow: "hidden" }}>
                         {bar.pct > 0 && (
                           <div
                             className="irsspl-progress-fill"
@@ -1055,7 +1099,7 @@ function StudentWorkspace({
                               width: `${Math.min(100, bar.pct)}%`,
                               height: "100%",
                               borderRadius: 9999,
-                              background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
+                              background: "#E66B35",
                             }}
                           />
                         )}
@@ -1074,7 +1118,7 @@ function StudentWorkspace({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 330px), 1fr))",
                 gap: 18,
                 alignItems: "stretch",
               }}
@@ -1089,7 +1133,7 @@ function StudentWorkspace({
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                  <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                  <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#421500" }}>
                     Recent Wins
                   </strong>
                   <span
@@ -1099,8 +1143,8 @@ function StudentWorkspace({
                       gap: 6,
                       padding: "4px 12px",
                       borderRadius: 9999,
-                      background: "#FFF0E1",
-                      color: "#B73700",
+                      background: "#FCE8DD",
+                      color: "#5F1D00",
                       fontSize: "0.78rem",
                       fontWeight: 700,
                     }}
@@ -1119,16 +1163,16 @@ function StudentWorkspace({
                     }}
                   >
                     <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-                      <circle cx="32" cy="32" r="28" fill="#FFF0E1" />
-                      <path d="M22 18h20v11a10 10 0 0 1-20 0V18z" fill="#E2E5E7" stroke="#526060" strokeWidth="2" />
-                      <path d="M22 21h-5v4a5 5 0 0 0 5 5M42 21h5v4a5 5 0 0 1-5 5M32 39v8M24 47h16" stroke="#F4510B" strokeWidth="2.2" strokeLinecap="round" />
-                      <circle cx="14" cy="18" r="2.2" fill="#F4510B" />
-                      <circle cx="50" cy="16" r="2.2" fill="#FF6D00" />
+                      <circle cx="32" cy="32" r="28" fill="#FCE8DD" />
+                      <path d="M22 18h20v11a10 10 0 0 1-20 0V18z" fill="#E7D9D0" stroke="#785747" strokeWidth="2" />
+                      <path d="M22 21h-5v4a5 5 0 0 0 5 5M42 21h5v4a5 5 0 0 1-5 5M32 39v8M24 47h16" stroke="#E66B35" strokeWidth="2.2" strokeLinecap="round" />
+                      <circle cx="14" cy="18" r="2.2" fill="#E66B35" />
+                      <circle cx="50" cy="16" r="2.2" fill="#F4A27F" />
                     </svg>
-                    <div style={{ fontWeight: 800, fontSize: "1rem", color: "#101820" }}>
+                    <div style={{ fontWeight: 800, fontSize: "1rem", color: "#421500" }}>
                       Your journey starts here.
                     </div>
-                    <p style={{ margin: 0, fontSize: "0.84rem", color: "#526060", maxWidth: 320 }}>
+                    <p style={{ margin: 0, fontSize: "0.84rem", color: "#785747", maxWidth: 320 }}>
                       Compete, improve your performance and earn your first achievement.
                     </p>
                   </div>
@@ -1136,7 +1180,7 @@ function StudentWorkspace({
                   <div className="irsspl-table-wrap">
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.84rem" }}>
                       <thead>
-                        <tr style={{ borderBottom: "1px solid #E2E5E7", textAlign: "left", color: "#526060", fontSize: "0.74rem", textTransform: "uppercase" }}>
+                        <tr style={{ borderBottom: "1px solid #E7D9D0", textAlign: "left", color: "#785747", fontSize: "0.74rem", textTransform: "uppercase" }}>
                           <th style={{ padding: "8px 6px" }}>Win / Event</th>
                           <th style={{ padding: "8px 6px" }}>Ref / Time</th>
                           <th style={{ padding: "8px 6px" }}>Status</th>
@@ -1144,10 +1188,10 @@ function StudentWorkspace({
                       </thead>
                       <tbody>
                         {recentWins.map((w) => (
-                          <tr key={w.id} style={{ borderBottom: "1px solid #F3F0E8" }}>
-                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#101820" }}>{w.title}</td>
-                            <td style={{ padding: "10px 6px", color: "#526060" }}>{w.code} · {w.date}</td>
-                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#B73700" }}>{w.status}</td>
+                          <tr key={w.id} style={{ borderBottom: "1px solid #FCF8F5" }}>
+                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#421500" }}>{w.title}</td>
+                            <td style={{ padding: "10px 6px", color: "#785747" }}>{w.code} · {w.date}</td>
+                            <td style={{ padding: "10px 6px", fontWeight: 700, color: "#5F1D00" }}>{w.status}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1165,31 +1209,31 @@ function StudentWorkspace({
                   alignContent: "space-between",
                 }}
               >
-                <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#101820" }}>
+                <strong style={{ fontFamily: "'Manrope', sans-serif", fontSize: "1.12rem", fontWeight: 800, color: "#421500" }}>
                   Quick Overview
                 </strong>
                 <div style={{ display: "grid", gap: 12 }}>
-                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                  <div style={{ borderLeft: "3px solid #E66B35", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#421500" }}>
                       Pending Dues: INR {pendingDues}
                     </div>
-                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                    <div style={{ fontSize: "0.78rem", color: "#785747" }}>
                       {invoices.filter((i) => i.status === "PENDING").length} pending invoices
                     </div>
                   </div>
-                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                  <div style={{ borderLeft: "3px solid #E66B35", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#421500" }}>
                       Competitions: {openComps} open · {enteredComps} entered
                     </div>
-                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                    <div style={{ fontSize: "0.78rem", color: "#785747" }}>
                       Official circuit schedule
                     </div>
                   </div>
-                  <div style={{ borderLeft: "3px solid #F4510B", paddingLeft: 12 }}>
-                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#101820" }}>
+                  <div style={{ borderLeft: "3px solid #E66B35", paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#421500" }}>
                       Alerts: {notifications.length} {sseUnreadCount !== null ? `· ${sseUnreadCount} unread` : ""}
                     </div>
-                    <div style={{ fontSize: "0.78rem", color: "#526060" }}>
+                    <div style={{ fontSize: "0.78rem", color: "#785747" }}>
                       Live notification stream
                     </div>
                   </div>
@@ -1205,13 +1249,13 @@ function StudentWorkspace({
                       gap: 7,
                       borderRadius: 9999,
                       border: "none",
-                      background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
-                      color: "#FFFFFF",
+                      background: "#E66B35",
+                      color: "#421500",
                       padding: "10px 18px",
                       fontSize: "0.84rem",
                       fontWeight: 700,
                       cursor: "pointer",
-                      boxShadow: "0 8px 20px rgba(244, 81, 11, 0.2)",
+                      boxShadow: "0 8px 20px rgba(24, 35, 35, 0.13)",
                     }}
                   >
                     Digital ID
@@ -1225,9 +1269,9 @@ function StudentWorkspace({
                       alignItems: "center",
                       gap: 7,
                       borderRadius: 9999,
-                      border: "1.5px solid #F4510B",
+                      border: "1.5px solid #E66B35",
                       background: "#FFFFFF",
-                      color: "#B73700",
+                      color: "#5F1D00",
                       padding: "9px 16px",
                       fontSize: "0.84rem",
                       fontWeight: 700,
@@ -1245,9 +1289,9 @@ function StudentWorkspace({
                       alignItems: "center",
                       gap: 7,
                       borderRadius: 9999,
-                      border: "1.5px solid #F4510B",
+                      border: "1.5px solid #E66B35",
                       background: "#FFFFFF",
-                      color: "#B73700",
+                      color: "#5F1D00",
                       padding: "9px 16px",
                       fontSize: "0.84rem",
                       fontWeight: 700,
@@ -1267,7 +1311,7 @@ function StudentWorkspace({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 270px), 1fr))",
             gap: 20,
             alignItems: "start",
           }}
@@ -1275,8 +1319,8 @@ function StudentWorkspace({
           {/* Left Profile Summary Card */}
           <div
             style={{
-              background: "#F3F0E8",
-              border: "1px solid #DDDCD5",
+              background: "#FCF8F5",
+              border: "1px solid #E7D9D0",
               borderRadius: 16,
               padding: 22,
               display: "grid",
@@ -1292,8 +1336,8 @@ function StudentWorkspace({
                   height: 132,
                   borderRadius: 16,
                   overflow: "hidden",
-                  background: "#F3F0E8",
-                  border: "2px solid #DDDCD5",
+                  background: "#FCF8F5",
+                  border: "2px solid #E7D9D0",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -1322,7 +1366,7 @@ function StudentWorkspace({
                   width: 34,
                   height: 34,
                   borderRadius: 9999,
-                  background: "#F4510B", color: "#000000",
+                  background: "#E66B35", color: "#000000",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -1382,10 +1426,10 @@ function StudentWorkspace({
             </div>
 
             <div>
-              <h3 style={{ margin: "0 0 4px", fontSize: "1.2rem", color: "#303B3B" }}>
+              <h3 style={{ margin: "0 0 4px", fontSize: "1.2rem", color: "#5F1D00" }}>
                 {profile.full_name}
               </h3>
-              <div style={{ fontSize: "0.84rem", color: "#536060" }}>
+              <div style={{ fontSize: "0.84rem", color: "#785747" }}>
                 {profile.address
                   ? `${profile.address}${profile.pin_code ? `, ${profile.pin_code}` : ""}`
                   : profile.academy_preference || "IRSSPL Member"}
@@ -1397,8 +1441,8 @@ function StudentWorkspace({
                 style={{
                   padding: "4px 10px",
                   borderRadius: 999,
-                  background: "#F3F0E8",
-                  color: "#F4510B",
+                  background: "#FCF8F5",
+                  color: "#E66B35",
                   fontSize: "0.78rem",
                   fontWeight: 700,
                   fontFamily: "monospace",
@@ -1423,12 +1467,12 @@ function StudentWorkspace({
             <div
               style={{
                 width: "100%",
-                borderTop: "1px solid #DDDCD5",
+                borderTop: "1px solid #E7D9D0",
                 paddingTop: 12,
                 display: "grid",
                 gap: 4,
                 fontSize: "0.8rem",
-                color: "#536060",
+                color: "#785747",
               }}
             >
               <div>
@@ -1443,15 +1487,15 @@ function StudentWorkspace({
           {/* Right User Information Card (Read-Only) */}
           <div
             style={{
-              background: "#F3F0E8",
-              border: "1px solid #DDDCD5",
+              background: "#FCF8F5",
+              border: "1px solid #E7D9D0",
               borderRadius: 16,
               padding: 22,
               display: "grid",
               gap: 12,
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#303B3B" }}>
+            <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#5F1D00" }}>
               User Information
             </div>
             <div>
@@ -1542,23 +1586,23 @@ function StudentWorkspace({
             style={{
               gridColumn: "1 / -1",
               background: "#FFFFFF",
-              border: "1px solid #E2E5E7",
+              border: "1px solid #E7D9D0",
               borderRadius: 16,
               padding: 20,
               display: "grid",
               gap: 12,
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: "1.02rem", color: "#101820" }}>
+            <div style={{ fontWeight: 700, fontSize: "1.02rem", color: "#421500" }}>
               Parent / Guardian — Add Child (Under 18 Only)
             </div>
-            <div style={{ fontSize: "0.82rem", color: "#526060" }}>
+            <div style={{ fontSize: "0.82rem", color: "#785747" }}>
               Students 18 and older must register independently and cannot be added as wards.
             </div>
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
                 gap: 10,
               }}
             >
@@ -1651,7 +1695,7 @@ function StudentWorkspace({
 
           <div
             style={{
-              background: "#F3F0E8",
+              background: "#FCF8F5",
               padding: 16,
               borderRadius: 14,
               display: "flex",
@@ -1663,7 +1707,7 @@ function StudentWorkspace({
           >
             <div>
               <strong>Membership Actions</strong>
-              <div style={{ fontSize: "0.84rem", color: "#536060", marginTop: 4 }}>
+              <div style={{ fontSize: "0.84rem", color: "#785747", marginTop: 4 }}>
                 {plans.filter((p) => p.applies_to === "STUDENT_MEMBERSHIP").length > 0
                   ? `Active Plan: ${plans.find((p) => p.applies_to === "STUDENT_MEMBERSHIP")?.title
                   } (${plans.find((p) => p.applies_to === "STUDENT_MEMBERSHIP")?.currency} ${(
@@ -1721,7 +1765,7 @@ function StudentWorkspace({
                   {membership.membership_id && (
                     <button
                       type="button"
-                      style={{ ...btnStyle, background: "#303B3B", color: "#FFFFFF" }}
+                      style={{ ...btnStyle, background: "#5F1D00", color: "#FFFFFF" }}
                       onClick={() =>
                         void membershipApi
                           .activateMembership(token, membership.membership_id!)
@@ -1770,7 +1814,7 @@ function StudentWorkspace({
               {membership.periods.map((p) => (
                 <div
                   key={p.period_id}
-                  style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.84rem" }}
+                  style={{ padding: "10px 14px", borderRadius: 12, background: "#FCF8F5", fontSize: "0.84rem" }}
                 >
                   <strong>{p.fee_plan_code || "ANNUAL"}</strong> · Status: <strong>{p.status}</strong>
                   {p.valid_from && p.valid_until ? ` · ${p.valid_from} → ${p.valid_until}` : ""}
@@ -1782,673 +1826,173 @@ function StudentWorkspace({
       )}
 
       {tab === "academy" && (
-        <div style={{ display: "grid", gap: 18 }}>
-          <div style={{ display: "grid", gap: 8 }}>
-            <strong>Assigned Batches ({enrollments.length})</strong>
-            {enrollments.length === 0 ? (
-              <p style={{ margin: 0, color: "#536060", fontSize: "0.86rem" }}>
-                No batch assigned yet. Your coach or academy admin will assign your training batch.
-              </p>
-            ) : (
-              enrollments.map((en) => (
-                <div
-                  key={en.enrollment_id}
-                  style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
-                >
-                  <strong>{en.batch_name || en.batch_id}</strong> ({en.academy_name || "Academy"}) ·{" "}
-                  {en.enrollment_type} · <strong>{en.status}</strong>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div style={{ display: "grid", gap: 10 }}>
-            <strong>Assigned Teams ({teams.length})</strong>
-            {teams.length === 0 ? (
-              <p style={{ margin: 0, color: "#536060", fontSize: "0.86rem" }}>
-                No team assigned yet. Your coach will assign your league team.
-              </p>
-            ) : (
-              teams.map((tm) => (
-                <div
-                  key={tm.team_id}
-                  style={{ padding: 14, borderRadius: 14, background: "#F3F0E8", display: "grid", gap: 8 }}
-                >
-                  <strong>
-                    {tm.name} ({tm.category}) — {tm.academy_name || "Academy"} · {tm.status}
-                  </strong>
-                  {(teamRosters[tm.team_id] || [])
-                    .filter((r) => r.athlete_user_code === activeCode)
-                    .map((r) => (
-                      <div
-                        key={r.roster_id}
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          gap: 10,
-                        }}
-                      >
-                        <span style={{ fontSize: "0.86rem" }}>
-                          Role: <strong>{r.roster_role}</strong> · Status: <strong>{r.status}</strong>{" "}
-                          · Confirmed: <strong>{r.guardian_confirmed ? "Yes" : "Pending"}</strong>
-                        </span>
-                        {!r.guardian_confirmed && (
-                          <button
-                            type="button"
-                            style={btnStyle}
-                            onClick={() =>
-                              void safeLeaApi
-                                .confirmRoster(token, r.roster_id)
-                                .then(() => {
-                                  setNotice("Team roster participation confirmed.");
-                                  return refreshData();
-                                })
-                                .catch((err) =>
-                                  setError(err instanceof Error ? err.message : "Confirmation failed.")
-                                )
-                            }
-                          >
-                            Confirm Roster Spot
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        <StudentAssignments
+          activeCode={activeCode}
+          enrollments={enrollments}
+          teams={teams}
+          teamRosters={teamRosters}
+          loading={loading}
+          batchUnavailable={batchUnavailable}
+          teamUnavailable={teamUnavailable}
+          onConfirmRoster={(rosterId) =>
+            void safeLeaApi
+              .confirmRoster(token, rosterId)
+              .then(() => {
+                setNotice("Team roster participation confirmed.");
+                return refreshData();
+              })
+              .catch((err) =>
+                setError(err instanceof Error ? err.message : "Confirmation failed.")
+              )
+          }
+        />
       )}
 
       {tab === "safety" && (
-        <div style={{ display: "grid", gap: 16 }}>
-          {medical && (
-            <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
-              <strong>
-                Clearance Status: {medical.clearance_status} · Blood Group:{" "}
-                {medical.blood_group || "Unset"}
-              </strong>
-              {medical.active_restrictions.map((ar) => (
-                <div key={ar.restriction_id} style={{ color: "#F4510B", fontSize: "0.86rem", marginTop: 4 }}>
-                  ACTIVE RESTRICTION: {ar.reason} (by {ar.imposed_by_user_code})
-                </div>
-              ))}
-            </div>
-          )}
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setError(null);
-              void safeLeaApi
-                .upsertMedical(token, medForm, activeCode)
-                .then(() => {
-                  setNotice("Encrypted medical profile updated.");
-                  return refreshData();
-                })
-                .catch((err) => setError(err instanceof Error ? err.message : "Save failed."));
-            }}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <input
-              placeholder="Blood Group (e.g. O+)"
-              style={inputStyle}
-              value={medForm.blood_group}
-              onChange={(e) => setMedForm({ ...medForm, blood_group: e.target.value })}
-            />
-            <input
-              placeholder="Allergies"
-              style={inputStyle}
-              value={medForm.allergies}
-              onChange={(e) => setMedForm({ ...medForm, allergies: e.target.value })}
-            />
-            <input
-              required
-              placeholder="Emergency Contact Name"
-              style={inputStyle}
-              value={medForm.emergency_contact_name}
-              onChange={(e) => setMedForm({ ...medForm, emergency_contact_name: e.target.value })}
-            />
-            <input
-              required
-              placeholder="Emergency Contact Phone"
-              style={inputStyle}
-              value={medForm.emergency_contact_phone}
-              onChange={(e) => setMedForm({ ...medForm, emergency_contact_phone: e.target.value })}
-            />
-            <input
-              placeholder="Confidential Medical Notes (Encrypted at Rest)"
-              style={inputStyle}
-              value={medForm.medical_details}
-              onChange={(e) => setMedForm({ ...medForm, medical_details: e.target.value })}
-            />
-            <button type="submit" style={btnStyle}>
-              Save Medical Profile
-            </button>
-          </form>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setError(null);
-              void safeLeaApi
-                .reportIncident(token, {
-                  athlete_user_code: activeCode,
-                  ...incForm,
-                })
-                .then((res) => {
-                  setNotice(`Incident reported (${res.status}).`);
-                  setIncForm((prev) => ({ ...prev, description: "" }));
-                  return refreshData();
-                })
-                .catch((err) => setError(err instanceof Error ? err.message : "Report failed."));
-            }}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <select
-              style={inputStyle}
-              value={incForm.scope_type}
-              onChange={(e) =>
-                setIncForm({
-                  ...incForm,
-                  scope_type: e.target.value as "TRAINING" | "COMPETITION" | "SAFEGUARDING",
-                  is_safeguarding: e.target.value === "SAFEGUARDING",
-                })
-              }
-            >
-              <option value="TRAINING">Training Safety Incident</option>
-              <option value="COMPETITION">Competition Incident</option>
-              <option value="SAFEGUARDING">Confidential Safeguarding Report</option>
-            </select>
-            <select
-              style={inputStyle}
-              value={incForm.severity}
-              onChange={(e) =>
-                setIncForm({
-                  ...incForm,
-                  severity: e.target.value as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL",
-                })
-              }
-            >
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
-            </select>
-            <input
-              required
-              placeholder="Incident description"
-              style={inputStyle}
-              value={incForm.description}
-              onChange={(e) => setIncForm({ ...incForm, description: e.target.value })}
-            />
-            <button type="submit" style={btnStyle}>
-              Report Incident
-            </button>
-          </form>
-
-          {incidents.map((inc) => (
-            <div
-              key={inc.incident_id}
-              style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8", fontSize: "0.86rem" }}
-            >
-              <strong>
-                [{inc.severity}] {inc.scope_type}
-              </strong>{" "}
-              · {inc.description} · Status: <strong>{inc.status}</strong>
-            </div>
-          ))}
-        </div>
+        <StudentSafety
+          key={activeCode}
+          medical={medical?.athlete_user_code === activeCode ? medical : null}
+          medForm={activeMedForm}
+          incForm={incForm}
+          incidents={incidents.filter((incident) => incident.athlete_user_code === activeCode)}
+          loading={loading}
+          onMedicalChange={(next) => {
+            setMedFormCode(activeCode);
+            setMedForm(next);
+          }}
+          onIncidentChange={setIncForm}
+          onSaveMedical={async () => {
+            setError(null);
+            setNotice(null);
+            try {
+              await safeLeaApi.upsertMedical(token, activeMedForm, activeCode);
+              setNotice("Encrypted medical profile updated.");
+              await refreshData();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Save failed.");
+            }
+          }}
+          onReportIncident={async () => {
+            setError(null);
+            setNotice(null);
+            try {
+              const result = await safeLeaApi.reportIncident(token, {
+                athlete_user_code: activeCode,
+                ...incForm,
+              });
+              setNotice("Incident reported (" + result.status + ").");
+              setIncForm((prev) => ({ ...prev, description: "" }));
+              await refreshData();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Report failed.");
+            }
+          }}
+        />
       )}
 
-      {tab === "training" && training && (
-        <div style={{ display: "grid", gap: 16 }}>
-          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
-            <strong>Attendance Rate: {training.attendance_percentage}%</strong> (
-            {training.attendance.length} recorded sessions)
-          </div>
-
-          <form
-            onSubmit={handleSubmitLeave}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <input
-              type="date"
-              required
-              style={inputStyle}
-              value={leaveForm.from_date}
-              onChange={(e) => setLeaveForm({ ...leaveForm, from_date: e.target.value })}
-            />
-            <input
-              type="date"
-              required
-              style={inputStyle}
-              value={leaveForm.to_date}
-              onChange={(e) => setLeaveForm({ ...leaveForm, to_date: e.target.value })}
-            />
-            <input
-              required
-              placeholder="Leave reason"
-              style={inputStyle}
-              value={leaveForm.reason}
-              onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
-            />
-            <button type="submit" style={btnStyle}>
-              Request Leave
-            </button>
-          </form>
-
-          <div style={{ display: "grid", gap: 8 }}>
-            {training.leave_requests.map((lv) => (
-              <div
-                key={lv.leave_id}
-                style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
-              >
-                <strong>
-                  {lv.from_date} → {lv.to_date}
-                </strong>{" "}
-                · {lv.reason} · <strong>{lv.status}</strong>
-              </div>
-            ))}
-          </div>
-        </div>
+      {tab === "training" && (
+        <StudentTraining
+          key={activeCode}
+          training={trainingCode === activeCode ? training : null}
+          loading={loading}
+          leave={leaveForm}
+          onLeaveChange={setLeaveForm}
+          onSubmitLeave={handleSubmitLeave}
+        />
       )}
 
-      {tab === "analytics" && analytics && (
-        <div style={{ display: "grid", gap: 14 }}>
-          <PerformanceTrendChart
-            title="Training Session Elapsed Time Trend"
-            unit="ms"
-            points={analytics.training_timings.slice(0, 10).map((t) => ({
-              label: t.session_label,
-              value: t.elapsed_ms,
-              subtitle: `${t.distance_m}m`,
-            }))}
-          />
-          <PerformanceTrendChart
-            title="Official Competition Time Trend"
-            unit="ms"
-            points={analytics.official_results.slice(0, 10).map((r) => ({
-              label: r.category,
-              value: r.official_time_ms,
-              subtitle: `#${r.position} · ${r.result_status}`,
-            }))}
-          />
-          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
-            <strong>Training Stopwatch Records ({analytics.training_timings.length})</strong>
-            {analytics.training_timings.map((t) => (
-              <div key={t.timing_id} style={{ fontSize: "0.86rem", marginTop: 6 }}>
-                {t.session_label} · {t.distance_m}m · {(t.elapsed_ms / 1000).toFixed(2)}s
-              </div>
-            ))}
-          </div>
-          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}>
-            <strong>Official Competition Results ({analytics.official_results.length})</strong>
-            {analytics.official_results.map((r) => (
-              <div key={r.result_id} style={{ fontSize: "0.86rem", marginTop: 6 }}>
-                #{r.position} · {r.category} · {(r.official_time_ms / 1000).toFixed(2)}s ·{" "}
-                {r.result_status}
-              </div>
-            ))}
-          </div>
-          <div style={{ padding: 14, borderRadius: 12, background: "#F3F0E8", display: "grid", gap: 8 }}>
-            <strong>Official Certificates & PDF Export ({certificates.length})</strong>
-            {certificates.length === 0 ? (
-              <div style={{ fontSize: "0.86rem", color: "#536060" }}>
-                Certificates appear automatically once final competition results are verified.
-              </div>
-            ) : (
-              certificates.map((cert) => (
-                <div
-                  key={cert.certificate_id}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 10,
-                    flexWrap: "wrap",
-                    padding: "8px 10px",
-                    borderRadius: 10,
-                    background: "#FFFFFF",
-                    border: "1px solid #DDDCD5",
-                  }}
-                >
-                  <div style={{ fontSize: "0.86rem" }}>
-                    <strong>{cert.certificate_code}</strong> · {cert.category} ·{" "}
-                    <strong>{cert.medal}</strong> ({cert.status})
-                  </div>
-                  <button
-                    type="button"
-                    style={btnStyle}
-                    onClick={() => {
-                      void fetch(evtResApi.certificateExportUrl(cert.certificate_code), {
-                        headers: { Authorization: `Bearer ${token}` },
-                      })
-                        .then(async (r) => {
-                          if (!r.ok) throw new Error("Certificate PDF download failed.");
-                          return r.blob();
-                        })
-                        .then((blob) => {
-                          const url = URL.createObjectURL(blob);
-                          const a = document.createElement("a");
-                          a.href = url;
-                          a.download = `${cert.certificate_code}.pdf`;
-                          a.click();
-                          URL.revokeObjectURL(url);
-                        })
-                        .catch((err) =>
-                          setError(err instanceof Error ? err.message : "Download failed.")
-                        );
-                    }}
-                  >
-                    Download Official PDF
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+      {tab === "analytics" && (
+        <StudentPerformance
+          key={activeCode}
+          analytics={analyticsCode === activeCode ? analytics : null}
+          certificates={certificates.filter((certificate) => certificate.athlete_code === activeCode)}
+          loading={loading}
+          onDownload={async (code) => {
+            setError(null);
+            try {
+              const response = await fetch(evtResApi.certificateExportUrl(code), {
+                headers: { Authorization: "Bearer " + token },
+              });
+              if (!response.ok) throw new Error("Certificate PDF download failed.");
+              const url = URL.createObjectURL(await response.blob());
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = code + ".pdf";
+              link.click();
+              URL.revokeObjectURL(url);
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Download failed.");
+            }
+          }}
+        />
       )}
 
-      {tab === "competitions" && competitions && (
-        <div style={{ display: "grid", gap: 18 }}>
-          <div style={{ display: "grid", gap: 12 }}>
-            <strong style={{ fontSize: "1.05rem", color: "#101820" }}>
-              Available Competitions ({competitions.competitions.length})
-            </strong>
-            {competitions.competitions.length === 0 ? (
-              <p style={{ margin: 0, color: "#536060", fontSize: "0.9rem" }}>
-                No competitions published by Admin 2 yet.
-              </p>
-            ) : (
-              competitions.competitions.map((c) => {
-                const existingEntry = competitions.my_entries.find(
-                  (e) => e.event_id === c.event_id
-                );
-                const elig = c.eligibility;
-                const isEligible = elig ? elig.eligible : true;
-
-                return (
-                  <div
-                    key={c.event_id}
-                    className="irsspl-card-clean"
-                    style={{
-                      background: "#FFFFFF",
-                      border: "1px solid #E2E5E7",
-                      borderRadius: 16,
-                      padding: 18,
-                      display: "grid",
-                      gap: 12,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "flex-start",
-                        flexWrap: "wrap",
-                        gap: 10,
-                      }}
-                    >
-                      <div>
-                        <strong style={{ fontSize: "1rem", color: "#101820" }}>
-                          {c.title}
-                        </strong>
-                        <div style={{ fontSize: "0.84rem", color: "#536060", marginTop: 4 }}>
-                          {c.event_code} · {c.venue} ·{" "}
-                          {new Date(c.starts_at).toLocaleDateString()}
-                          {c.ends_at ? ` → ${new Date(c.ends_at).toLocaleDateString()}` : ""}
-                          {c.event_tier ? ` · ${c.event_tier}` : ""}
-                        </div>
-                      </div>
-                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                        <span
-                          style={{
-                            fontSize: "0.78rem",
-                            fontWeight: 700,
-                            padding: "4px 10px",
-                            borderRadius: 9999,
-                            background: isEligible ? "#DCFCE7" : "#FEF3C7",
-                            color: isEligible ? "#166534" : "#92400E",
-                          }}
-                        >
-                          {isEligible ? "Eligible" : "Check Eligibility"}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: "0.78rem",
-                            fontWeight: 700,
-                            padding: "4px 10px",
-                            borderRadius: 9999,
-                            background: "#F3F0E8",
-                            color: "#303B3B",
-                          }}
-                        >
-                          {c.status}
-                        </span>
-                      </div>
-                    </div>
-
-                    {elig && (
-                      <div
-                        style={{
-                          background: "#FAF9F7",
-                          border: "1px solid #E2E5E7",
-                          borderRadius: 12,
-                          padding: "10px 14px",
-                          fontSize: "0.84rem",
-                          color: "#303B3B",
-                          display: "grid",
-                          gap: 4,
-                        }}
-                      >
-                        <strong>Eligibility Criteria</strong>
-                        <ul style={{ margin: 0, paddingLeft: 18 }}>
-                          {elig.requirements.map((req) => (
-                            <li key={req}>{req}</li>
-                          ))}
-                        </ul>
-                        {elig.blocking_reasons.length > 0 && (
-                          <div style={{ color: "#B91C1C", fontWeight: 600, marginTop: 4 }}>
-                            {elig.blocking_reasons.join(" ")}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {existingEntry ? (
-                      <div
-                        style={{
-                          padding: "10px 14px",
-                          borderRadius: 12,
-                          background: "#ECFDF5",
-                          color: "#166534",
-                          fontSize: "0.86rem",
-                          fontWeight: 600,
-                        }}
-                      >
-                        Applied · Category: {existingEntry.category} · Status:{" "}
-                        {existingEntry.status} · BYOC:{" "}
-                        {existingEntry.coach_user_code || "None"} ({existingEntry.byoc_status})
-                      </div>
-                    ) : (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          setError(null);
-                          setNotice(null);
-                          const formEl = e.currentTarget;
-                          const fd = new FormData(formEl);
-                          const category = String(fd.get("category") || "").trim();
-                          const coachCode = String(fd.get("coach_user_code") || "").trim();
-                          if (!category) return;
-                          void studentApi
-                            .enterCompetition(
-                              token,
-                              c.event_id,
-                              {
-                                category,
-                                coach_user_code: coachCode || undefined,
-                              },
-                              activeCode
-                            )
-                            .then((res) => {
-                              setNotice(
-                                `Applied to ${res.event_code}. BYOC status: ${res.byoc_status}.`
-                              );
-                              formEl.reset();
-                              return refreshData();
-                            })
-                            .catch((err) =>
-                              setError(err instanceof Error ? err.message : "Application failed.")
-                            );
-                        }}
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                          gap: 10,
-                          alignItems: "center",
-                        }}
-                      >
-                        <input
-                          name="category"
-                          required
-                          placeholder="Race Category (e.g. 300m Time Trial)"
-                          style={inputStyle}
-                        />
-                        <input
-                          name="coach_user_code"
-                          placeholder="BYOC Coach User ID (optional)"
-                          style={inputStyle}
-                        />
-                        <button
-                          type="submit"
-                          disabled={!isEligible}
-                          style={{
-                            ...btnStyle,
-                            opacity: isEligible ? 1 : 0.55,
-                            cursor: isEligible ? "pointer" : "not-allowed",
-                          }}
-                        >
-                          {isEligible ? "Apply Now" : "Eligibility Required"}
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          <div style={{ display: "grid", gap: 8 }}>
-            <strong>My Applications ({competitions.my_entries.length})</strong>
-            {competitions.my_entries.length === 0 ? (
-              <p style={{ margin: 0, color: "#536060", fontSize: "0.86rem" }}>
-                You have not applied to any competitions yet.
-              </p>
-            ) : (
-              competitions.my_entries.map((e) => (
-                <div
-                  key={e.entry_id}
-                  style={{ padding: "10px 14px", borderRadius: 12, background: "#F3F0E8" }}
-                >
-                  <strong>
-                    {e.event_code} — {e.category}
-                  </strong>{" "}
-                  · Status: <strong>{e.status}</strong> · BYOC:{" "}
-                  <strong>{e.coach_user_code || "None"}</strong> ({e.byoc_status})
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+      {tab === "competitions" && (
+        <StudentCompetitions
+          key={activeCode}
+          data={competitionsCode === activeCode ? competitions : null}
+          loading={loading}
+          onMembership={() => onSwitchTab("membership")}
+          onApply={async (eventId, category, coachCode) => {
+            setError(null);
+            setNotice(null);
+            try {
+              const result = await studentApi.enterCompetition(
+                token, eventId, { category, coach_user_code: coachCode }, activeCode
+              );
+              setNotice("Applied to " + result.event_code + ". BYOC status: " + result.byoc_status + ".");
+              await refreshData();
+              return null;
+            } catch (err) {
+              return err instanceof Error ? err.message : "Application failed.";
+            }
+          }}
+        />
       )}
 
       {tab === "invoices" && (() => {
-        const pendingInvoices = invoices.filter((i) => i.status === "PENDING");
-        const historyInvoices = invoices.filter((i) => i.status !== "PENDING");
+        if (invoicesCode !== activeCode) {
+          return <p className="irsspl-ledger-empty" role="status">{loading ? "Loading invoices..." : "Invoices are unavailable. Try refreshing."}</p>;
+        }
+        const pendingInvoices = invoices.filter((invoice) => invoice.status === "PENDING");
+        const historyInvoices = invoices.filter((invoice) => invoice.status !== "PENDING");
+        const totals = new Map<string, number>();
+        for (const invoice of pendingInvoices) {
+          totals.set(invoice.currency, (totals.get(invoice.currency) ?? 0) + invoice.amount_minor);
+        }
+        const formatAmount = (amount: number, currency: string) =>
+          new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(amount / 100);
+        const statusLabel = (status: string) => status.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
         return (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-              gap: 18,
-              alignItems: "start",
-            }}
-          >
-            {/* Left Side: Pay Box */}
-            <div
-              className="irsspl-card-clean"
-              style={{
-                background: "#FFFFFF",
-                border: "1px solid #E2E5E7",
-                borderRadius: 18,
-                padding: 20,
-                display: "grid",
-                gap: 14,
-              }}
-            >
-              <strong style={{ fontSize: "1.08rem", color: "#101820" }}>Pay</strong>
-
+          <div className="irsspl-ledger">
+            <div className="irsspl-ledger-banner">
+              <div>
+                <p>Outstanding balance</p>
+                <div className="irsspl-ledger-total">
+                  {totals.size ? Array.from(totals, ([currency, amount]) => <div key={currency}>{formatAmount(amount, currency)}</div>) : "No balance due"}
+                </div>
+              </div>
+              <span className="irsspl-ledger-count">{pendingInvoices.length} open {pendingInvoices.length === 1 ? "invoice" : "invoices"}</span>
+            </div>
+            <div className="irsspl-ledger-body">
+              <h3 className="irsspl-ledger-label">Open invoices</h3>
               {pendingInvoices.length === 0 ? (
-                <p style={{ margin: 0, color: "#536060", fontSize: "0.9rem" }}>
-                  No pending dues to pay.
-                </p>
+                <p className="irsspl-ledger-empty">There are no invoices waiting for payment.</p>
               ) : (
-                pendingInvoices.map((inv) => (
-                  <div
-                    key={inv.invoice_id}
-                    style={{
-                      padding: "12px 14px",
-                      borderRadius: 12,
-                      background: "#F3F0E8",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <strong>
-                        {inv.invoice_number} — {inv.description}
-                      </strong>
-                      <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                        {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
-                        <strong>{inv.status}</strong>
+                <ul>
+                  {pendingInvoices.map((inv) => (
+                    <li key={inv.invoice_id} className="irsspl-ledger-row">
+                      <div>
+                        <strong>{inv.description || "Invoice"}</strong>
+                        <span className="irsspl-ledger-meta">{inv.invoice_number}</span>
                       </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={payingInvoiceId === inv.invoice_id}
-                      style={{
-                        ...btnStyle,
-                        opacity: payingInvoiceId === inv.invoice_id ? 0.7 : 1,
-                      }}
-                      onClick={() => {
+                      <span className="irsspl-ledger-amount">{formatAmount(inv.amount_minor, inv.currency)}</span>
+                      <button
+                        type="button"
+                        className="irsspl-ledger-button"
+                        disabled={payingInvoiceId !== null}
+                        onClick={() => {
                         setError(null);
                         setPayingInvoiceId(inv.invoice_id);
                         void bilFinSpnApi
@@ -2463,7 +2007,13 @@ function StudentWorkspace({
                               const loaded = await loadRazorpayScript();
                               const RazorpayCtor = (
                                 window as unknown as {
-                                  Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+                                  Razorpay?: new (opts: Record<string, unknown>) => {
+                                    open: () => void;
+                                    on?: (
+                                      event: string,
+                                      handler: (payload: { error?: { description?: string } }) => void
+                                    ) => void;
+                                  };
                                 }
                               ).Razorpay;
                               if (loaded && RazorpayCtor) {
@@ -2479,7 +2029,10 @@ function StudentWorkspace({
                                     email: profile?.email ?? undefined,
                                     contact: profile?.mobile ?? undefined,
                                   },
-                                  theme: { color: "#F4510B" },
+                                  theme: { color: "#E66B35" },
+                                  modal: {
+                                    ondismiss: () => setPayingInvoiceId(null),
+                                  },
                                   handler: (response: {
                                     razorpay_order_id: string;
                                     razorpay_payment_id: string;
@@ -2506,6 +2059,12 @@ function StudentWorkspace({
                                       );
                                   },
                                 });
+                                rzp.on?.("payment.failed", (response) => {
+                                  setError(
+                                    response?.error?.description ||
+                                      "Razorpay payment failed. Please try again."
+                                  );
+                                });
                                 rzp.open();
                                 return;
                               }
@@ -2523,7 +2082,7 @@ function StudentWorkspace({
                             });
                             setNotice(
                               gw?.provider === "razorpay"
-                                ? `Razorpay Order created (${res.transaction_ref}).`
+                                ? `Razorpay Order created (${res.transaction_ref}), but checkout could not open automatically. Please retry or check if your browser blocked checkout.razorpay.com.`
                                 : `Sandbox order created (${res.transaction_ref}). Configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET to launch Razorpay Checkout.`
                             );
                           })
@@ -2532,17 +2091,19 @@ function StudentWorkspace({
                           )
                           .finally(() => setPayingInvoiceId(null));
                       }}
-                    >
-                      {payingInvoiceId === inv.invoice_id ? "Opening Checkout..." : "Pay with Razorpay"}
-                    </button>
-                  </div>
-                ))
+                      >
+                        {payingInvoiceId === inv.invoice_id ? "Opening checkout..." : "Pay with Razorpay"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
 
-              {activeGatewayOrder && (
+              {activeGatewayOrder && pendingInvoices.some((invoice) => invoice.invoice_id === activeGatewayOrder.invoice_id) && (
+                <div className="irsspl-ledger-gateway">
                 <div
                   style={{
-                    background: "#FFF0E1",
+                    background: "#FCE8DD",
                     border: "1px solid rgba(244, 81, 11, 0.35)",
                     borderRadius: 12,
                     padding: 16,
@@ -2552,8 +2113,8 @@ function StudentWorkspace({
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                     <strong>
-                      Checkout Order · {activeGatewayOrder.currency}{" "}
-                      {(activeGatewayOrder.amount_minor / 100).toFixed(2)}
+                      Checkout Order ·{" "}
+                      {formatAmount(activeGatewayOrder.amount_minor, activeGatewayOrder.currency)}
                     </strong>
                     <button
                       type="button"
@@ -2561,7 +2122,7 @@ function StudentWorkspace({
                       style={{
                         border: "none",
                         background: "transparent",
-                        color: "#B73700",
+                        color: "#5F1D00",
                         cursor: "pointer",
                         fontWeight: 600,
                       }}
@@ -2569,7 +2130,7 @@ function StudentWorkspace({
                       Dismiss
                     </button>
                   </div>
-                  <div style={{ fontSize: "0.84rem", color: "#303B3B" }}>
+                  <div style={{ fontSize: "0.84rem", color: "#5F1D00" }}>
                     Provider: <strong>{activeGatewayOrder.provider}</strong> · Ref:{" "}
                     <code>{activeGatewayOrder.transaction_ref}</code>
                     {activeGatewayOrder.order_id ? (
@@ -2591,321 +2152,289 @@ function StudentWorkspace({
                       >
                         Open UPI App to Pay
                       </a>
-                      <code style={{ fontSize: "0.78rem", color: "#303B3B", wordBreak: "break-all" }}>
+                      <code style={{ fontSize: "0.78rem", color: "#5F1D00", wordBreak: "break-all" }}>
                         {activeGatewayOrder.upi_uri}
                       </code>
                     </div>
-                  ) : (
-                    <div style={{ fontSize: "0.82rem", color: "#303B3B" }}>
+                  ) : activeGatewayOrder.provider === "razorpay" && activeGatewayOrder.order_id ? (
+                    <div style={{ fontSize: "0.82rem", color: "#5F1D00" }}>
                       Razorpay Order ID <code>{activeGatewayOrder.order_id}</code> ready (Key:{" "}
                       <code>{activeGatewayOrder.key_id ?? "configured"}</code>). Once paid, webhook
                       settlement activates your membership automatically.
                     </div>
+                  ) : (
+                    <div style={{ fontSize: "0.82rem", color: "#5F1D00" }}>
+                      Order reference <code>{activeGatewayOrder.transaction_ref}</code> created via{" "}
+                      <strong>{activeGatewayOrder.provider}</strong>. Configure{" "}
+                      <code>RAZORPAY_KEY_ID</code> &amp; <code>RAZORPAY_KEY_SECRET</code> on the API
+                      to launch live Razorpay Checkout, or submit offline payment proof below.
+                    </div>
                   )}
+                </div>
                 </div>
               )}
 
               {pendingInvoices.length > 0 && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
+                <details className="irsspl-ledger-proof" key={activeCode}>
+                  <summary>Already paid offline?</summary>
+                  <form onSubmit={(event) => {
+                    event.preventDefault();
+                    if (submittingOfflineProof) return;
+                    const form = event.currentTarget;
+                    const data = new FormData(form);
+                    const invoice_id = String(data.get("invoice_id") ?? "");
+                    const transaction_ref = String(data.get("transaction_ref") ?? "").trim();
+                    const proof_ref = String(data.get("proof_ref") ?? "").trim();
+                    const invoice = pendingInvoices.find((item) => item.invoice_id === invoice_id);
+                    const method = data.get("method");
+                    setNotice(null);
+                    if (!invoice || (method !== "BANK_TRANSFER" && method !== "CASH") || !transaction_ref || !proof_ref) {
+                      setError("Choose an open invoice and enter both proof details.");
+                      return;
+                    }
                     setError(null);
-                    void bilFinSpnApi
-                      .submitOfflineProof(token, offlinePayForm)
+                    setSubmittingOfflineProof(true);
+                    void bilFinSpnApi.submitOfflineProof(token, { invoice_id, method, amount_minor: invoice.amount_minor, transaction_ref, proof_ref })
                       .then(() => {
-                        setNotice("Offline payment proof submitted for Admin verification.");
-                        setOfflinePayForm((prev) => ({ ...prev, transaction_ref: "", proof_ref: "" }));
+                        form.reset();
+                        setNotice("Offline payment proof submitted for admin verification.");
                         return refreshData();
                       })
-                      .catch((err) => setError(err instanceof Error ? err.message : "Proof failed."));
-                  }}
-                  style={{
-                    display: "grid",
-                    gap: 10,
-                    background: "#F3F0E8",
-                    padding: 14,
-                    borderRadius: 12,
-                  }}
-                >
-                  <select
-                    required
-                    style={inputStyle}
-                    value={offlinePayForm.invoice_id}
-                    onChange={(e) => setOfflinePayForm({ ...offlinePayForm, invoice_id: e.target.value })}
-                  >
-                    <option value="">Select Pending Invoice</option>
-                    {pendingInvoices.map((i) => (
-                      <option key={i.invoice_id} value={i.invoice_id}>
-                        {i.invoice_number} ({(i.amount_minor / 100).toFixed(2)})
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    required
-                    placeholder="Bank/Cash Ref"
-                    style={inputStyle}
-                    value={offlinePayForm.transaction_ref}
-                    onChange={(e) =>
-                      setOfflinePayForm({ ...offlinePayForm, transaction_ref: e.target.value })
-                    }
-                  />
-                  <input
-                    required
-                    placeholder="Receipt / Proof Note"
-                    style={inputStyle}
-                    value={offlinePayForm.proof_ref}
-                    onChange={(e) => setOfflinePayForm({ ...offlinePayForm, proof_ref: e.target.value })}
-                  />
-                  <button type="submit" style={btnStyle}>
-                    Submit Offline Proof
-                  </button>
-                </form>
+                      .catch((err) => setError(err instanceof Error ? err.message : "Proof submission failed."))
+                      .finally(() => setSubmittingOfflineProof(false));
+                  }}>
+                    <label>
+                      Invoice
+                      <select
+                        name="invoice_id"
+                        required
+                        defaultValue={pendingInvoices.length === 1 ? pendingInvoices[0].invoice_id : ""}
+                      >
+                        <option value="">Choose an open invoice</option>
+                        {pendingInvoices.map((invoice) => (
+                          <option key={invoice.invoice_id} value={invoice.invoice_id}>
+                            {invoice.invoice_number} ({formatAmount(invoice.amount_minor, invoice.currency)})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>Payment method<select name="method" defaultValue="BANK_TRANSFER"><option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option></select></label>
+                    <label>Bank or cash reference<input name="transaction_ref" required /></label>
+                    <label>Receipt or proof note<textarea name="proof_ref" rows={2} required /></label>
+                    <button type="submit" className="irsspl-ledger-button" disabled={submittingOfflineProof}>
+                      {submittingOfflineProof ? "Submitting..." : "Submit offline proof"}
+                    </button>
+                  </form>
+                </details>
               )}
-            </div>
 
-            {/* Right Side: Payment History */}
-            <div
-              className="irsspl-card-clean"
-              style={{
-                background: "#FFFFFF",
-                border: "1px solid #E2E5E7",
-                borderRadius: 18,
-                padding: 20,
-                display: "grid",
-                gap: 14,
-              }}
-            >
-              <strong style={{ fontSize: "1.08rem", color: "#101820" }}>Payment History</strong>
-
-              {historyInvoices.length === 0 ? (
-                <p style={{ margin: 0, color: "#536060", fontSize: "0.9rem" }}>
-                  No completed payments recorded yet.
-                </p>
-              ) : (
-                historyInvoices.map((inv) => (
-                  <div
-                    key={inv.invoice_id}
-                    style={{
-                      padding: "12px 14px",
-                      borderRadius: 12,
-                      background: "#F3F0E8",
-                      display: "grid",
-                      gap: 4,
-                    }}
-                  >
-                    <strong>
-                      {inv.invoice_number} — {inv.description}
-                    </strong>
-                    <div style={{ fontSize: "0.82rem", color: "#536060" }}>
-                      {inv.currency} {(inv.amount_minor / 100).toFixed(2)} ·{" "}
-                      <strong style={{ color: inv.status === "PAID" ? "#166534" : "#101820" }}>
-                        {inv.status}
-                      </strong>
-                      {inv.payment_ref ? ` · Ref: ${inv.payment_ref}` : ""}
+              <section className="irsspl-ledger-archive" aria-label="Payment activity">
+                <header className="irsspl-ledger-archive-header">
+                  <h3>Payment activity</h3>
+                  <p>Invoice history &amp; refund requests</p>
+                </header>
+                {historyInvoices.length === 0 && refunds?.length === 0 ? (
+                  <div className="irsspl-ledger-archive-empty">
+                    <span className="irsspl-ledger-archive-icon" aria-hidden="true">
+                      <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+                        <path d="M9 8h6m-6 4h6m-6 4h3" />
+                      </svg>
+                    </span>
+                    <div>
+                      <strong>No activity yet</strong>
+                      <p>Past invoices and refund requests will appear here.</p>
                     </div>
                   </div>
-                ))
-              )}
-
-              {refunds.length > 0 && (
-                <div style={{ display: "grid", gap: 6, paddingTop: 6, borderTop: "1px solid #E2E5E7" }}>
-                  <strong style={{ fontSize: "0.9rem" }}>Refund Requests ({refunds.length})</strong>
-                  {refunds.map((rf) => (
-                    <div
-                      key={rf.refund_id}
-                      style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
-                    >
-                      INR {(rf.amount_minor / 100).toFixed(2)} · {rf.reason} ·{" "}
-                      <strong>{rf.status}</strong>
-                    </div>
+                ) : (
+                  <div className="irsspl-ledger-archive-groups">
+                    {historyInvoices.length > 0 && (
+                      <div className="irsspl-ledger-archive-group">
+                        <h4>Past invoices <span>{historyInvoices.length}</span></h4>
+                        <ul>
+                  {historyInvoices.map((invoice) => (
+                    <li className="irsspl-ledger-row" key={invoice.invoice_id}>
+                      <div>
+                        <strong>{invoice.description || "Invoice"}</strong>
+                        <span className="irsspl-ledger-meta">{invoice.invoice_number}{invoice.payment_ref ? " | Ref: " + invoice.payment_ref : ""}</span>
+                      </div>
+                      <span className="irsspl-ledger-amount">{formatAmount(invoice.amount_minor, invoice.currency)}</span>
+                      <span className="irsspl-ledger-state" data-paid={invoice.status === "PAID"}>{statusLabel(invoice.status)}</span>
+                    </li>
                   ))}
-                </div>
-              )}
+                </ul>
+                      </div>
+                    )}
+                    {refunds === null ? (
+                      <p className="irsspl-ledger-archive-status" role="status">Refund requests are unavailable. Try refreshing.</p>
+                    ) : refunds.length > 0 ? (
+                      <div className="irsspl-ledger-archive-group">
+                        <h4>Refund requests <span>{refunds.length}</span></h4>
+                        <ul>
+                  {refunds.map((refund) => (
+                    <li className="irsspl-ledger-row" key={refund.refund_id}>
+                      <strong>{refund.reason || "Refund request"}</strong>
+                      <span className="irsspl-ledger-amount">{formatAmount(refund.amount_minor, "INR")}</span>
+                      <span className="irsspl-ledger-state">{statusLabel(refund.status)}</span>
+                    </li>
+                  ))}
+                </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+              </section>
             </div>
           </div>
         );
       })()}
 
-      {tab === "consent" && consent && (
-        <div style={{ display: "grid", gap: 16 }}>
-          <div
-            style={{
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-              display: "grid",
-              gap: 12,
-            }}
-          >
-            <div style={{ fontSize: "0.84rem", color: "#536060" }}>
-              Policy Version: <strong>{consent.policy_version}</strong>
-            </div>
-            <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <input
-                type="checkbox"
-                checked={consent.media_consent}
-                onChange={(e) =>
-                  void studentApi
-                    .updateConsent(
-                      token,
-                      {
-                        media_consent: e.target.checked,
-                        marketing_consent: consent.marketing_consent,
-                      },
-                      activeCode
-                    )
-                    .then((updated) => {
-                      setConsent(updated);
-                      setNotice("Consent preferences updated.");
-                    })
-                }
-              />
-              Optional: Official IRSSPL photography & media highlights consent
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <input
-                type="checkbox"
-                checked={consent.marketing_consent}
-                onChange={(e) =>
-                  void studentApi
-                    .updateConsent(
-                      token,
-                      {
-                        media_consent: consent.media_consent,
-                        marketing_consent: e.target.checked,
-                      },
-                      activeCode
-                    )
-                    .then((updated) => {
-                      setConsent(updated);
-                      setNotice("Consent preferences updated.");
-                    })
-                }
-              />
-              Optional: Event announcements & clinic newsletters
-            </label>
-            <div>
-              <button
-                type="button"
-                style={btnStyle}
-                onClick={() => {
-                  void fetch(`${getApiBaseUrl()}/api/v1/reports/export?report_type=RESULTS`, {
-                    headers: { Authorization: `Bearer ${token}` },
-                  })
-                    .then((r) => r.blob())
-                    .then((blob) => {
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `irsspl-${activeCode}-results.csv`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    });
-                }}
-              >
-                Export Own Results (CSV)
-              </button>
-            </div>
+      {tab === "consent" && (() => {
+        const setPrivacyError = (value: string | null) => setPrivacyFeedback(value ? { code: activeCode, kind: "error", text: value } : null);
+        const setPrivacyNotice = (value: string | null) => setPrivacyFeedback(value ? { code: activeCode, kind: "notice", text: value } : null);
+        const prefs = consentCode === activeCode ? consent : null;
+        const allowResultsExport = user.role === "STUDENT" && activeCode === user.user_code;
+        const busy = loading || privacyBusy !== null;
+        const requestLabels = { DATA_EXPORT: "Data access / export", CORRECTION: "Profile correction", DELETION: "Account deletion request", CONSENT_WITHDRAWAL: "Consent withdrawal" };
+        const readable = (status: string) => status.toLowerCase().replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+        async function updatePreference(key: "media_consent" | "marketing_consent", checked: boolean) {
+          if (!prefs || busy) return;
+          setPrivacyBusy(key);
+          setPrivacyError(null);
+          setPrivacyNotice(null);
+          try {
+            const updated = await studentApi.updateConsent(token, {
+              media_consent: prefs.media_consent,
+              marketing_consent: prefs.marketing_consent,
+              [key]: checked,
+            }, activeCode);
+            setConsentCode(activeCode);
+            setConsent(updated);
+            setPrivacyNotice("Consent preferences updated.");
+          } catch (err) {
+            setPrivacyError(err instanceof Error ? err.message : "Could not update preferences.");
+          } finally {
+            setPrivacyBusy(null);
+          }
+        }
+        return (
+          <div className="irsspl-privacy" key={activeCode}>
+            {privacyFeedback?.code === activeCode && <p className="irsspl-privacy-feedback" data-kind={privacyFeedback.kind} role={privacyFeedback.kind === "error" ? "alert" : "status"}>{privacyFeedback.text}</p>}
+            <section className="irsspl-privacy-section" aria-label="Optional preferences">
+              <header className="irsspl-privacy-heading">
+                <div><h3>Optional preferences</h3><p>Choose what you want to opt in to.</p></div>
+                {prefs && <span className="irsspl-privacy-policy">Policy {prefs.policy_version}</span>}
+              </header>
+              {prefs ? (
+                <ul className="irsspl-privacy-list">
+                  {([
+                    ["media_consent", "Photography & media", "Official IRSSPL photography and media highlights."],
+                    ["marketing_consent", "Event & clinic updates", "Event announcements and clinic newsletters."],
+                  ] as const).map(([key, title, description]) => (
+                    <li key={key}>
+                      <label className="irsspl-privacy-row irsspl-privacy-preference">
+                        <span><strong>{title}</strong><small>{description}</small></span>
+                        <span className="irsspl-privacy-control">
+                          <span aria-hidden="true">{privacyBusy === key ? "Saving..." : prefs[key] ? "On" : "Off"}</span>
+                          <input aria-label={title} type="checkbox" role="switch" checked={prefs[key]} disabled={busy} onChange={(event) => void updatePreference(key, event.target.checked)} />
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="irsspl-privacy-empty" role="status">{loading ? "Loading preferences..." : "Preferences are unavailable. Try refreshing."}</p>}
+            </section>
+
+            <section className="irsspl-privacy-section" aria-label="Data tools">
+              <header className="irsspl-privacy-heading"><div><h3>Data tools</h3><p>Download results or send a request for review.</p></div></header>
+              <div className="irsspl-privacy-row">
+                <span><strong>Competition results</strong><small>{allowResultsExport ? "Download your final results as a CSV." : "To request another athlete's records, use the privacy request form."}</small></span>
+                {allowResultsExport && (
+                  <button className="irsspl-privacy-button" type="button" disabled={busy} onClick={async () => {
+                    if (busy) return;
+                    setPrivacyBusy("export");
+                    setPrivacyError(null);
+                    try {
+                      const response = await fetch(getApiBaseUrl() + "/api/v1/reports/export?report_type=RESULTS", { headers: { Authorization: "Bearer " + token } });
+                      if (!response.ok || !response.headers.get("content-type")?.includes("text/csv")) throw new Error("Results CSV could not be downloaded.");
+                      const url = URL.createObjectURL(await response.blob());
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = "irsspl-" + user.user_code + "-results.csv";
+                      link.click();
+                      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    } catch (err) {
+                      setPrivacyError(err instanceof Error ? err.message : "Results export failed.");
+                    } finally {
+                      setPrivacyBusy(null);
+                    }
+                  }}>{privacyBusy === "export" ? "Preparing..." : "Download CSV"}</button>
+                )}
+              </div>
+              <details className="irsspl-privacy-details">
+                <summary className="irsspl-privacy-row"><span><strong>New privacy request</strong><small>Access, correction, deletion, or consent withdrawal.</small></span><span className="irsspl-privacy-caret" aria-hidden="true">+</span></summary>
+                <form className="irsspl-privacy-form" onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (busy) return;
+                  setPrivacyError(null);
+                  setPrivacyNotice(null);
+                  const details = privacyForm.details.trim();
+                  if (!details) { setPrivacyError("Enter the request details."); return; }
+                  setPrivacyBusy("request");
+                  try {
+                    await comPrvOffApi.submitPrivacyRequest(token, { ...privacyForm, details });
+                    setPrivacyNotice("Privacy request submitted.");
+                    setPrivacyForm((prev) => ({ ...prev, details: "" }));
+                    await refreshData();
+                  } catch (err) {
+                    setPrivacyError(err instanceof Error ? err.message : "Request failed.");
+                  } finally {
+                    setPrivacyBusy(null);
+                  }
+                }}>
+                  <label>Request type
+                    <select value={privacyForm.request_type} disabled={busy} onChange={(event) => setPrivacyForm({ ...privacyForm, request_type: event.target.value as keyof typeof requestLabels })}>
+                      {Object.entries(requestLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                    </select>
+                  </label>
+                  <label>Request details
+                    <textarea required rows={3} disabled={busy} value={privacyForm.details} onChange={(event) => setPrivacyForm({ ...privacyForm, details: event.target.value })} />
+                  </label>
+                  {privacyForm.request_type === "DELETION" && <p>This sends a request for review. It does not delete the account immediately.</p>}
+                  <button className="irsspl-privacy-button irsspl-privacy-primary" type="submit" disabled={busy}>{privacyBusy === "request" ? "Submitting..." : "Submit privacy request"}</button>
+                </form>
+              </details>
+            </section>
+
+            <section className="irsspl-privacy-section" aria-label="Notifications and history">
+              <header className="irsspl-privacy-heading"><div><h3>Notifications &amp; history</h3></div></header>
+              <details className="irsspl-privacy-details">
+                <summary className="irsspl-privacy-row"><strong>Notifications</strong><span className="irsspl-privacy-policy">{notifications.length}</span></summary>
+                {notifications.length ? <ul className="irsspl-privacy-list irsspl-privacy-history">{notifications.map((n) => (
+                  <li key={n.notification_id} className="irsspl-privacy-row"><span><strong>{n.title}</strong><small>{n.message}</small></span><span className="irsspl-privacy-policy">{readable(n.channel)}</span></li>
+                ))}</ul> : <p className="irsspl-privacy-empty">No notifications yet.</p>}
+              </details>
+              <details className="irsspl-privacy-details">
+                <summary className="irsspl-privacy-row"><strong>Privacy request history</strong><span className="irsspl-privacy-policy">{privacyReqs.length}</span></summary>
+                {privacyReqs.length ? <ul className="irsspl-privacy-list irsspl-privacy-history">{privacyReqs.map((pr) => (
+                  <li key={pr.request_id} className="irsspl-privacy-row"><span><strong>{requestLabels[pr.request_type as keyof typeof requestLabels] ?? readable(pr.request_type)}</strong><small>{pr.details}</small></span><span className="irsspl-privacy-policy">{readable(pr.status)}</span></li>
+                ))}</ul> : <p className="irsspl-privacy-empty">No privacy requests yet.</p>}
+              </details>
+              {protests.length > 0 && (
+                <details className="irsspl-privacy-details">
+                  <summary className="irsspl-privacy-row"><strong>My protests</strong><span className="irsspl-privacy-policy">{protests.length}</span></summary>
+                  <ul className="irsspl-privacy-list irsspl-privacy-history">{protests.map((pt) => (
+                    <li key={pt.protest_id} className="irsspl-privacy-row"><strong>{pt.reason}</strong><span className="irsspl-privacy-policy">{readable(pt.status)}</span></li>
+                  ))}</ul>
+                </details>
+              )}
+            </section>
           </div>
+        );
+      })()}
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void comPrvOffApi
-                .submitPrivacyRequest(token, privacyForm)
-                .then(() => {
-                  setNotice("Privacy request submitted.");
-                  setPrivacyForm((prev) => ({ ...prev, details: "" }));
-                  return refreshData();
-                })
-                .catch((err) => setError(err instanceof Error ? err.message : "Request failed."));
-            }}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: 10,
-              background: "#F3F0E8",
-              padding: 16,
-              borderRadius: 14,
-            }}
-          >
-            <select
-              style={inputStyle}
-              value={privacyForm.request_type}
-              onChange={(e) =>
-                setPrivacyForm({
-                  ...privacyForm,
-                  request_type: e.target.value as
-                    | "DATA_EXPORT"
-                    | "CORRECTION"
-                    | "DELETION"
-                    | "CONSENT_WITHDRAWAL",
-                })
-              }
-            >
-              <option value="DATA_EXPORT">Data Access / Export</option>
-              <option value="CORRECTION">Profile Correction</option>
-              <option value="DELETION">Account Deletion Request</option>
-              <option value="CONSENT_WITHDRAWAL">Consent Withdrawal</option>
-            </select>
-            <input
-              required
-              placeholder="Request details"
-              style={inputStyle}
-              value={privacyForm.details}
-              onChange={(e) => setPrivacyForm({ ...privacyForm, details: e.target.value })}
-            />
-            <button type="submit" style={btnStyle}>
-              Submit Privacy Request
-            </button>
-          </form>
-
-          {notifications.length > 0 && (
-            <div style={{ display: "grid", gap: 6 }}>
-              <strong>Notifications ({notifications.length})</strong>
-              {notifications.map((n) => (
-                <div
-                  key={n.notification_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
-                >
-                  <strong>{n.title}</strong> — {n.message} ({n.channel})
-                </div>
-              ))}
-            </div>
-          )}
-
-          {privacyReqs.length > 0 && (
-            <div style={{ display: "grid", gap: 6 }}>
-              <strong>Privacy Requests ({privacyReqs.length})</strong>
-              {privacyReqs.map((pr) => (
-                <div
-                  key={pr.request_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
-                >
-                  <strong>{pr.request_type}</strong> · {pr.details} · <strong>{pr.status}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {protests.length > 0 && (
-            <div style={{ display: "grid", gap: 6 }}>
-              <strong>My Protests ({protests.length})</strong>
-              {protests.map((pt) => (
-                <div
-                  key={pt.protest_id}
-                  style={{ padding: "8px 12px", borderRadius: 10, background: "#F3F0E8", fontSize: "0.84rem" }}
-                >
-                  {pt.reason} · <strong>{pt.status}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {tab === "support" && <SupportTicketPanel token={token} role={user.role} />}
-      {tab === "security" && <AccountSecurityPanel user={user} token={token} />}
+      {tab === "support" && <StudentSupport token={token} refreshSignal={supportRefresh} />}
+      {tab === "security" && <StudentSecurity user={user} token={token} refreshSignal={securityRefresh} />}
     </div>
   );
 }

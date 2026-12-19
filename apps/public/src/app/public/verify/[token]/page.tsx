@@ -43,13 +43,13 @@ export default function PublicVerifyPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-MEM-03 · Public Authenticity Check"
+      eyebrow="Public Authenticity Check"
       title="Digital ID Verification"
       subtitle="Limited public verification output. Sensitive fields such as date of birth, blood group, and contact details are excluded."
     >
       <div style={cardStyle}>
         {loading ? (
-          <p style={{ margin: 0, color: "#536060" }}>Checking server verification state...</p>
+          <p style={{ margin: 0, color: "#785747" }}>Checking server verification state...</p>
         ) : error ? (
           <div>
             <p style={{ color: "#7A1C24", fontWeight: 700, marginTop: 0 }}>{error}</p>
@@ -77,50 +77,50 @@ export default function PublicVerifyPage() {
             <dl
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
                 gap: 14,
-                background: "#F3F0E8",
+                background: "#FCF8F5",
                 padding: 16,
                 borderRadius: 12,
               }}
             >
               <div>
-                <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Member Name</dt>
+                <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Member Name</dt>
                 <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{data.full_name}</dd>
               </div>
               <div>
-                <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Permanent User ID</dt>
+                <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Permanent User ID</dt>
                 <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{data.user_code}</dd>
               </div>
               <div>
-                <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Member Type</dt>
+                <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Member Type</dt>
                 <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{data.member_type}</dd>
               </div>
               <div>
-                <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Membership Status</dt>
+                <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Membership Status</dt>
                 <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{data.membership_status}</dd>
               </div>
               {data.academy_name && (
                 <div>
-                  <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Academy</dt>
+                  <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Academy</dt>
                   <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{data.academy_name}</dd>
                 </div>
               )}
               {data.skate_type && (
                 <div>
-                  <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Discipline</dt>
+                  <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Discipline</dt>
                   <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{data.skate_type}</dd>
                 </div>
               )}
               {data.valid_until && (
                 <div>
-                  <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Valid Until</dt>
+                  <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Valid Until</dt>
                   <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{data.valid_until}</dd>
                 </div>
               )}
             </dl>
 
-            <p style={{ fontSize: "0.85rem", color: "#536060", marginTop: 14 }}>
+            <p style={{ fontSize: "0.85rem", color: "#785747", marginTop: 14 }}>
               {data.stale_warning}
             </p>
           </div>

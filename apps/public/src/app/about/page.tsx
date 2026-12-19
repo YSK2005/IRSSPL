@@ -46,21 +46,21 @@ export default function PublicAboutPage() {
   return (
     <PublicRouteShell
       eyebrow="IRSSPL Governance · About the League"
-      title="Indian Rolling Speed Skating Premier League"
+      title="Indian Roller Speed Skating Premier League"
       subtitle="A centralized, transparent, and athlete-first roller speed skating ecosystem across academy training, state meets, and league seasons."
     >
       <div style={{ display: "grid", gap: 18 }}>
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
             gap: 14,
           }}
         >
           {PILLARS.map((item) => (
             <div key={item.title} style={cardStyle}>
-              <h2 style={{ margin: "0 0 8px", fontSize: 18, color: "#101820" }}>{item.title}</h2>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#526060" }}>
+              <h2 style={{ margin: "0 0 8px", fontSize: 18, color: "#5F1D00" }}>{item.title}</h2>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "#785747" }}>
                 {item.body}
               </p>
             </div>
@@ -68,13 +68,13 @@ export default function PublicAboutPage() {
         </div>
 
         <div style={cardStyle}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#101820" }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 18, color: "#5F1D00" }}>
             Training Programmes & Disciplines
           </h2>
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
               gap: 12,
             }}
           >
@@ -82,14 +82,14 @@ export default function PublicAboutPage() {
               <div
                 key={d.name}
                 style={{
-                  border: "1px solid #E2E5E7",
+                  border: "1px solid #E7D9D0",
                   borderRadius: 12,
                   padding: 14,
-                  background: "#FAF9F7",
+                  background: "#FCF8F5",
                 }}
               >
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6, color: "#101820" }}>{d.name}</div>
-                <div style={{ fontSize: 13.5, lineHeight: 1.5, color: "#526060" }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6, color: "#5F1D00" }}>{d.name}</div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.5, color: "#785747" }}>
                   {d.details}
                 </div>
               </div>

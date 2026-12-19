@@ -110,14 +110,18 @@ export default function CraftCube3D({
     };
     updateCamera(width);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 2.1));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    scene.add(new THREE.AmbientLight(0xffe1cf, 1.85));
+    const keyLight = new THREE.DirectionalLight(0xfff4ea, 1.25);
     keyLight.position.set(-5, 8, 7);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xf4510b, 0.45);
+    const rimLight = new THREE.DirectionalLight(0xff9e66, 0.95);
     rimLight.position.set(6, -2, -5);
     scene.add(rimLight);
+
+    const bounceLight = new THREE.DirectionalLight(0xd95d24, 0.5);
+    bounceLight.position.set(-4, -6, 3);
+    scene.add(bounceLight);
 
     const gridN = 4;
     const spacing = 1.02;
@@ -137,13 +141,13 @@ export default function CraftCube3D({
     );
 
     const matOutline = new THREE.MeshBasicMaterial({
-      color: 0x303b3b,
+      color: 0x2e1509,
       side: THREE.BackSide,
     });
     const matCrease = new THREE.LineBasicMaterial({
-      color: 0xf3f0e8,
+      color: 0xf7efe6,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.42,
     });
 
     // Single shared looping video texture tiled across all 64 small cubes
@@ -167,6 +171,20 @@ export default function CraftCube3D({
       roughness: 0.48,
       metalness: 0.04,
     });
+    // Convert only the mapped video texture to crisp high-contrast B&W on GPU
+    // so warm orange rim/bounce lights and espresso outlines stay intact
+    videoMat.customProgramCacheKey = () => "irsspl-cube-bw-v1";
+    videoMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        #ifdef USE_MAP
+          float _luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          float _bw = clamp((_luma - 0.5) * 1.16 + 0.5, 0.0, 1.0);
+          diffuseColor.rgb = vec3(_bw);
+        #endif`
+      );
+    };
 
     const onReady = () => {
       if (videoEl.readyState >= 2 && !videoMat.map) {

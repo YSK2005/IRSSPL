@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -9,6 +10,8 @@ from app.core.deps import get_db
 from app.core.security import create_access_token, hash_password
 from app.db.base import Base
 from app.main import app
+from app.models.admin_ops import Invoice
+from app.models.bil_fin_spn import PaymentTransaction
 from app.models.iam import Account, AccountSession, AdminGroupAssignment, AccountPermission, Permission, Person, Role
 from app.services.iam_service import ensure_roles_and_permissions
 
@@ -66,11 +69,11 @@ def test_connected_student_coach_registration_payment_verification_and_assignmen
                 return acc, {"Authorization": f"Bearer {tok}"}
 
             _, sa_hdr = mk("IRSSPL-SA-770001", "sa77@irsspl.in", "SUPER_ADMIN", [])
-            _, ad1_hdr = mk(
+            ad1, ad1_hdr = mk(
                 "IRSSPL-AD-770001",
                 "ad1_77@irsspl.in",
                 "ADMIN",
-                ["registration.review", "academy.ops", "batch.manage", "coach.assignment.manage", "student.assignment.manage", "admin.tasks.manage"],
+                ["registration.review", "academy.ops", "batch.manage", "coach.assignment.manage", "student.assignment.manage", "admin.tasks.manage", "membership.read", "membership.manage"],
             )
             _, ad4_hdr = mk(
                 "IRSSPL-AD-770004",
@@ -78,6 +81,13 @@ def test_connected_student_coach_registration_payment_verification_and_assignmen
                 "ADMIN",
                 ["payments.verify", "admin.tasks.read_assigned", "admin.tasks.update_assigned"],
             )
+            other_invoice = Invoice(invoice_number="DEMO-EVENT-INVOICE", person_email="event@example.invalid", description="Test event fee", amount_minor=1200, created_by_account_id=ad1.account_id)
+            db.add(other_invoice)
+            db.flush()
+            other_payment = PaymentTransaction(invoice_id=other_invoice.invoice_id, transaction_ref="TEST-OTHER-FEE", amount_minor=1200, status="PENDING_VERIFICATION")
+            db.add(other_payment)
+            db.flush()
+            unrelated_payment_id = str(other_payment.payment_id)
             db.commit()
 
         client = TestClient(app)
@@ -207,10 +217,36 @@ def test_connected_student_coach_registration_payment_verification_and_assignmen
         assert r_pay.status_code == 201
         pay_id = r_pay.json()["payment_id"]
 
+        r_membership_admin = client.get("/api/v1/memberships", headers=ad1_hdr)
+        assert r_membership_admin.status_code == 200
+        pending = next(item for item in r_membership_admin.json() if item["invoice_id"] == inv_id)
+        assert pending["status"] == "PENDING_PAYMENT"
+        assert pending["activation_ready"] is False
+
+        # Simulate a paid invoice awaiting activation without affecting the normal payment flow.
+        with TestingSessionLocal() as db:
+            invoice = db.get(Invoice, UUID(inv_id))
+            previous_invoice_status = invoice.status
+            invoice.status = "PAID"
+            db.commit()
+        ready = next(item for item in client.get("/api/v1/memberships", headers=ad1_hdr).json() if item["invoice_id"] == inv_id)
+        assert ready["activation_ready"] is True
+        with TestingSessionLocal() as db:
+            invoice = db.get(Invoice, UUID(inv_id))
+            invoice.status = previous_invoice_status
+            db.commit()
+        assert client.get("/api/v1/memberships", headers=ad4_hdr).status_code == 403
+
         # 5. Admin 4 views queue & verifies payment -> Membership activates automatically!
         r_q = client.get("/api/v1/payments/verification-queue", headers=ad4_hdr)
         assert r_q.status_code == 200
         assert any(item["payment_id"] == pay_id for item in r_q.json())
+        assert all(item["payment_id"] != unrelated_payment_id for item in r_q.json())
+        assert client.get("/api/v1/safety/incidents", headers=ad1_hdr).status_code == 403
+        assert client.post(f"/api/v1/payments/{unrelated_payment_id}/verify", headers=ad4_hdr, json={"decision": "VERIFY"}).status_code == 404
+        finance_queue = client.get("/api/v1/payments/verification-queue", headers=sa_hdr)
+        assert finance_queue.status_code == 200
+        assert any(item["payment_id"] == unrelated_payment_id for item in finance_queue.json())
 
         r_ver = client.post(
             f"/api/v1/payments/{pay_id}/verify",
@@ -223,6 +259,9 @@ def test_connected_student_coach_registration_payment_verification_and_assignmen
         r_mem = client.get("/api/v1/memberships", headers=st_hdr)
         assert r_mem.status_code == 200
         assert r_mem.json()[0]["status"] == "ACTIVE"
+        assert "activation_ready" not in r_mem.json()[0]
+        active = next(item for item in client.get("/api/v1/memberships", headers=ad1_hdr).json() if item["invoice_id"] == inv_id)
+        assert active["activation_ready"] is False
 
         # 6. Coach registers & Admin 1 assigns Coach + Student to Batch
         r_coach = client.post(

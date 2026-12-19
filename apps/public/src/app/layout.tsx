@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@irsspl/ui/src/league.css";
 import "./theme.css";
 import "../landing/index.css";
 
 export const metadata: Metadata = {
   title: "IRSSPL — Roller Skate Studio & Collective",
   description:
-    "IRSSPL roller skating landing page — Indian Rolling Speed Skating Premier League.",
+    "IRSSPL roller skating landing page — Indian Roller Speed Skating Premier League.",
   manifest: "/manifest.webmanifest",
 };
 

@@ -365,6 +365,8 @@ def list_safety_incidents(
     auth: AuthContext = Depends(require_roles("STUDENT", "COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("safety.incidents.manage", "safeguarding.review")):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     stmt = select(SafetyIncident).order_by(SafetyIncident.created_at.desc())
     if auth.role_code == "STUDENT":
         allowed = {auth.account.user_code} | _linked_children_user_codes(db, auth)
@@ -463,6 +465,8 @@ def action_safety_incident(
     auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("safety.incidents.manage", "safeguarding.review")):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     try:
         iid = uuid.UUID(incident_id)
     except ValueError as exc:
@@ -603,6 +607,8 @@ def create_season(
     auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("league.manage",)):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     if payload.end_date <= payload.start_date:
         raise HTTPException(status_code=422, detail="end_date must be after start_date.")
     code = payload.season_code.strip().upper()
@@ -663,6 +669,8 @@ def create_league_team(
     auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("teams.manage", "league.manage")):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     try:
         sid = uuid.UUID(payload.season_id)
         aid = uuid.UUID(payload.academy_id)
@@ -885,6 +893,8 @@ def approve_and_lock_team(
     auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("teams.roster.approve",)):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     try:
         tid = uuid.UUID(team_id)
     except ValueError as exc:

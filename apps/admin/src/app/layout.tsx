@@ -1,16 +1,25 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@irsspl/ui/src/league.css";
 
 export const metadata: Metadata = {
   title: "IRSSPL Central Admin Portal",
-  description: "Foundation ready for Step 3 Auth and Step 5 Central Admin Portal (atomic task queue, verifications, academy ops, events, results).",
+  description: "IRSSPL Central Admin Portal for atomic task queue, verifications, academy ops, events, results.",
   manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0 }}>{children}</body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=Rajdhani:wght@600;700&family=Space+Mono:wght@400;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

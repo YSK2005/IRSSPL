@@ -34,3 +34,9 @@
   4. `ADMIN_4_BUSINESS_SUPPORT_COMPLIANCE` (Admin 4 — Business, Support & Compliance)
 - **Granular Permissions**: Expanded `DEFAULT_PERMISSIONS` in `services/api/app/services/iam_service.py` across Admin 1–4, Common Admin (`admin.dashboard.read`, `admin.tasks.read_assigned`, `admin.tasks.update_assigned`, `admin.tasks.escalate`, `notifications.read_own`, `account.settings.manage_own`), and Exclusive Super Admin (`admins.*`, `pricing.*`, `academy.create`, `rules.configure`, `finance.policy.manage`, `finance.critical.approve`, `results.critical.approve`, `sponsors.agreements.approve`).
 - **Session Revocation & MFA**: `PUT /api/v1/admin/accounts/{account_id}/permissions` and `PUT /api/v1/admin/accounts/{account_id}/groups` immediately revoke active `AccountSession` rows. `deps.py` enforces MFA for all roles when `mfa_enabled=True`.
+
+### Central Admin workspace separation
+
+The four Admin responsibility groups share the /admin entry point, not a combined workspace. Navigation and dashboard links are built from the signed-in account’s existing permissions. Academy staff see registrations, batches, guardian links and memberships; competition staff see events, results and league setup; finance staff see invoices and refunds; business and compliance staff see sponsorships, support, safeguarding and membership payment review. Shared tasks and account settings remain available according to their grants.
+
+The API also checks the applicable grants for incident review, league writes, membership and credential administration, and sponsorship reads. Payment reviewers without finance access can verify only invoices explicitly linked to a membership or renewal; Finance and Super Admin retain their wider payment scope.

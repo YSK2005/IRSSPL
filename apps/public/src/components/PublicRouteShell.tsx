@@ -1,8 +1,9 @@
 "use client";
 
+import { Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { IrssplBrandLogo } from "@irsspl/ui";
 
 interface PublicRouteShellProps {
@@ -13,277 +14,68 @@ interface PublicRouteShellProps {
   children: ReactNode;
 }
 
-const PRIMARY_NAV = [
-  { href: "/", label: "Home" },
-  { href: "/about", label: "About" },
-  { href: "/academies", label: "Academies" },
-  { href: "/coaches", label: "Coaches" },
-  { href: "/events", label: "Events & Results" },
-  { href: "/membership", label: "Memberships" },
-  { href: "/sponsors", label: "Sponsors" },
-  { href: "/register", label: "Register" },
-  { href: "/contact", label: "Contact" },
+const primary = [
+  ["/about","About"], ["/academies","Academies"], ["/coaches","Coaches"],
+  ["/events","Events & results"], ["/membership","Membership"],
+];
+const more = [
+  ["/sponsors","Sponsors"], ["/rulebook","Rulebook"], ["/certificates","Verify certificate"],
+  ["/register/status","Application status"], ["/spot-register","Venue registration"],
+  ["/contact","Contact"], ["/policies","Policies"], ["/support","Support"],
 ];
 
-const SECONDARY_NAV = [
-  { href: "/rulebook", label: "Rulebook" },
-  { href: "/certificates", label: "Verify Certificate" },
-  { href: "/register/status", label: "Application Status" },
-  { href: "/policies", label: "Policies" },
-  { href: "/support", label: "Support" },
-];
-
-export function PublicRouteShell({
-  eyebrow,
-  title,
-  subtitle,
-  hideNav = false,
-  children,
-}: PublicRouteShellProps) {
+export function PublicRouteShell({ eyebrow, title, subtitle, hideNav, children }: PublicRouteShellProps) {
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
+  const [open,setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useId();
+  const link = ([href,label]: string[]) => (
+    <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
+      onClick={() => setOpen(false)}>{label}</Link>
+  );
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        background: "#FAF9F7",
-        color: "#101820",
-        fontFamily: "'Inter', system-ui, sans-serif",
-      }}
-    >
-      <header
-        style={{
-          borderBottom: "2px solid #F4510B",
-          background: "#FFFFFF",
-          padding: "12px 20px",
-          boxShadow: "0 4px 12px rgba(16, 24, 32, 0.05)",
-          position: "sticky",
-          top: 0,
-          zIndex: 40,
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1200,
-            margin: "0 auto",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <Link
-            href="/"
-            aria-label="IRSSPL Home"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              textDecoration: "none",
-            }}
-          >
-            <IrssplBrandLogo width={132} />
-          </Link>
-
-          {!hideNav && (
-            <>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <button
-                  type="button"
-                  aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-                  aria-expanded={mobileMenuOpen}
-                  onClick={() => setMobileMenuOpen((v) => !v)}
-                  className="irsspl-public-mobile-btn"
-                  style={{
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "8px 14px",
-                    borderRadius: 9999,
-                    border: "1px solid #E2E5E7",
-                    background: "#FAF9F7",
-                    color: "#101820",
-                    fontWeight: 700,
-                    fontSize: "0.8rem",
-                    cursor: "pointer",
-                  }}
-                >
-                  {mobileMenuOpen ? "Close" : "Menu"}
-                </button>
-                <Link
-                  href="/login"
-                  className="irsspl-btn"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    minHeight: 36,
-                    padding: "0 18px",
-                    borderRadius: 9999,
-                    background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
-                    color: "#FFFFFF",
-                    textDecoration: "none",
-                    fontSize: "0.8rem",
-                    fontWeight: 700,
-                    boxShadow: "0 6px 18px rgba(244, 81, 11, 0.22)",
-                  }}
-                >
-                  Member Login
-                </Link>
-              </div>
-
-              <nav
-                aria-label="Public portal navigation"
-                data-open={mobileMenuOpen ? "true" : "false"}
-                className="irsspl-public-nav"
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: 6,
-                  width: "100%",
-                  paddingTop: 8,
-                  borderTop: "1px solid #F3F0E8",
-                }}
-              >
-                {[...PRIMARY_NAV, ...SECONDARY_NAV].map((item) => {
-                  const isActive =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="irsspl-nav-pill"
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        minHeight: 32,
-                        padding: "5px 12px",
-                        borderRadius: 9999,
-                        border: isActive ? "1px solid #F4510B" : "1px solid #E2E5E7",
-                        background: isActive ? "#FFF0E1" : "#FFFFFF",
-                        color: isActive ? "#B73700" : "#303B3B",
-                        textDecoration: "none",
-                        fontFamily: "'Inter', sans-serif",
-                        fontSize: "0.78rem",
-                        fontWeight: isActive ? 700 : 600,
-                      }}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
+    <div className="league-public">
+      <a href="#public-content" className="league-skip">Skip to content</a>
+      <header className="public-header">
+        <div className="public-bar">
+          <Link href="/" className="league-brand" aria-label="IRSSPL home"><IrssplBrandLogo variant="dark" width={158} /></Link>
+          {!hideNav && <nav aria-label="League pages" className="public-main-nav">{primary.map(link)}</nav>}
+          {hideNav && pathname.startsWith("/register/") && <Link className="public-change" href="/register">Change role</Link>}
+          <div className="public-tools">
+            <div className="league-menu" data-simple={hideNav || false}
+              onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+              onKeyDown={e => {
+                if(e.key === "Escape") { setOpen(false); trigger.current?.focus(); }
+              }}>
+              <button type="button" ref={trigger} aria-expanded={open} aria-controls={menu}
+                onClick={() => setOpen(v => !v)}>
+                <span>{hideNav ? "Menu" : "More"}</span><Menu size={19} aria-hidden="true" />
+              </button>
+              <nav id={menu} hidden={!open} aria-label="All league pages">
+                <div className="menu-primary">{primary.map(link)}</div>
+                {more.map(link)}
+                <Link className="mobile-register" href="/register">Register</Link>
               </nav>
-            </>
-          )}
+            </div>
+            {!hideNav && <Link href="/register" className="public-register">Register</Link>}
+            <Link href="/login" className="league-cta">Sign in</Link>
+          </div>
         </div>
       </header>
-
-      <main style={{ flex: 1, width: "100%", maxWidth: 1120, margin: "0 auto", padding: "26px 20px 56px", boxSizing: "border-box" }}>
-        <section className="irsspl-hero-banner" style={{ marginBottom: 24 }}>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 600 180"
-            style={{
-              position: "absolute",
-              right: -20,
-              top: 0,
-              height: "100%",
-              width: "auto",
-              pointerEvents: "none",
-              opacity: 0.25,
-            }}
-          >
-            <path d="M 120 180 Q 280 70 590 25" fill="none" stroke="#F4510B" strokeWidth="4" />
-            <path d="M 220 180 Q 370 100 600 65" fill="none" stroke="#F3F0E8" strokeWidth="2" opacity="0.6" />
-          </svg>
-          <div style={{ position: "relative", zIndex: 1 }}>
-            {eyebrow ? (
-              <div
-                style={{
-                  display: "inline-block",
-                  padding: "4px 12px",
-                  borderRadius: 9999,
-                  background: "rgba(244, 81, 11, 0.2)",
-                  border: "1px solid rgba(255, 109, 0, 0.45)",
-                  fontFamily: "'Manrope', 'Inter', sans-serif",
-                  fontSize: "0.72rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                  color: "#FFB38A",
-                  marginBottom: 10,
-                }}
-              >
-                {eyebrow}
-              </div>
-            ) : null}
-            <h1
-              style={{
-                fontFamily: "'Barlow Condensed', 'Manrope', sans-serif",
-                fontSize: "clamp(2.1rem, 4.2vw, 3.2rem)",
-                fontWeight: 900,
-                lineHeight: 1.02,
-                letterSpacing: "-0.01em",
-                margin: subtitle ? "0 0 10px" : 0,
-                color: "#FFFFFF",
-              }}
-            >
-              {title}
-            </h1>
-            {subtitle ? (
-              <p style={{ margin: 0, fontSize: "0.96rem", lineHeight: 1.55, color: "#E2E5E7", maxWidth: 720 }}>
-                {subtitle}
-              </p>
-            ) : null}
-          </div>
-        </section>
-
-        {children}
-      </main>
-
-      <footer
-        style={{
-          background: "linear-gradient(145deg, #14282E 0%, #303B3B 100%)",
-          color: "#E2E5E7",
-          borderTop: "3px solid #F4510B",
-          padding: "24px 20px",
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1120,
-            margin: "0 auto",
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 14,
-            fontSize: "0.82rem",
-          }}
-        >
-          <div>
-            <strong style={{ color: "#FFFFFF" }}>IRSSPL</strong> · Indian Roller Speed Skating Premier League
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
-            {[
-              { href: "/rulebook", label: "Rulebook" },
-              { href: "/policies", label: "Policies" },
-              { href: "/certificates", label: "Verify Certificate" },
-              { href: "/support", label: "Support" },
-              { href: "/login", label: "Member Login" },
-            ].map((l) => (
-              <Link key={l.href} href={l.href} style={{ color: "#F3F0E8", textDecoration: "none", fontWeight: 600 }}>
-                {l.label}
-              </Link>
-            ))}
+      <main id="public-content">
+        <div className="public-intro league-track">
+          <div className="public-width">
+            <div className="league-kicker">{eyebrow}</div>
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
           </div>
         </div>
-      </footer>
+        <div className="public-width public-body">{children}</div>
+      </main>
+      <footer className="public-footer"><div className="public-width">
+        <Link href="/" aria-label="IRSSPL home"><IrssplBrandLogo width={164} variant="dark"/></Link>
+        <nav aria-label="Resources">{more.map(link)}</nav>
+      </div></footer>
     </div>
   );
 }
@@ -291,10 +83,10 @@ export function PublicRouteShell({
 export const cardStyle: React.CSSProperties = {
   background: "#FFFFFF",
   borderRadius: 20,
-  padding: "22px",
-  border: "1px solid #E2E5E7",
-  boxShadow: "0 4px 12px rgba(16, 24, 32, 0.05), 0 12px 28px rgba(16, 24, 32, 0.06)",
-  color: "#101820",
+  padding: "clamp(16px, 2.4vw, 26px)",
+  border: "1px solid #E7D9D0",
+  boxShadow: "var(--shadow-card)",
+  color: "#5F1D00",
 };
 
 export const inputStyle: React.CSSProperties = {
@@ -302,9 +94,9 @@ export const inputStyle: React.CSSProperties = {
   minHeight: 44,
   padding: "10px 14px",
   borderRadius: 12,
-  border: "1px solid #D1D5DB",
+  border: "1px solid var(--border-control)",
   background: "#FFFFFF",
-  color: "#101820",
+  color: "#5F1D00",
   fontSize: "0.9rem",
   boxSizing: "border-box",
 };
@@ -314,17 +106,17 @@ export const labelStyle: React.CSSProperties = {
   fontFamily: "'Inter', sans-serif",
   fontSize: "0.82rem",
   fontWeight: 600,
-  color: "#303B3B",
+  color: "#5F1D00",
   marginBottom: 6,
 };
 
 export const primaryBtnStyle: React.CSSProperties = {
-  padding: "0 22px",
-  height: 44,
+  padding: "10px 20px",
+  minHeight: 44,
   borderRadius: 9999,
   border: "none",
-  background: "linear-gradient(135deg, #FF6D00 0%, #F4510B 55%, #D93600 100%)",
-  color: "#FFFFFF",
+  background: "var(--brand-orange)",
+  color: "var(--text-on-primary)",
   fontFamily: "'Inter', sans-serif",
   fontWeight: 700,
   fontSize: "0.88rem",
@@ -337,12 +129,12 @@ export const primaryBtnStyle: React.CSSProperties = {
 };
 
 export const secondaryBtnStyle: React.CSSProperties = {
-  padding: "0 22px",
-  height: 44,
+  padding: "10px 20px",
+  minHeight: 44,
   borderRadius: 9999,
-  border: "1px solid #303B3B",
+  border: "1px solid #5F1D00",
   background: "#FFFFFF",
-  color: "#101820",
+  color: "#5F1D00",
   fontFamily: "'Inter', sans-serif",
   fontWeight: 700,
   fontSize: "0.88rem",

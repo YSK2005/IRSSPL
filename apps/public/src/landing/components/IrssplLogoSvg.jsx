@@ -6,10 +6,10 @@ export default function IrssplLogoSvg({
   className = "top-logo-svg",
   variant = "light",
 }) {
-  const accent = "#F4510B";
-  const secondary = variant === "dark" ? "#F3F0E8" : "#303B3B";
-  const wheelCore = variant === "dark" ? "#FFFFFF" : "#F3F0E8";
-  const hubDot = "#303B3B";
+  const accent = "#E66B35";
+  const secondary = variant === "dark" ? "#FCF8F5" : "#5F1D00";
+  const wheelCore = "#FCF8F5";
+  const hubDot = "#5F1D00";
 
   return (
     <svg

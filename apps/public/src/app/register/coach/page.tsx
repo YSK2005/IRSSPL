@@ -197,18 +197,18 @@ export default function CoachRegistrationPage() {
             flexWrap: "wrap",
             padding: "10px 14px",
             borderRadius: 12,
-            background: "#F3F0E8",
+            background: "#FCF8F5",
             fontSize: "0.84rem",
             fontWeight: 700,
           }}
         >
-          <span style={{ color: step === 1 ? "#F4510B" : "#303B3B" }}>1. Google OAuth</span>
+          <span style={{ color: step === 1 ? "var(--link)" : "#5F1D00" }}>1. Google OAuth</span>
           <span>→</span>
-          <span style={{ color: step === 2 ? "#F4510B" : "#303B3B" }}>
+          <span style={{ color: step === 2 ? "var(--link)" : "#5F1D00" }}>
             2. Aadhaar Verification
           </span>
           <span>→</span>
-          <span style={{ color: step === 3 ? "#F4510B" : "#303B3B" }}>
+          <span style={{ color: step === 3 ? "var(--link)" : "#5F1D00" }}>
             3. Coach Profile &amp; Dashboard
           </span>
         </div>
@@ -221,8 +221,8 @@ export default function CoachRegistrationPage() {
 
         {step === 1 && (
           <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
-            <h2 style={{ margin: 0, color: "#101820" }}>Step 1 — Continue with Google</h2>
-            <p style={{ margin: 0, color: "#526060" }}>
+            <h2 style={{ margin: 0, color: "#5F1D00" }}>Step 1 — Continue with Google</h2>
+            <p style={{ margin: 0, color: "#785747" }}>
               Authenticate with Google to verify your email, prevent duplicate Coach accounts, and
               continue your onboarding.
             </p>
@@ -234,9 +234,9 @@ export default function CoachRegistrationPage() {
               onError={(msg) => setError(msg)}
             />
             {existingRedirect && (
-              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+              <div style={{ padding: 12, borderRadius: 12, background: "#FCE8DD", color: "#5F1D00" }}>
                 {existingRedirect}{" "}
-                <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
+                <Link href="/login" style={{ color: "var(--link)", fontWeight: 700 }}>
                   Go to Login
                 </Link>
               </div>
@@ -246,13 +246,13 @@ export default function CoachRegistrationPage() {
 
         {step === 2 && (
           <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
-            <h2 style={{ margin: 0, color: "#101820" }}>Step 2 — Aadhaar Verification</h2>
-            <p style={{ margin: 0, color: "#526060" }}>
+            <h2 style={{ margin: 0, color: "#5F1D00" }}>Step 2 — Aadhaar Verification</h2>
+            <p style={{ margin: 0, color: "#785747" }}>
               Google authentication is not legal identity verification. Aadhaar verification
               integration is pending authorized setup.
             </p>
             {aadhaarNotice && (
-              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+              <div style={{ padding: 12, borderRadius: 12, background: "#FCE8DD", color: "#5F1D00" }}>
                 {aadhaarNotice}
               </div>
             )}
@@ -264,7 +264,7 @@ export default function CoachRegistrationPage() {
                 type="button"
                 style={{
                   ...primaryBtnStyle,
-                  background: "#303B3B",
+                  background: "#5F1D00",
                   color: "#FFFFFF",
                 }}
                 onClick={handleSkipAadhaar}
@@ -277,7 +277,7 @@ export default function CoachRegistrationPage() {
 
         {step === 3 && (
           <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 16 }}>
-            <div style={{ fontSize: "0.85rem", color: "#526060" }}>
+            <div style={{ fontSize: "0.85rem", color: "#785747" }}>
               Google Email: <strong>{form.google_email}</strong> · Identity Status:{" "}
               <strong>{identityStatus}</strong>
             </div>
@@ -286,13 +286,13 @@ export default function CoachRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Full Name *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-full-name">Full Name *</label>
+                <input id="coach-full-name"
                   required
                   style={inputStyle}
                   value={form.full_name}
@@ -300,10 +300,10 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>
+                <label style={labelStyle} htmlFor="coach-date-of-birth-age-null-age-age-yrs">
                   Date of Birth * {age !== null ? `(Age: ${age} yrs)` : ""}
                 </label>
-                <input
+                <input id="coach-date-of-birth-age-null-age-age-yrs"
                   required
                   type="date"
                   style={inputStyle}
@@ -312,8 +312,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Gender *</label>
-                <select
+                <label style={labelStyle} htmlFor="coach-gender">Gender *</label>
+                <select id="coach-gender"
                   style={inputStyle}
                   value={form.gender}
                   onChange={(e) => setForm({ ...form, gender: e.target.value })}
@@ -324,8 +324,8 @@ export default function CoachRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Blood Group *</label>
-                <select
+                <label style={labelStyle} htmlFor="coach-blood-group">Blood Group *</label>
+                <select id="coach-blood-group"
                   style={inputStyle}
                   value={form.blood_group}
                   onChange={(e) => setForm({ ...form, blood_group: e.target.value })}
@@ -338,8 +338,8 @@ export default function CoachRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Mobile Number *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-mobile-number">Mobile Number *</label>
+                <input id="coach-mobile-number"
                   required
                   style={inputStyle}
                   value={form.mobile}
@@ -347,8 +347,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Profile Photograph</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-profile-photograph">Profile Photograph</label>
+                <input id="coach-profile-photograph"
                   type="file"
                   accept="image/*"
                   style={inputStyle}
@@ -370,8 +370,8 @@ export default function CoachRegistrationPage() {
                 {uploadedPhoto && <small>Uploaded: {uploadedPhoto.file_name}</small>}
               </div>
               <div>
-                <label style={labelStyle}>Residential Address *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-residential-address">Residential Address *</label>
+                <input id="coach-residential-address"
                   required
                   style={inputStyle}
                   value={form.address}
@@ -379,8 +379,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>City (Maharashtra) *</label>
-                <select
+                <label style={labelStyle} htmlFor="coach-city-maharashtra">City (Maharashtra) *</label>
+                <select id="coach-city-maharashtra"
                   required
                   style={inputStyle}
                   value={form.city}
@@ -395,8 +395,8 @@ export default function CoachRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>District *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-district">District *</label>
+                <input id="coach-district"
                   required
                   style={inputStyle}
                   value={form.district}
@@ -404,8 +404,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>State *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-state">State *</label>
+                <input id="coach-state"
                   required
                   style={inputStyle}
                   value={form.state}
@@ -413,8 +413,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>PIN Code *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-pin-code">PIN Code *</label>
+                <input id="coach-pin-code"
                   required
                   style={inputStyle}
                   value={form.pin_code}
@@ -427,13 +427,13 @@ export default function CoachRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Coaching Experience (Years) *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-coaching-experience-years">Coaching Experience (Years) *</label>
+                <input id="coach-coaching-experience-years"
                   required
                   type="number"
                   min={0}
@@ -446,16 +446,16 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Educational Qualifications</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-educational-qualifications">Educational Qualifications</label>
+                <input id="coach-educational-qualifications"
                   style={inputStyle}
                   value={form.coach_education}
                   onChange={(e) => setForm({ ...form, coach_education: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Specialization *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-specialization">Specialization *</label>
+                <input id="coach-specialization"
                   required
                   style={inputStyle}
                   value={form.coach_specialty}
@@ -463,8 +463,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Skate Type *</label>
-                <select
+                <label style={labelStyle} htmlFor="coach-skate-type">Skate Type *</label>
+                <select id="coach-skate-type"
                   style={inputStyle}
                   value={form.skate_type}
                   onChange={(e) =>
@@ -476,48 +476,48 @@ export default function CoachRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Previous Academy</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-previous-academy">Previous Academy</label>
+                <input id="coach-previous-academy"
                   style={inputStyle}
                   value={form.coach_prior_academy}
                   onChange={(e) => setForm({ ...form, coach_prior_academy: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Preferred Academy</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-preferred-academy">Preferred Academy</label>
+                <input id="coach-preferred-academy"
                   style={inputStyle}
                   value={form.academy_preference}
                   onChange={(e) => setForm({ ...form, academy_preference: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Sporting Achievements</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-sporting-achievements">Sporting Achievements</label>
+                <input id="coach-sporting-achievements"
                   style={inputStyle}
                   value={form.previous_achievements}
                   onChange={(e) => setForm({ ...form, previous_achievements: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Professional References</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-professional-references">Professional References</label>
+                <input id="coach-professional-references"
                   style={inputStyle}
                   value={form.coach_references}
                   onChange={(e) => setForm({ ...form, coach_references: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Coaching Certifications (Text)</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-coaching-certifications-text">Coaching Certifications (Text)</label>
+                <input id="coach-coaching-certifications-text"
                   style={inputStyle}
                   value={form.coach_certifications}
                   onChange={(e) => setForm({ ...form, coach_certifications: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Upload Supporting Documents / Certificates</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-upload-supporting-documents-certif">Upload Supporting Documents / Certificates</label>
+                <input id="coach-upload-supporting-documents-certif"
                   type="file"
                   style={inputStyle}
                   onChange={async (e) => {
@@ -545,13 +545,13 @@ export default function CoachRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Emergency Contact Name *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-emergency-contact-name">Emergency Contact Name *</label>
+                <input id="coach-emergency-contact-name"
                   required
                   style={inputStyle}
                   value={form.emergency_contact_name}
@@ -559,8 +559,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Emergency Contact Number *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-emergency-contact-number">Emergency Contact Number *</label>
+                <input id="coach-emergency-contact-number"
                   required
                   style={inputStyle}
                   value={form.emergency_contact_phone}
@@ -568,8 +568,8 @@ export default function CoachRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Create Portal Password (min 8 chars) *</label>
-                <input
+                <label style={labelStyle} htmlFor="coach-create-portal-password-min-8-chars">Create Portal Password (min 8 chars) *</label>
+                <input id="coach-create-portal-password-min-8-chars"
                   required
                   type="password"
                   minLength={8}

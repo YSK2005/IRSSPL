@@ -121,12 +121,12 @@ function SpotRegisterContent() {
     return (
       <div style={cardStyle}>
         <h2 style={{ marginTop: 0 }}>Venue QR Token Required</h2>
-        <p style={{ color: "#536060", lineHeight: 1.6 }}>
+        <p style={{ color: "#785747", lineHeight: 1.6 }}>
           On-the-spot competition QR registration is exclusively for non-IRSSPL external
           athletes and accompanying external coaches scanning an Admin-issued event QR at the
           venue (`CR-02`).
         </p>
-        <p style={{ color: "#536060", lineHeight: 1.6 }}>
+        <p style={{ color: "#785747", lineHeight: 1.6 }}>
           Existing IRSSPL members must sign in normally through the Member Login page.
         </p>
         <Link href="/login" style={{ ...primaryBtnStyle, textDecoration: "none" }}>
@@ -139,7 +139,7 @@ function SpotRegisterContent() {
   if (metaLoading) {
     return (
       <div style={cardStyle}>
-        <p style={{ margin: 0, color: "#536060" }}>Validating event QR token...</p>
+        <p style={{ margin: 0, color: "#785747" }}>Validating event QR token...</p>
       </div>
     );
   }
@@ -147,8 +147,8 @@ function SpotRegisterContent() {
   if (metaError || !meta) {
     return (
       <div style={cardStyle}>
-        <h2 style={{ marginTop: 0, color: "#F4510B" }}>Venue QR Unavailable</h2>
-        <p style={{ color: "#536060" }}>{metaError || "Unable to load venue QR details."}</p>
+        <h2 style={{ marginTop: 0, color: "#E66B35" }}>Venue QR Unavailable</h2>
+        <p style={{ color: "#785747" }}>{metaError || "Unable to load venue QR details."}</p>
         <Link href="/login" style={{ ...primaryBtnStyle, textDecoration: "none" }}>
           Member Login
         </Link>
@@ -160,31 +160,31 @@ function SpotRegisterContent() {
     return (
       <div style={cardStyle}>
         <h2 style={{ marginTop: 0 }}>External Event Accreditation Issued</h2>
-        <p style={{ color: "#536060", lineHeight: 1.6 }}>{result.message}</p>
+        <p style={{ color: "#785747", lineHeight: 1.6 }}>{result.message}</p>
         <dl
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
             gap: 14,
-            background: "#F3F0E8",
+            background: "#FCF8F5",
             padding: 16,
             borderRadius: 12,
           }}
         >
           <div>
-            <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Accreditation Code</dt>
+            <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Accreditation Code</dt>
             <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.accreditation_code}</dd>
           </div>
           <div>
-            <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Event</dt>
+            <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Event</dt>
             <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.event_code}</dd>
           </div>
           <div>
-            <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Participant Type</dt>
+            <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Participant Type</dt>
             <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>{result.participant_type}</dd>
           </div>
           <div>
-            <dt style={{ fontSize: "0.78rem", color: "#536060" }}>Annual Membership</dt>
+            <dt style={{ fontSize: "0.78rem", color: "#785747" }}>Annual Membership</dt>
             <dd style={{ margin: "4px 0 0", fontWeight: 700 }}>
               {result.grants_annual_membership ? "Yes" : "Event-Only (None)"}
             </dd>
@@ -200,8 +200,8 @@ function SpotRegisterContent() {
         style={{
           padding: "12px 14px",
           borderRadius: 12,
-          background: "#F3F0E8",
-          border: "1px solid #DDDCD5",
+          background: "#FCF8F5",
+          border: "1px solid #E7D9D0",
           marginBottom: 18,
           display: "flex",
           flexWrap: "wrap",
@@ -212,7 +212,7 @@ function SpotRegisterContent() {
       >
         <div>
           <div style={{ fontWeight: 700 }}>{meta.event_title}</div>
-          <div style={{ fontSize: "0.84rem", color: "#536060" }}>
+          <div style={{ fontSize: "0.84rem", color: "#785747" }}>
             {meta.event_code} ·{" "}
             {meta.participant_type === "EXTERNAL_ATHLETE"
               ? "External Athlete Entry"
@@ -221,7 +221,7 @@ function SpotRegisterContent() {
         </div>
         <Link
           href={meta.member_redirect_url}
-          style={{ fontSize: "0.86rem", fontWeight: 700, color: "#F4510B" }}
+          style={{ fontSize: "0.86rem", fontWeight: 700, color: "#E66B35" }}
         >
           Already an IRSSPL member? Sign in here →
         </Link>
@@ -232,7 +232,7 @@ function SpotRegisterContent() {
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#F4510B",
+            color: "#982016",
             padding: "12px 14px",
             borderRadius: 10,
             marginBottom: 18,
@@ -243,7 +243,7 @@ function SpotRegisterContent() {
           <div>{submitError}</div>
           {memberRedirectUrl && (
             <div style={{ marginTop: 8 }}>
-              <Link href={memberRedirectUrl} style={{ color: "#F4510B", fontWeight: 700 }}>
+              <Link href={memberRedirectUrl} style={{ color: "#E66B35", fontWeight: 700 }}>
                 Go to Member Login →
               </Link>
             </div>
@@ -254,7 +254,7 @@ function SpotRegisterContent() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
           gap: 16,
         }}
       >
@@ -408,7 +408,7 @@ function SpotRegisterContent() {
 export default function SpotRegisterPage() {
   return (
     <PublicRouteShell
-      eyebrow="FR-EXT / CR-02 · External-Only Venue QR"
+      eyebrow="External-Only Venue QR"
       title="On-the-Spot Competition Registration"
       subtitle="Exclusively for external non-IRSSPL participants and accompanying external coaches. Creates an event-only accreditation without annual membership."
       hideNav

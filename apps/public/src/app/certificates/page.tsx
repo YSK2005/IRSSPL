@@ -33,7 +33,7 @@ export default function PublicCertificateVerifyPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-RES · Public Achievement Authenticity"
+      eyebrow="Public Achievement Authenticity"
       title="Verify Competition Certificate"
       subtitle="Verify an IRSSPL QR certificate code to confirm medal, race placement, and active vs. revoked authenticity."
     >
@@ -58,7 +58,7 @@ export default function PublicCertificateVerifyPage() {
         </form>
 
         {error && (
-          <div style={{ ...cardStyle, background: "#fef2f2", color: "#F4510B", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#982016", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -71,7 +71,7 @@ export default function PublicCertificateVerifyPage() {
                 padding: "5px 12px",
                 borderRadius: 999,
                 background: cert.valid ? "#E6F4EA" : "#fef2f2",
-                color: cert.valid ? "#1E6B3A" : "#F4510B",
+                color: cert.valid ? "#1E6B3A" : "#E66B35",
                 fontWeight: 700,
                 fontSize: "0.84rem",
                 marginBottom: 12,
@@ -80,7 +80,7 @@ export default function PublicCertificateVerifyPage() {
               {cert.valid ? "VALID OFFICIAL CERTIFICATE" : `STATUS: ${cert.status}`}
             </div>
             <h2 style={{ margin: "0 0 8px" }}>{cert.athlete_name}</h2>
-            <div style={{ fontSize: "0.92rem", color: "#536060", display: "grid", gap: 6 }}>
+            <div style={{ fontSize: "0.92rem", color: "#785747", display: "grid", gap: 6 }}>
               <div>
                 <strong>Certificate Code:</strong> {cert.certificate_code}
               </div>
@@ -94,7 +94,7 @@ export default function PublicCertificateVerifyPage() {
                 <strong>Issued At:</strong> {cert.issued_at}
               </div>
               {cert.revoked_reason && (
-                <div style={{ color: "#F4510B" }}>
+                <div style={{ color: "#E66B35" }}>
                   <strong>Revocation Reason:</strong> {cert.revoked_reason}
                 </div>
               )}

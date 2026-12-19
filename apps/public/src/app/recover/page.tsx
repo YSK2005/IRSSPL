@@ -83,7 +83,7 @@ export default function RecoverAccountPage() {
             role="alert"
             style={{
               background: "#fef2f2",
-              color: "#F4510B",
+              color: "var(--link)",
               padding: "10px 14px",
               borderRadius: 12,
               fontSize: "0.88rem",
@@ -197,12 +197,12 @@ export default function RecoverAccountPage() {
           </form>
         )}
 
-        <div style={{ fontSize: "0.84rem", color: "#536060", textAlign: "center" }}>
-          <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
+        <div style={{ fontSize: "0.84rem", color: "#785747", textAlign: "center" }}>
+          <Link href="/login" style={{ color: "var(--link)", fontWeight: 700 }}>
             Back to Member Login
           </Link>{" "}
           ·{" "}
-          <Link href="/register/status" style={{ color: "#F4510B", fontWeight: 700 }}>
+          <Link href="/register/status" style={{ color: "var(--link)", fontWeight: 700 }}>
             Check Application Status
           </Link>
         </div>

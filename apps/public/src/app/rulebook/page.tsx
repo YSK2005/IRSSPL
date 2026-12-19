@@ -19,13 +19,13 @@ export default function PublicRulebookPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-RES · Sporting Rules & Categories"
+      eyebrow="Sporting Rules & Categories"
       title="Official IRSSPL Rulebook"
       subtitle="Versioned competition scoring rules, heat formats, and centrally managed age/skate category templates."
     >
       <div style={{ display: "grid", gap: 20 }}>
         {error && (
-          <div style={{ ...cardStyle, background: "#fef2f2", color: "#F4510B", fontWeight: 600 }}>
+          <div style={{ ...cardStyle, background: "#fef2f2", color: "#982016", fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -42,16 +42,16 @@ export default function PublicRulebookPage() {
                     <div
                       key={rb.rule_version_id}
                       style={{
-                        background: "#F3F0E8",
+                        background: "#FCF8F5",
                         padding: 14,
                         borderRadius: 12,
-                        border: "1px solid #DDDCD5",
+                        border: "1px solid #E7D9D0",
                       }}
                     >
                       <div style={{ fontWeight: 800 }}>
                         {rb.title} ({rb.version_code})
                       </div>
-                      <div style={{ fontSize: "0.86rem", color: "#536060", marginTop: 4 }}>
+                      <div style={{ fontSize: "0.86rem", color: "#785747", marginTop: 4 }}>
                         Discipline: {rb.discipline}
                         {rb.effective_at ? ` · Effective: ${rb.effective_at}` : ""}
                       </div>
@@ -65,7 +65,7 @@ export default function PublicRulebookPage() {
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, color: "#536060" }}>No published rulebooks yet.</p>
+                <p style={{ margin: 0, color: "#785747" }}>No published rulebooks yet.</p>
               )}
             </div>
 
@@ -77,7 +77,7 @@ export default function PublicRulebookPage() {
                     <div
                       key={ct.template_id}
                       style={{
-                        background: "#F3F0E8",
+                        background: "#FCF8F5",
                         padding: 12,
                         borderRadius: 10,
                         display: "flex",
@@ -89,7 +89,7 @@ export default function PublicRulebookPage() {
                       <div>
                         <strong>{ct.name}</strong> ({ct.template_code})
                       </div>
-                      <div style={{ fontSize: "0.85rem", color: "#536060", fontWeight: 600 }}>
+                      <div style={{ fontSize: "0.85rem", color: "#785747", fontWeight: 600 }}>
                         {ct.age_group} · {ct.gender} · {ct.skate_type} · {ct.default_distance_m}m ·{" "}
                         {ct.race_format}
                       </div>
@@ -97,7 +97,7 @@ export default function PublicRulebookPage() {
                   ))}
                 </div>
               ) : (
-                <p style={{ margin: 0, color: "#536060" }}>No category templates configured yet.</p>
+                <p style={{ margin: 0, color: "#785747" }}>No category templates configured yet.</p>
               )}
             </div>
           </>

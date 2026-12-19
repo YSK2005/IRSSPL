@@ -166,18 +166,18 @@ export default function ParentRegistrationPage() {
             flexWrap: "wrap",
             padding: "10px 14px",
             borderRadius: 12,
-            background: "#F3F0E8",
+            background: "#FCF8F5",
             fontSize: "0.84rem",
             fontWeight: 700,
           }}
         >
-          <span style={{ color: step === 1 ? "#F4510B" : "#303B3B" }}>1. Google OAuth</span>
+          <span style={{ color: step === 1 ? "var(--link)" : "#5F1D00" }}>1. Google OAuth</span>
           <span>→</span>
-          <span style={{ color: step === 2 ? "#F4510B" : "#303B3B" }}>
+          <span style={{ color: step === 2 ? "var(--link)" : "#5F1D00" }}>
             2. Aadhaar Verification
           </span>
           <span>→</span>
-          <span style={{ color: step === 3 ? "#F4510B" : "#303B3B" }}>
+          <span style={{ color: step === 3 ? "var(--link)" : "#5F1D00" }}>
             3. Parent Profile &amp; Add Children (&lt; 18)
           </span>
         </div>
@@ -190,11 +190,11 @@ export default function ParentRegistrationPage() {
 
         {step === 1 && (
           <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
-            <h2 style={{ margin: 0, color: "#101820" }}>Step 1 — Continue with Google</h2>
-            <p style={{ margin: 0, color: "#526060" }}>
+            <h2 style={{ margin: 0, color: "#5F1D00" }}>Step 1 — Continue with Google</h2>
+            <p style={{ margin: 0, color: "#785747" }}>
               Register as a Parent/Guardian for athletes under 18. Are you 18 or older registering
               for yourself?{" "}
-              <Link href="/register/student" style={{ color: "#F4510B", fontWeight: 700 }}>
+              <Link href="/register/student" style={{ color: "var(--link)", fontWeight: 700 }}>
                 Use 18+ Student Registration
               </Link>
               .
@@ -207,9 +207,9 @@ export default function ParentRegistrationPage() {
               onError={(msg) => setError(msg)}
             />
             {existingRedirect && (
-              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+              <div style={{ padding: 12, borderRadius: 12, background: "#FCE8DD", color: "#5F1D00" }}>
                 {existingRedirect}{" "}
-                <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
+                <Link href="/login" style={{ color: "var(--link)", fontWeight: 700 }}>
                   Go to Login
                 </Link>
               </div>
@@ -219,13 +219,13 @@ export default function ParentRegistrationPage() {
 
         {step === 2 && (
           <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
-            <h2 style={{ margin: 0, color: "#101820" }}>Step 2 — Aadhaar Verification</h2>
-            <p style={{ margin: 0, color: "#526060" }}>
+            <h2 style={{ margin: 0, color: "#5F1D00" }}>Step 2 — Aadhaar Verification</h2>
+            <p style={{ margin: 0, color: "#785747" }}>
               Google authentication is not legal identity verification. Aadhaar integration is
               pending authorized setup.
             </p>
             {aadhaarNotice && (
-              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+              <div style={{ padding: 12, borderRadius: 12, background: "#FCE8DD", color: "#5F1D00" }}>
                 {aadhaarNotice}
               </div>
             )}
@@ -235,7 +235,7 @@ export default function ParentRegistrationPage() {
               </button>
               <button
                 type="button"
-                style={{ ...primaryBtnStyle, background: "#303B3B", color: "#FFFFFF" }}
+                style={{ ...primaryBtnStyle, background: "#5F1D00", color: "#FFFFFF" }}
                 onClick={handleSkipAadhaar}
               >
                 Skip for Now
@@ -246,7 +246,7 @@ export default function ParentRegistrationPage() {
 
         {step === 3 && (
           <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 16 }}>
-            <div style={{ fontSize: "0.85rem", color: "#526060" }}>
+            <div style={{ fontSize: "0.85rem", color: "#785747" }}>
               Google Email: <strong>{form.google_email}</strong> · Identity Status:{" "}
               <strong>{identityStatus}</strong>
             </div>
@@ -254,13 +254,13 @@ export default function ParentRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Parent / Guardian Full Name *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-parent-guardian-full-name">Parent / Guardian Full Name *</label>
+                <input id="parent-parent-guardian-full-name"
                   required
                   style={inputStyle}
                   value={form.full_name}
@@ -268,10 +268,10 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>
+                <label style={labelStyle} htmlFor="parent-date-of-birth-18-required-age-null">
                   Date of Birth (18+ required) * {age !== null ? `(Age: ${age} yrs)` : ""}
                 </label>
-                <input
+                <input id="parent-date-of-birth-18-required-age-null"
                   required
                   type="date"
                   style={inputStyle}
@@ -280,8 +280,8 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Gender *</label>
-                <select
+                <label style={labelStyle} htmlFor="parent-gender">Gender *</label>
+                <select id="parent-gender"
                   style={inputStyle}
                   value={form.gender}
                   onChange={(e) => setForm({ ...form, gender: e.target.value })}
@@ -292,8 +292,8 @@ export default function ParentRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Mobile Number *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-mobile-number">Mobile Number *</label>
+                <input id="parent-mobile-number"
                   required
                   style={inputStyle}
                   value={form.mobile}
@@ -301,8 +301,8 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Profile Photograph</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-profile-photograph">Profile Photograph</label>
+                <input id="parent-profile-photograph"
                   type="file"
                   accept="image/*"
                   style={inputStyle}
@@ -324,8 +324,8 @@ export default function ParentRegistrationPage() {
                 {uploadedPhoto && <small>Uploaded: {uploadedPhoto.file_name}</small>}
               </div>
               <div>
-                <label style={labelStyle}>Residential Address *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-residential-address">Residential Address *</label>
+                <input id="parent-residential-address"
                   required
                   style={inputStyle}
                   value={form.address}
@@ -333,8 +333,8 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>City *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-city">City *</label>
+                <input id="parent-city"
                   required
                   style={inputStyle}
                   value={form.city}
@@ -342,8 +342,8 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>District *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-district">District *</label>
+                <input id="parent-district"
                   required
                   style={inputStyle}
                   value={form.district}
@@ -351,8 +351,8 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>State *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-state">State *</label>
+                <input id="parent-state"
                   required
                   style={inputStyle}
                   value={form.state}
@@ -360,8 +360,8 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>PIN Code *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-pin-code">PIN Code *</label>
+                <input id="parent-pin-code"
                   required
                   style={inputStyle}
                   value={form.pin_code}
@@ -369,8 +369,8 @@ export default function ParentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Create Portal Password (min 8 chars) *</label>
-                <input
+                <label style={labelStyle} htmlFor="parent-create-portal-password-min-8-chars">Create Portal Password (min 8 chars) *</label>
+                <input id="parent-create-portal-password-min-8-chars"
                   required
                   type="password"
                   minLength={8}

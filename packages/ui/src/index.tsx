@@ -23,6 +23,17 @@ import {
 } from "@irsspl/shared";
 
 export { IRSSPL_THEME } from "./theme";
+export { StudentAssignments } from "./student-assignments";
+export { StudentSafety } from "./student-safety";
+export { StudentTraining } from "./student-training";
+export { StudentPerformance } from "./student-performance";
+import "./student-ledger.css";
+import "./student-privacy.css";
+export { StudentCompetitions } from "./student-competitions";
+export { StudentSupport, StudentSupport as MemberSupportInbox } from "./student-support";
+export { StudentSecurity, StudentSecurity as MemberSecurityPanel } from "./student-security";
+import { SkatePrint } from "./skate-print";
+import { ArrowLeft, ArrowRight, ChevronRight, Eye, EyeOff, Home, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 export type ThemeMode = "light" | "dark";
 export type LocaleCode = "en" | "hi" | "mr";
 
@@ -56,10 +67,10 @@ export interface IrssplBrandLogoProps {
 }
 
 export function IrssplBrandLogo({ width = 260, variant = "light" }: IrssplBrandLogoProps) {
-  const accent = "#F4510B";
-  const secondary = variant === "dark" ? "#F3F0E8" : "#303B3B";
-  const wheelCore = variant === "dark" ? "#FFFFFF" : "#F3F0E8";
-  const hubDot = "#303B3B";
+  const accent = "#E66B35";
+  const secondary = variant === "dark" ? "#FCF8F5" : "#5F1D00";
+  const wheelCore = variant === "dark" ? "#FFFFFF" : "#FCF8F5";
+  const hubDot = "#5F1D00";
   return (
     <svg
       style={{ width, maxWidth: "100%", height: "auto", display: "block" }}
@@ -308,295 +319,159 @@ export function PortalShell({
       : []),
   ];
 
+  const menu = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const active = navItems?.find(item => item.key === activeNavKey);
+  function closeMenu() {
+    setMobileNavOpen(false);
+    menu.current?.focus();
+  }
   return (
-    <div
-      className="irsspl-portal-shell"
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexWrap: "nowrap",
-        backgroundColor: "#F3F0E8",
-        color: "#303B3B",
-        fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif",
-      }}
-    >
-      {/* Mobile Sticky Portal Top Bar */}
+    <div className="irsspl-portal-shell" data-collapsed={sidebarCollapsed} data-portal={portalScope}
+      onKeyDown={e => { if (e.key === "Escape" && mobileNavOpen) closeMenu(); }}>
+      <a href="#portal-content" className="league-skip">Skip to content</a>
       <div className="irsspl-portal-mobile-header">
-        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <IrssplBrandLogo width={108} variant="dark" />
-          <div style={{ fontSize: "0.85rem", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {portalName}
-          </div>
-        </div>
-        <button
-          type="button"
-          aria-expanded={mobileNavOpen}
-          aria-label="Toggle portal navigation"
-          onClick={() => setMobileNavOpen((prev) => !prev)}
-          style={{
-            minHeight: 36,
-            padding: "6px 14px",
-            borderRadius: 9999,
-            border: "1px solid #465454",
-            backgroundColor: mobileNavOpen ? "#F4510B" : "#202929",
-            color: mobileNavOpen ? "#000000" : "#FFFFFF",
-            fontSize: "0.8rem",
-            fontWeight: 700,
-            cursor: "pointer",
-            flexShrink: 0,
-          }}
-        >
-          {mobileNavOpen ? "Close" : "Menu"}
+        <a href={getPortalUrl("public") || "/"}><IrssplBrandLogo width={136} variant="dark" /></a>
+        <button type="button" ref={menu} aria-expanded={mobileNavOpen} aria-controls="portal-menu"
+          onClick={() => setMobileNavOpen(v => !v)}>
+          {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}{mobileNavOpen ? "Close" : "Menu"}
         </button>
       </div>
-
-      {/* Left Sidebar (Midnight Slate Gradient + Racing Stripes) */}
-      <aside
-        className="irsspl-portal-sidebar"
-        data-mobile-open={mobileNavOpen ? "true" : "false"}
-        aria-label="IRSSPL ecosystem navigation"
-        style={{
-          position: "relative",
-          overflow: "hidden",
-          flex: sidebarCollapsed ? "0 0 80px" : "0 0 264px",
-          width: sidebarCollapsed ? 80 : 264,
-          minHeight: "100vh",
-          boxSizing: "border-box",
-          background: "linear-gradient(145deg, #303B3B 0%, #14282E 100%)",
-          borderRight: "1px solid rgba(255, 255, 255, 0.08)",
-          padding: sidebarCollapsed ? "18px 10px 44px" : "18px 14px 44px",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          gap: 18,
-          color: "#FFFFFF",
-          transition: "width 200ms ease, flex-basis 200ms ease",
-        }}
-      >
-        <div style={{ display: "grid", gap: 14, position: "relative", zIndex: 1 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: sidebarCollapsed ? "center" : "space-between",
-              gap: 8,
-              padding: "4px 4px 14px",
-              borderBottom: "1px solid rgba(255, 255, 255, 0.12)",
-            }}
-          >
-            {!sidebarCollapsed && <IrssplBrandLogo width={176} variant="dark" />}
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed((c) => !c)}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 8,
-                border: "1px solid rgba(255, 255, 255, 0.18)",
-                background: "rgba(255, 255, 255, 0.06)",
-                color: "#F3F0E8",
-                fontSize: "0.78rem",
-                fontWeight: 700,
-                cursor: "pointer",
-                flexShrink: 0,
-              }}
-            >
-              {sidebarCollapsed ? "»" : "«"}
-            </button>
-          </div>
-
-          <nav style={{ display: "grid", gap: 5 }}>
-            {navItems && navItems.length > 0
-              ? navItems.map((item) => {
-                const isActive = item.key === activeNavKey;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    title={sidebarCollapsed ? item.label : undefined}
-                    className={isActive ? "irsspl-sidebar-active" : "irsspl-sidebar-item"}
-                    onClick={() => {
-                      onSelectNav?.(item.key);
-                      setMobileNavOpen(false);
-                    }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: sidebarCollapsed ? "center" : "flex-start",
-                      gap: 11,
-                      width: "100%",
-                      minHeight: 42,
-                      textAlign: "left",
-                      padding: sidebarCollapsed ? "9px" : "9px 13px",
-                      borderRadius: 13,
-                      border: "none",
-                      backgroundColor: "transparent",
-                      color: "#FFFFFF",
-                      fontFamily: "'Inter', sans-serif",
-                      fontSize: "0.875rem",
-                      fontWeight: isActive ? 700 : 500,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <SidebarOutlineIcon navKey={item.key} />
-                    {!sidebarCollapsed && <span style={{ minWidth: 0 }}>{item.label}</span>}
-                  </button>
-                );
-              })
-              : portalLinks.map((pl) => {
-                const isActive = pl.scope !== undefined && pl.scope === portalScope;
-                return (
-                  <a
-                    key={pl.label}
-                    href={pl.href}
-                    title={sidebarCollapsed ? pl.label : undefined}
-                    className={isActive ? "irsspl-sidebar-active" : "irsspl-sidebar-item"}
-                    onClick={() => setMobileNavOpen(false)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: sidebarCollapsed ? "center" : "flex-start",
-                      gap: 11,
-                      minHeight: 42,
-                      padding: sidebarCollapsed ? "9px" : "9px 13px",
-                      borderRadius: 13,
-                      border: "none",
-                      backgroundColor: "transparent",
-                      color: "#FFFFFF",
-                      textDecoration: "none",
-                      fontFamily: "'Inter', sans-serif",
-                      fontSize: "0.875rem",
-                      fontWeight: isActive ? 700 : 500,
-                    }}
-                  >
-                    <SidebarOutlineIcon navKey={pl.label} />
-                    {!sidebarCollapsed && <span>{pl.label}</span>}
-                  </a>
-                );
-              })}
-          </nav>
+      <aside id="portal-menu" className="irsspl-portal-sidebar" data-mobile-open={mobileNavOpen} aria-label={portalName}>
+        <div className="portal-brand">
+          <a href={getPortalUrl("public") || "/"}><IrssplBrandLogo width={166} variant="dark" /></a>
+          <button onClick={() => setSidebarCollapsed(v => !v)} type="button"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed}>
+            {sidebarCollapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+          </button>
         </div>
-
-        {/* Pinned Bottom User Profile Card */}
-        <div
-          style={{
-            position: "relative",
-            zIndex: 1,
-            borderTop: "1px solid rgba(255, 255, 255, 0.12)",
-            paddingTop: 14,
-            display: "grid",
-            gap: 10,
-          }}
-        >
-          {!sidebarCollapsed && (
-            <div
-              style={{
-                padding: "12px 14px",
-                borderRadius: 14,
-                backgroundColor: "rgba(255, 255, 255, 0.06)",
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                color: "#FFFFFF",
-                display: "grid",
-                gap: 4,
-              }}
-            >
-              <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "#FFFFFF" }}>
-                {userName || portalName}
-              </div>
-              <div
-                style={{
-                  fontSize: "0.74rem",
-                  fontFamily: "monospace",
-                  color: "#C5CECA",
-                }}
-              >
-                {roleLabel}
-              </div>
-            </div>
-          )}
+        <nav aria-label="Portal navigation">
+          {navItems?.length ? navItems.map(item => (
+            <button type="button" key={item.key} title={item.label}
+              aria-current={item.key === activeNavKey ? "page" : undefined}
+              onClick={() => {
+                onSelectNav?.(item.key);
+                setMobileNavOpen(false);
+                main.current?.focus({ preventScroll: true });
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }}>
+              <SidebarOutlineIcon navKey={item.key} /><span>{item.label}</span>
+            </button>
+          )) : portalLinks.map(item => (
+            <a key={item.label} href={item.href} title={item.label}
+              aria-current={item.scope && item.scope === portalScope ? "page" : undefined}>
+              <SidebarOutlineIcon navKey={item.label} /><span>{item.label}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="portal-account">
+          <div><strong>{userName || portalName}</strong><small>{roleLabel}</small></div>
           {actionSlot}
         </div>
-
-        {/* Subtle bottom orange & ivory racing stripes */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 264 72"
-          preserveAspectRatio="none"
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: "100%",
-            height: 64,
-            pointerEvents: "none",
-            zIndex: 0,
-          }}
-        >
-          <polygon points="0,72 170,72 264,18 264,34 198,72 0,72" fill="#F3F0E8" opacity="0.88" />
-          <polygon points="0,72 198,72 264,34 264,72" fill="#F4510B" />
-        </svg>
       </aside>
-
-      {/* Main Content Workspace */}
-      <main
-        style={{
-          position: "relative",
-          flex: "1 1 600px",
-          minWidth: 0,
-          padding: "24px 28px 48px",
-          boxSizing: "border-box",
-          display: "grid",
-          alignContent: "start",
-          gap: 18,
-          overflowX: "auto",
-        }}
-      >
-        {/* Subtle top-right orange racing accent */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 560 120"
-          preserveAspectRatio="none"
-          style={{
-            position: "absolute",
-            top: 0,
-            right: 0,
-            width: "min(520px, 55%)",
-            height: 110,
-            pointerEvents: "none",
-            zIndex: 0,
-          }}
-        >
-          <polygon points="180,0 560,0 560,120 430,0" fill="#F4510B" opacity="0.16" />
-          <polygon points="320,0 560,0 480,76" fill="#FF6D00" opacity="0.88" />
-          <polygon points="240,0 310,0 385,48 340,48" fill="#E2E5E7" opacity="0.65" />
-        </svg>
-
-        {activeNavKey === "overview" ? (
-          <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
-        ) : (
-          <section
-            className="irsspl-card-clean"
-            style={{
-              position: "relative",
-              zIndex: 1,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E2E5E7",
-              borderRadius: 20,
-              padding: "24px",
-              boxShadow: "0 4px 12px rgba(16, 24, 32, 0.05), 0 12px 28px rgba(16, 24, 32, 0.06)",
-              overflowX: "auto",
-            }}
-          >
-            {children}
-          </section>
-        )}
+      <main ref={main} id="portal-content" tabIndex={-1} aria-label={active?.label || subtitle}>
+        <div className="portal-crumb"><span>{portalName.replace(/^IRSSPL /,"")}</span>
+          {active && <><ChevronRight size={15}/><strong>{active.label}</strong></>}
+          <a href={getPortalUrl("public") || "/"}><Home size={16}/> <span>League home</span></a>
+        </div>
+        <div className={activeNavKey === "overview" ? "portal-work" : "portal-work irsspl-card-clean"}>{children}</div>
       </main>
     </div>
   );
 }
+
+interface SignInProps {
+  portal?: string;
+  subtitle: string;
+  userCode: string;
+  password: string;
+  code: string;
+  mfa: boolean;
+  busy: boolean;
+  error: string | null;
+  setUserCode: (value: string) => void;
+  setPassword: (value: string) => void;
+  setCode: (value: string) => void;
+  onSubmit: (event: FormEvent) => void;
+  onBack: () => void;
+  children?: ReactNode;
+}
+
+export function LeagueSignIn({
+  portal, subtitle, userCode, password, code, mfa, busy, error,
+  setUserCode, setPassword, setCode, onSubmit, onBack, children,
+}: SignInProps) {
+  const [show, setShow] = useState(false);
+  const home = getPortalUrl("public");
+  const codeRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (mfa) codeRef.current?.focus(); }, [mfa]);
+  return (
+    <main className="league-auth">
+      <div className="auth-art league-track">
+        <a href={home || "/"} aria-label="IRSSPL home" className="league-brand"><IrssplBrandLogo width={184} variant="dark" /></a>
+        <div className="auth-poster" aria-hidden="true">
+          <div>It begins<br/>with a <em>roll.</em></div>
+          <SkatePrint />
+        </div>
+        <span className="league-kicker">Speed · Skill · Community</span>
+      </div>
+      <div className="auth-content">
+        <div className="auth-panel">
+          <span className="league-kicker">{portal || "IRSSPL members"}</span>
+          <h1>{mfa ? "Verify your sign-in" : "Sign in"}</h1>
+          <p id="login-help">{mfa ? "Enter the six-digit code from your authenticator app." : subtitle}</p>
+          {error && <p role="alert">{error}</p>}
+          <form onSubmit={onSubmit} aria-describedby="login-help" aria-busy={busy}>
+            {mfa ? (
+              <label>Verification code
+                <input ref={codeRef} type="text" name="code" autoComplete="one-time-code" inputMode="numeric"
+                  pattern="[0-9]{6}" maxLength={6} required value={code} placeholder="000000"
+                  onChange={e => setCode(e.target.value.replace(/\D/g, ""))} />
+              </label>
+            ) : <>
+              <label>User ID or email
+                <input name="username" autoComplete="username" autoCapitalize="none" required value={userCode}
+                  onChange={e => setUserCode(e.target.value)} placeholder="Enter your ID or email" />
+              </label>
+              <div>
+                <div className="auth-between">
+                  <label htmlFor="irsspl-login-password">Password</label>
+                  {children && <a href={home + "/recover"}>Forgot password?</a>}
+                </div>
+                <div className="auth-password">
+                  <input id="irsspl-login-password" autoComplete="current-password" name="password" required
+                    type={show ? "text" : "password"} value={password} placeholder="Enter your password"
+                    onChange={e => setPassword(e.target.value)} />
+                  <button type="button" aria-label={show ? "Hide password" : "Show password"}
+                    aria-pressed={show} onClick={() => setShow(s => !s)}>
+                    {show ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+              </div>
+            </>}
+            <button className="league-cta" type="submit" disabled={busy}>
+              {busy ? (mfa ? "Verifying…" : "Signing in…") : (mfa ? "Verify code" : "Sign in")} <ArrowRight size={18} />
+            </button>
+          </form>
+          {mfa ? <button className="auth-back" disabled={busy} type="button" onClick={onBack}>Back to sign in</button>
+            : children && <>
+              <div className="auth-divider">or</div>
+              {children}
+              <div className="auth-links">
+                <span>New to IRSSPL? <a href={home + "/register"}>Create an account</a></span>
+                <a href={home + "/register/status"}>Track application</a>
+              </div>
+            </>}
+          <div className="auth-between auth-foot">
+            <a href={home || "/"}><ArrowLeft size={15} /> Back to home</a>
+            <a href={home + "/support"}>Get help</a>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 
 export interface GoogleVerifiedIdentity {
   email: string;
@@ -776,9 +651,9 @@ export function GoogleSignInControl({
               gap: 10,
               padding: "10px 18px",
               borderRadius: 9999,
-              border: "1.5px solid #F4510B",
+              border: "1.5px solid #E66B35",
               background: "#FFFFFF",
-              color: "#303B3B",
+              color: "#5F1D00",
               fontWeight: 700,
               fontSize: "0.9rem",
               cursor: "pointer",
@@ -790,7 +665,7 @@ export function GoogleSignInControl({
                 width: 20,
                 height: 20,
                 borderRadius: "50%",
-                background: "#F4510B", color: "#000000",
+                background: "#E66B35", color: "#000000",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -809,12 +684,12 @@ export function GoogleSignInControl({
                 padding: 12,
                 borderRadius: 12,
                 background: "#FAF5EC",
-                border: "1px solid #DDDCD5",
+                border: "1px solid #E7D9D0",
                 display: "grid",
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: "0.78rem", color: "#536060", fontWeight: 600 }}>
+              <div style={{ fontSize: "0.78rem", color: "#785747", fontWeight: 600 }}>
                 Google OAuth Verification {verifiedEmail ? `(Current: ${verifiedEmail})` : ""}
               </div>
               <input
@@ -831,9 +706,9 @@ export function GoogleSignInControl({
                 style={{
                   padding: "8px 12px",
                   borderRadius: 10,
-                  border: "1px solid #DDDCD5",
+                  border: "1px solid #E7D9D0",
                   background: "#FFFFFF",
-                  color: "#303B3B",
+                  color: "#5F1D00",
                   fontSize: "0.88rem",
                 }}
               />
@@ -846,9 +721,9 @@ export function GoogleSignInControl({
                   style={{
                     padding: "8px 12px",
                     borderRadius: 10,
-                    border: "1px solid #DDDCD5",
+                    border: "1px solid #E7D9D0",
                     background: "#FFFFFF",
-                    color: "#303B3B",
+                    color: "#5F1D00",
                     fontSize: "0.88rem",
                   }}
                 />
@@ -862,7 +737,7 @@ export function GoogleSignInControl({
                     padding: "8px 14px",
                     borderRadius: 9999,
                     border: "none",
-                    background: "#F4510B", color: "#000000",
+                    background: "#E66B35", color: "#000000",
                     fontWeight: 700,
                     fontSize: "0.82rem",
                     cursor: "pointer",
@@ -876,9 +751,9 @@ export function GoogleSignInControl({
                   style={{
                     padding: "8px 12px",
                     borderRadius: 9999,
-                    border: "1px solid #DDDCD5",
+                    border: "1px solid #E7D9D0",
                     background: "transparent",
-                    color: "#B73700",
+                    color: "#5F1D00",
                     fontWeight: 600,
                     fontSize: "0.82rem",
                     cursor: "pointer",
@@ -1051,284 +926,20 @@ export function ProtectedPortalGate({
   };
 
   if (checking) {
-    return (
-      <PortalShell
-        portalName={portalName}
-        roleLabel={roleLabel}
-        portalScope={expectedRole}
-        subtitle="Verifying session..."
-      >
-        <p style={{ margin: 0 }}>Checking authentication status...</p>
-      </PortalShell>
-    );
+    return <main className="league-loading" role="status">Checking your session…</main>;
   }
-
   if (!user || !token) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-          fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif",
-        }}
-      >
-        {/* Left Half: Centered IRSSPL Logo on ESPN Light Neutral Grid */}
-        <div
-          style={{
-            backgroundColor: "#ffffff",
-            backgroundImage:
-              "linear-gradient(to right, #DDDCD5 1px, transparent 1px), linear-gradient(to bottom, #DDDCD5 1px, transparent 1px)",
-            backgroundSize: "72px 72px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "48px 32px",
-            gap: 18,
-          }}
-        >
-          <IrssplBrandLogo width={340} />
-          <div
-            style={{
-              fontFamily: "'Plus Jakarta Sans', 'Benton Sans', sans-serif",
-              fontSize: "0.82rem",
-              fontWeight: 700,
-              letterSpacing: "0.06em",
-              textTransform: "uppercase",
-              color: "#303B3B",
-              textAlign: "center",
-            }}
-          >
-            {portalName} · {roleLabel}
-          </div>
-        </div>
-
-        {/* Right Half: ESPN Light Dark Brand Bar with Crisp White Sign-In Card */}
-        <div
-          style={{
-            position: "relative",
-            overflow: "hidden",
-            backgroundColor: "#303B3B",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "48px 24px",
-          }}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 320 320"
-            style={{
-              position: "absolute",
-              right: -70,
-              bottom: -70,
-              width: 300,
-              height: 300,
-              pointerEvents: "none",
-              opacity: 0.28,
-            }}
-          >
-            <circle cx="180" cy="180" r="110" fill="none" stroke="#F4510B" strokeWidth="1.5" />
-            <circle cx="180" cy="180" r="145" fill="none" stroke="#F4510B" strokeWidth="1.5" />
-          </svg>
-
-          <div
-            style={{
-              position: "relative",
-              zIndex: 1,
-              width: "100%",
-              maxWidth: 400,
-              backgroundColor: "#ffffff",
-              border: "1px solid #DDDCD5",
-              borderRadius: 8,
-              padding: "28px 24px",
-              color: "#536060",
-            }}
-          >
-            <h1
-              style={{
-                margin: "0 0 6px",
-                fontFamily: "'Barlow Condensed', 'Plus Jakarta Sans', sans-serif",
-                fontSize: "2rem",
-                fontWeight: 900,
-                lineHeight: 1.05,
-                color: "#303B3B",
-              }}
-            >
-              Hello!
-            </h1>
-            <p style={{ margin: "0 0 20px", fontSize: "0.9rem", color: "#536060" }}>
-              {subtitle}
-            </p>
-
-            {error && (
-              <div
-                role="alert"
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: 8,
-                  backgroundColor: "#fef2f2",
-                  border: "1px solid #fecaca",
-                  color: "#B73700",
-                  marginBottom: 16,
-                  fontSize: "0.86rem",
-                  fontWeight: 600,
-                }}
-              >
-                {error}
-              </div>
-            )}
-
-            {pendingMfaToken ? (
-              <form onSubmit={handleMfa} style={{ display: "grid", gap: 12 }}>
-                <input
-                  type="text"
-                  required
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="6-digit Authenticator Code (MFA)"
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "10px 14px",
-                    borderRadius: 9999,
-                    border: "1px solid #DDDCD5",
-                    background: "#ffffff",
-                    color: "#536060",
-                    fontSize: "0.88rem",
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  style={{
-                    width: "100%",
-                    height: 36,
-                    padding: "0 18px",
-                    borderRadius: 9999,
-                    border: "none",
-                    background: "#F4510B", color: "#000000",
-                    fontWeight: 700,
-                    fontSize: "0.86rem",
-                    cursor: "pointer",
-                  }}
-                >
-                  {submitting ? "Verifying..." : "Verify MFA"}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleLogin} style={{ display: "grid", gap: 12 }}>
-                <input
-                  type="text"
-                  required
-                  value={userCode}
-                  onChange={(e) => setUserCode(e.target.value)}
-                  placeholder={
-                    expectedRole === "SUPER_ADMIN"
-                      ? "User ID or Email (e.g. IRSSPL-SA-000001)"
-                      : expectedRole === "ADMIN"
-                        ? "User ID or Email (e.g. IRSSPL-AD-000002)"
-                        : "User ID or Email (e.g. IRSSPL-ST-000001)"
-                  }
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "10px 14px",
-                    borderRadius: 9999,
-                    border: "1px solid #DDDCD5",
-                    background: "#ffffff",
-                    color: "#536060",
-                    fontSize: "0.88rem",
-                  }}
-                />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "10px 14px",
-                    borderRadius: 9999,
-                    border: "1px solid #DDDCD5",
-                    background: "#ffffff",
-                    color: "#536060",
-                    fontSize: "0.88rem",
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  style={{
-                    width: "100%",
-                    height: 36,
-                    padding: "0 18px",
-                    borderRadius: 9999,
-                    border: "none",
-                    background: "#F4510B", color: "#000000",
-                    fontWeight: 700,
-                    fontSize: "0.86rem",
-                    cursor: "pointer",
-                    marginTop: 4,
-                  }}
-                >
-                  {submitting ? "Signing in..." : "Login"}
-                </button>
-                {(expectedRole === "STUDENT" || expectedRole === "COACH") && (
-                  <div
-                    style={{
-                      borderTop: "1px solid #DDDCD5",
-                      paddingTop: 12,
-                      marginTop: 4,
-                      display: "grid",
-                      gap: 10,
-                    }}
-                  >
-                    <GoogleSignInControl
-                      mode="login"
-                      roleCode={expectedRole}
-                      buttonLabel="Continue with Google"
-                      onSuccessLogin={(res) => {
-                        void handleGoogleLoginResult(res);
-                      }}
-                      onError={(msg) => setError(msg)}
-                    />
-                    <div style={{ fontSize: "0.82rem", color: "#536060", textAlign: "center", display: "grid", gap: 4 }}>
-                      <div>
-                        Need an account?{" "}
-                        <a
-                          href={`${getPortalUrl("public")}/register/${expectedRole.toLowerCase()}`}
-                          style={{ color: "#B73700", fontWeight: 700 }}
-                        >
-                          Register as {expectedRole === "STUDENT" ? "Student" : "Coach"}
-                        </a>
-                      </div>
-                      <div>
-                        <a
-                          href={`${getPortalUrl("public")}/recover`}
-                          style={{ color: "#B73700", fontWeight: 700 }}
-                        >
-                          Forgot Password?
-                        </a>{" "}
-                        ·{" "}
-                        <a
-                          href={`${getPortalUrl("public")}/register/status`}
-                          style={{ color: "#B73700", fontWeight: 700 }}
-                        >
-                          Application Status
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </form>
-            )}
-          </div>
-        </div>
-      </div>
+      <LeagueSignIn portal={portalName} subtitle={subtitle} userCode={userCode} password={password}
+        code={mfaCode} mfa={Boolean(pendingMfaToken)} busy={submitting} error={error}
+        setUserCode={setUserCode} setPassword={setPassword} setCode={setMfaCode}
+        onSubmit={pendingMfaToken ? handleMfa : handleLogin}
+        onBack={() => { setPendingMfaToken(null); setMfaCode(""); setError(null); }}>
+        {(expectedRole === "STUDENT" || expectedRole === "COACH") && (
+          <GoogleSignInControl mode="login" roleCode={expectedRole}
+            buttonLabel="Continue with Google" onSuccessLogin={handleGoogleLoginResult} onError={setError} />
+        )}
+      </LeagueSignIn>
     );
   }
 
@@ -1348,26 +959,7 @@ export function ProtectedPortalGate({
       navItems={resolvedNavItems}
       activeNavKey={effectiveNavKey}
       onSelectNav={setActiveNavKey}
-      actionSlot={
-        <button
-          type="button"
-          onClick={handleLogout}
-          style={{
-            width: "100%",
-            height: 32,
-            padding: "0 18px",
-            borderRadius: 9999,
-            border: "1px solid #DDDCD5",
-            background: "#ffffff",
-            color: "#303B3B",
-            fontWeight: 700,
-            fontSize: "0.82rem",
-            cursor: "pointer",
-          }}
-        >
-          Sign out
-        </button>
-      }
+      actionSlot={<button type="button" onClick={handleLogout}>Sign out</button>}
     >
       {children(user, token, effectiveNavKey, setActiveNavKey)}
     </PortalShell>
@@ -1408,7 +1000,7 @@ export function QrMatrixSvg({
         display: "block",
         background: bg,
         borderRadius: 10,
-        border: "1px solid #DDDCD5",
+        border: "1px solid #E7D9D0",
       }}
     >
       <rect x={-2} y={-2} width={moduleCount + 4} height={moduleCount + 4} fill={bg} />
@@ -1482,7 +1074,7 @@ export function DigitalIdCardView({
     <div style={{ display: "grid", gap: 14 }}>
       <div
         style={{
-          background: "#303B3B", color: "#FFFFFF",
+          background: "#5F1D00", color: "#FFFFFF",
           padding: 22,
           borderRadius: 18,
           border: "2px solid #000000",
@@ -1523,7 +1115,7 @@ export function DigitalIdCardView({
           {card.revoked_at && (
             <div
               style={{
-                background: "#F4510B",
+                background: "#E66B35",
                 padding: "6px 10px",
                 borderRadius: 8,
                 fontSize: "0.82rem",
@@ -1538,7 +1130,7 @@ export function DigitalIdCardView({
 
         <div
           style={{
-            background: "#F3F0E8",
+            background: "#FCF8F5",
             padding: 10,
             borderRadius: 12,
             display: "grid",
@@ -1553,7 +1145,7 @@ export function DigitalIdCardView({
             fg="#000000"
             label={`Signed verification QR for ${card.user_code}`}
           />
-          <span style={{ fontSize: "0.68rem", color: "#303B3B", fontFamily: "monospace" }}>
+          <span style={{ fontSize: "0.68rem", color: "#5F1D00", fontFamily: "monospace" }}>
             {card.qr_signature ? `SIG:${card.qr_signature.slice(0, 12)}` : "UNSIGNED"}
           </span>
         </div>
@@ -1566,12 +1158,12 @@ export function DigitalIdCardView({
           alignItems: "center",
           flexWrap: "wrap",
           gap: 10,
-          background: "#F3F0E8",
+          background: "#FCF8F5",
           padding: "12px 16px",
           borderRadius: 12,
         }}
       >
-        <div style={{ fontSize: "0.82rem", color: "#536060", maxWidth: 620 }}>
+        <div style={{ fontSize: "0.82rem", color: "#785747", maxWidth: 620 }}>
           <div>
             <strong>Last Synced:</strong> {card.last_synced_at || "Not yet synced"}
             {card.verify_url ? (
@@ -1594,7 +1186,7 @@ export function DigitalIdCardView({
                 padding: "8px 14px",
                 borderRadius: 999,
                 border: "none",
-                background: "#F4510B", color: "#000000",
+                background: "#E66B35", color: "#000000",
                 fontWeight: 700,
                 fontSize: "0.82rem",
                 cursor: "pointer",
@@ -1609,9 +1201,9 @@ export function DigitalIdCardView({
               style={{
                 padding: "8px 14px",
                 borderRadius: 999,
-                border: "1.5px solid #F4510B",
-                background: "#F3F0E8",
-                color: "#B73700",
+                border: "1.5px solid #E66B35",
+                background: "#FCF8F5",
+                color: "#5F1D00",
                 fontWeight: 700,
                 fontSize: "0.82rem",
                 cursor: "pointer",
@@ -1630,9 +1222,9 @@ const panelInputStyle: React.CSSProperties = {
   width: "100%",
   padding: "9px 11px",
   borderRadius: 10,
-  border: "1px solid #DDDCD5",
-  background: "#F3F0E8",
-  color: "#303B3B",
+  border: "1px solid #E7D9D0",
+  background: "#FCF8F5",
+  color: "#5F1D00",
   fontSize: "0.88rem",
   boxSizing: "border-box",
 };
@@ -1641,7 +1233,7 @@ const panelBtnStyle: React.CSSProperties = {
   padding: "9px 15px",
   borderRadius: 999,
   border: "none",
-  background: "#F4510B", color: "#000000",
+  background: "#E66B35", color: "#000000",
   fontWeight: 700,
   fontSize: "0.84rem",
   cursor: "pointer",
@@ -1662,9 +1254,9 @@ export function PerformanceTrendChart({
         style={{
           padding: 16,
           borderRadius: 14,
-          background: "#F3F0E8",
-          border: "1px dashed #DDDCD5",
-          color: "#536060",
+          background: "#FCF8F5",
+          border: "1px dashed #E7D9D0",
+          color: "#785747",
           fontSize: "0.86rem",
         }}
       >
@@ -1678,15 +1270,15 @@ export function PerformanceTrendChart({
       style={{
         padding: 16,
         borderRadius: 14,
-        background: "#F3F0E8",
-        border: "1px solid #DDDCD5",
+        background: "#FCF8F5",
+        border: "1px solid #E7D9D0",
         display: "grid",
         gap: 12,
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <strong style={{ color: "#303B3B" }}>{title}</strong>
-        <span style={{ fontSize: "0.78rem", color: "#536060" }}>
+        <strong style={{ color: "#5F1D00" }}>{title}</strong>
+        <span style={{ fontSize: "0.78rem", color: "#785747" }}>
           Latest {points.length} entries ({unit})
         </span>
       </div>
@@ -1715,7 +1307,7 @@ export function PerformanceTrendChart({
                 gap: 4,
               }}
             >
-              <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#B73700" }}>
+              <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#5F1D00" }}>
                 {pt.value}
               </span>
               <div
@@ -1724,13 +1316,13 @@ export function PerformanceTrendChart({
                   maxWidth: 38,
                   height: `${pct}%`,
                   borderRadius: "8px 8px 3px 3px",
-                  background: "linear-gradient(180deg, #F4510B 0%, #303B3B 100%)",
+                  background: "linear-gradient(180deg, #E66B35 0%, #5F1D00 100%)",
                 }}
               />
               <span
                 style={{
                   fontSize: "0.68rem",
-                  color: "#536060",
+                  color: "#785747",
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -1800,7 +1392,7 @@ export function AccountSecurityPanel({
           role="alert"
           style={{
             background: "#fef2f2",
-            color: "#B73700",
+            color: "#5F1D00",
             padding: "10px 14px",
             borderRadius: 12,
             fontSize: "0.86rem",
@@ -1838,7 +1430,7 @@ export function AccountSecurityPanel({
             gap: 10,
             padding: 16,
             borderRadius: 14,
-            background: "#F3F0E8",
+            background: "#FCF8F5",
           }}
         >
           <input
@@ -1878,7 +1470,7 @@ export function AccountSecurityPanel({
           style={{
             padding: 16,
             borderRadius: 14,
-            background: "#F3F0E8",
+            background: "#FCF8F5",
             display: "grid",
             gap: 10,
           }}
@@ -1886,7 +1478,7 @@ export function AccountSecurityPanel({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <div>
               <strong>Optional Two-Factor Authentication (TOTP)</strong>
-              <div style={{ fontSize: "0.82rem", color: "#536060" }}>
+              <div style={{ fontSize: "0.82rem", color: "#785747" }}>
                 Status: <strong>{mfaEnabled ? "Enabled" : "Disabled"}</strong>
               </div>
             </div>
@@ -1951,10 +1543,10 @@ export function AccountSecurityPanel({
               }}
               style={{ display: "grid", gap: 8, paddingTop: 6 }}
             >
-              <div style={{ fontSize: "0.82rem", color: "#303B3B" }}>
+              <div style={{ fontSize: "0.82rem", color: "#5F1D00" }}>
                 Authenticator Secret: <code>{enrollSecret.secret}</code>
               </div>
-              <div style={{ fontSize: "0.75rem", color: "#536060", wordBreak: "break-all" }}>
+              <div style={{ fontSize: "0.75rem", color: "#785747", wordBreak: "break-all" }}>
                 URI: <code>{enrollSecret.provisioning_uri}</code>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -1981,9 +1573,9 @@ export function AccountSecurityPanel({
             type="button"
             style={{
               ...panelBtnStyle,
-              background: "#F3F0E8",
-              color: "#B73700",
-              border: "1px solid #DDDCD5",
+              background: "#FCF8F5",
+              color: "#5F1D00",
+              border: "1px solid #E7D9D0",
             }}
             onClick={() => {
               void logoutAllSessions(token)
@@ -1995,7 +1587,7 @@ export function AccountSecurityPanel({
           </button>
         </div>
         {loadingSess ? (
-          <div style={{ fontSize: "0.84rem", color: "#536060" }}>Loading sessions...</div>
+          <div style={{ fontSize: "0.84rem", color: "#785747" }}>Loading sessions...</div>
         ) : (
           sessions.map((s) => (
             <div
@@ -2003,7 +1595,7 @@ export function AccountSecurityPanel({
               style={{
                 padding: "10px 14px",
                 borderRadius: 12,
-                background: "#F3F0E8",
+                background: "#FCF8F5",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
@@ -2121,7 +1713,7 @@ export function SupportTicketPanel({
             gap: 10,
             padding: 16,
             borderRadius: 14,
-            background: "#F3F0E8",
+            background: "#FCF8F5",
           }}
         >
           <select
@@ -2191,9 +1783,9 @@ export function SupportTicketPanel({
       <div style={{ display: "grid", gap: 8 }}>
         <strong>Support Tickets ({tickets.length})</strong>
         {loading ? (
-          <div style={{ fontSize: "0.84rem", color: "#536060" }}>Loading tickets...</div>
+          <div style={{ fontSize: "0.84rem", color: "#785747" }}>Loading tickets...</div>
         ) : tickets.length === 0 ? (
-          <div style={{ fontSize: "0.84rem", color: "#536060" }}>No support tickets found.</div>
+          <div style={{ fontSize: "0.84rem", color: "#785747" }}>No support tickets found.</div>
         ) : (
           tickets.map((t) => (
             <div
@@ -2201,7 +1793,7 @@ export function SupportTicketPanel({
               style={{
                 padding: "12px 14px",
                 borderRadius: 12,
-                background: "#F3F0E8",
+                background: "#FCF8F5",
                 display: "grid",
                 gap: 8,
               }}
@@ -2210,12 +1802,12 @@ export function SupportTicketPanel({
                 <strong>
                   [{t.category}] {t.subject}
                 </strong>
-                <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#B73700" }}>
+                <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#5F1D00" }}>
                   {t.priority} · {t.status}
                 </span>
               </div>
               {t.description && (
-                <div style={{ fontSize: "0.84rem", color: "#303B3B", whiteSpace: "pre-wrap" }}>
+                <div style={{ fontSize: "0.84rem", color: "#5F1D00", whiteSpace: "pre-wrap" }}>
                   {t.description}
                 </div>
               )}

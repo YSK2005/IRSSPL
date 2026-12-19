@@ -195,18 +195,18 @@ export default function StudentRegistrationPage() {
             flexWrap: "wrap",
             padding: "10px 14px",
             borderRadius: 12,
-            background: "#F3F0E8",
+            background: "#FCF8F5",
             fontSize: "0.84rem",
             fontWeight: 700,
           }}
         >
-          <span style={{ color: step === 1 ? "#F4510B" : "#303B3B" }}>1. Google OAuth</span>
+          <span style={{ color: step === 1 ? "var(--link)" : "#5F1D00" }}>1. Google OAuth</span>
           <span>→</span>
-          <span style={{ color: step === 2 ? "#F4510B" : "#303B3B" }}>
+          <span style={{ color: step === 2 ? "var(--link)" : "#5F1D00" }}>
             2. Aadhaar Verification
           </span>
           <span>→</span>
-          <span style={{ color: step === 3 ? "#F4510B" : "#303B3B" }}>
+          <span style={{ color: step === 3 ? "var(--link)" : "#5F1D00" }}>
             3. Student Profile &amp; Dashboard
           </span>
         </div>
@@ -219,10 +219,10 @@ export default function StudentRegistrationPage() {
 
         {step === 1 && (
           <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
-            <h2 style={{ margin: 0, color: "#101820" }}>Step 1 — Continue with Google (18+ Students)</h2>
-            <p style={{ margin: 0, color: "#526060" }}>
+            <h2 style={{ margin: 0, color: "#5F1D00" }}>Step 1 — Continue with Google (18+ Students)</h2>
+            <p style={{ margin: 0, color: "#785747" }}>
               Independent Student registration is for athletes aged 18+. For athletes under 18, a{" "}
-              <Link href="/register/parent" style={{ color: "#F4510B", fontWeight: 700 }}>
+              <Link href="/register/parent" style={{ color: "var(--link)", fontWeight: 700 }}>
                 Parent / Guardian must register independently
               </Link>{" "}
               first and then add their child(ren).
@@ -235,9 +235,9 @@ export default function StudentRegistrationPage() {
               onError={(msg) => setError(msg)}
             />
             {existingRedirect && (
-              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+              <div style={{ padding: 12, borderRadius: 12, background: "#FCE8DD", color: "#5F1D00" }}>
                 {existingRedirect}{" "}
-                <Link href="/login" style={{ color: "#F4510B", fontWeight: 700 }}>
+                <Link href="/login" style={{ color: "var(--link)", fontWeight: 700 }}>
                   Go to Login
                 </Link>
               </div>
@@ -247,13 +247,13 @@ export default function StudentRegistrationPage() {
 
         {step === 2 && (
           <div style={{ ...cardStyle, display: "grid", gap: 14 }}>
-            <h2 style={{ margin: 0, color: "#101820" }}>Step 2 — Aadhaar Verification</h2>
-            <p style={{ margin: 0, color: "#526060" }}>
+            <h2 style={{ margin: 0, color: "#5F1D00" }}>Step 2 — Aadhaar Verification</h2>
+            <p style={{ margin: 0, color: "#785747" }}>
               Google authentication verifies your email only and is not treated as Aadhaar or legal
               identity verification. Aadhaar eKYC integration is pending authorized setup.
             </p>
             {aadhaarNotice && (
-              <div style={{ padding: 12, borderRadius: 12, background: "#FFF0E1", color: "#101820" }}>
+              <div style={{ padding: 12, borderRadius: 12, background: "#FCE8DD", color: "#5F1D00" }}>
                 {aadhaarNotice}
               </div>
             )}
@@ -265,7 +265,7 @@ export default function StudentRegistrationPage() {
                 type="button"
                 style={{
                   ...primaryBtnStyle,
-                  background: "#303B3B",
+                  background: "#5F1D00",
                   color: "#FFFFFF",
                 }}
                 onClick={handleSkipAadhaar}
@@ -278,7 +278,7 @@ export default function StudentRegistrationPage() {
 
         {step === 3 && (
           <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "grid", gap: 16 }}>
-            <div style={{ fontSize: "0.85rem", color: "#526060" }}>
+            <div style={{ fontSize: "0.85rem", color: "#785747" }}>
               Google Email: <strong>{form.google_email}</strong> · Identity Status:{" "}
               <strong>{identityStatus}</strong>
             </div>
@@ -287,13 +287,13 @@ export default function StudentRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Full Name *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-full-name">Full Name *</label>
+                <input id="student-full-name"
                   required
                   style={inputStyle}
                   value={form.full_name}
@@ -301,10 +301,10 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>
+                <label style={labelStyle} htmlFor="student-date-of-birth-age-null-age-age-yrs">
                   Date of Birth * {age !== null ? `(Age: ${age} yrs)` : ""}
                 </label>
-                <input
+                <input id="student-date-of-birth-age-null-age-age-yrs"
                   required
                   type="date"
                   style={inputStyle}
@@ -313,8 +313,8 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Gender *</label>
-                <select
+                <label style={labelStyle} htmlFor="student-gender">Gender *</label>
+                <select id="student-gender"
                   style={inputStyle}
                   value={form.gender}
                   onChange={(e) => setForm({ ...form, gender: e.target.value })}
@@ -325,8 +325,8 @@ export default function StudentRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Blood Group *</label>
-                <select
+                <label style={labelStyle} htmlFor="student-blood-group">Blood Group *</label>
+                <select id="student-blood-group"
                   style={inputStyle}
                   value={form.blood_group}
                   onChange={(e) => setForm({ ...form, blood_group: e.target.value })}
@@ -339,8 +339,8 @@ export default function StudentRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Profile Photograph</label>
-                <input
+                <label style={labelStyle} htmlFor="student-profile-photograph">Profile Photograph</label>
+                <input id="student-profile-photograph"
                   type="file"
                   accept="image/*"
                   style={inputStyle}
@@ -367,13 +367,13 @@ export default function StudentRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Mobile Number *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-mobile-number">Mobile Number *</label>
+                <input id="student-mobile-number"
                   required
                   style={inputStyle}
                   value={form.mobile}
@@ -381,8 +381,8 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Residential Address *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-residential-address">Residential Address *</label>
+                <input id="student-residential-address"
                   required
                   style={inputStyle}
                   value={form.address}
@@ -390,8 +390,8 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>City (Maharashtra) *</label>
-                <select
+                <label style={labelStyle} htmlFor="student-city-maharashtra">City (Maharashtra) *</label>
+                <select id="student-city-maharashtra"
                   required
                   style={inputStyle}
                   value={form.city}
@@ -406,8 +406,8 @@ export default function StudentRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>District *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-district">District *</label>
+                <input id="student-district"
                   required
                   style={inputStyle}
                   value={form.district}
@@ -415,8 +415,8 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>State *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-state">State *</label>
+                <input id="student-state"
                   required
                   style={inputStyle}
                   value={form.state}
@@ -424,8 +424,8 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>PIN Code *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-pin-code">PIN Code *</label>
+                <input id="student-pin-code"
                   required
                   style={inputStyle}
                   value={form.pin_code}
@@ -438,13 +438,13 @@ export default function StudentRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Skate Type *</label>
-                <select
+                <label style={labelStyle} htmlFor="student-skate-type">Skate Type *</label>
+                <select id="student-skate-type"
                   style={inputStyle}
                   value={form.skate_type}
                   onChange={(e) =>
@@ -456,8 +456,8 @@ export default function StudentRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Skill Level *</label>
-                <select
+                <label style={labelStyle} htmlFor="student-skill-level">Skill Level *</label>
+                <select id="student-skill-level"
                   style={inputStyle}
                   value={form.skill_level}
                   onChange={(e) => setForm({ ...form, skill_level: e.target.value })}
@@ -468,16 +468,16 @@ export default function StudentRegistrationPage() {
                 </select>
               </div>
               <div>
-                <label style={labelStyle}>Previous Skating Experience</label>
-                <input
+                <label style={labelStyle} htmlFor="student-previous-skating-experience">Previous Skating Experience</label>
+                <input id="student-previous-skating-experience"
                   style={inputStyle}
                   value={form.previous_experience}
                   onChange={(e) => setForm({ ...form, previous_experience: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Preferred Academy</label>
-                <input
+                <label style={labelStyle} htmlFor="student-preferred-academy">Preferred Academy</label>
+                <input id="student-preferred-academy"
                   placeholder="e.g. Pune Balewadi Rink"
                   style={inputStyle}
                   value={form.academy_preference}
@@ -485,8 +485,8 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Previous Achievements (Optional)</label>
-                <input
+                <label style={labelStyle} htmlFor="student-previous-achievements-optional">Previous Achievements (Optional)</label>
+                <input id="student-previous-achievements-optional"
                   style={inputStyle}
                   value={form.previous_achievements}
                   onChange={(e) => setForm({ ...form, previous_achievements: e.target.value })}
@@ -498,13 +498,13 @@ export default function StudentRegistrationPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                 gap: 12,
               }}
             >
               <div>
-                <label style={labelStyle}>Emergency Contact Name *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-emergency-contact-name">Emergency Contact Name *</label>
+                <input id="student-emergency-contact-name"
                   required
                   style={inputStyle}
                   value={form.emergency_contact_name}
@@ -512,8 +512,8 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Emergency Contact Number *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-emergency-contact-number">Emergency Contact Number *</label>
+                <input id="student-emergency-contact-number"
                   required
                   style={inputStyle}
                   value={form.emergency_contact_phone}
@@ -521,16 +521,16 @@ export default function StudentRegistrationPage() {
                 />
               </div>
               <div>
-                <label style={labelStyle}>Medical Conditions</label>
-                <input
+                <label style={labelStyle} htmlFor="student-medical-conditions">Medical Conditions</label>
+                <input id="student-medical-conditions"
                   style={inputStyle}
                   value={form.medical_notes}
                   onChange={(e) => setForm({ ...form, medical_notes: e.target.value })}
                 />
               </div>
               <div>
-                <label style={labelStyle}>Allergies</label>
-                <input
+                <label style={labelStyle} htmlFor="student-allergies">Allergies</label>
+                <input id="student-allergies"
                   style={inputStyle}
                   value={form.allergies}
                   onChange={(e) => setForm({ ...form, allergies: e.target.value })}
@@ -542,8 +542,8 @@ export default function StudentRegistrationPage() {
                     gridColumn: "1 / -1",
                     padding: 14,
                     borderRadius: 12,
-                    background: "#FFF0E1",
-                    border: "1px solid #F4510B",
+                    background: "#FCE8DD",
+                    border: "1px solid #E66B35",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
@@ -551,7 +551,7 @@ export default function StudentRegistrationPage() {
                     flexWrap: "wrap",
                   }}
                 >
-                  <span style={{ fontSize: "0.88rem", color: "#101820", fontWeight: 600 }}>
+                  <span style={{ fontSize: "0.88rem", color: "#5F1D00", fontWeight: 600 }}>
                     Applicant is under 18. A Parent / Guardian must register independently first and
                     then add their child.
                   </span>
@@ -568,8 +568,8 @@ export default function StudentRegistrationPage() {
                 </div>
               )}
               <div>
-                <label style={labelStyle}>Create Portal Password (min 8 chars) *</label>
-                <input
+                <label style={labelStyle} htmlFor="student-create-portal-password-min-8-chars">Create Portal Password (min 8 chars) *</label>
+                <input id="student-create-portal-password-min-8-chars"
                   required
                   type="password"
                   minLength={8}

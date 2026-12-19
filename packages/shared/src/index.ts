@@ -459,6 +459,12 @@ export function getPortalUrl(portal: PortalKey): string {
     const configured = envMap[portal];
     if (configured) return configured.replace(/\/+$/, "");
   }
+  // Standalone development portals serve their own dashboard at the root.
+  if (typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
+      && /^300[1-4]$/.test(window.location.port)) {
+    const ports = { public: 3000, student: 3001, coach: 3002, admin: 3003, superadmin: 3004 };
+    return window.location.protocol + "//" + window.location.hostname + ":" + ports[portal];
+  }
   const routeMap: Record<PortalKey, string> = {
     public: "",
     student: "/student",
@@ -859,7 +865,7 @@ export const superAdminApi = {
     token: string,
     payload: { full_name: string; email: string; permissions: string[] }
   ) =>
-    authedJson<{ user_code: string; setup_token: string }>(
+    authedJson<{ user_code: string; password_setup_token?: string; setup_token?: string }>(
       "/api/v1/admin/accounts",
       token,
       { method: "POST", body: JSON.stringify(payload) }
@@ -1287,6 +1293,7 @@ export interface MembershipPeriodItem {
 }
 
 export interface StudentMembershipDetail {
+  activation_ready?: boolean;
   membership_id?: string | null;
   card_id?: string | null;
   user_code: string;

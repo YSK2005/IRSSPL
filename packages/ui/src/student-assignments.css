@@ -1,0 +1,243 @@
+
+.irsspl-assignment-page {
+  min-width: 0;
+  --assign-orange: #E66B35;
+  --assign-bright: #F4A27F;
+  --assign-deep: #C65325;
+  --assign-night: #421500;
+  --assign-slate: #5F1D00;
+  --assign-ink: #5F1D00;
+  --assign-white: #fff;
+  --assign-paper: #FCF8F5;
+  --assign-peach: #FCE8DD;
+  --assign-track: #dedede;
+}
+
+.irsspl-assignment-page .irsspl-assignment-heading {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.irsspl-assignment-page .irsspl-assignment-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 7px 0 10px;
+  color: #785747;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.irsspl-assignment-profile > strong { color: var(--assign-ink); }
+.irsspl-assignment-profile .irsspl-assignment-id {
+  border-radius: 6px;
+  padding: 3px 7px;
+  background: var(--assign-paper);
+  border: 1px solid #e7e4df;
+  font: 600 .75rem/1.4 ui-monospace, monospace;
+}
+.irsspl-assignment-page .irsspl-assignment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+.irsspl-assignment-actions > select { max-width: 100%; min-height: 44px; }
+.irsspl-assignment-actions .irsspl-assignment-refresh:disabled { cursor: wait; }
+.irsspl-assignment-actions :is(button, select):focus-visible,
+.irsspl-assignments-confirm:focus-visible { outline: 2px solid #a33200; outline-offset: 3px; }
+
+.irsspl-assignments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  align-items: stretch;
+  gap: clamp(14px, 2vw, 24px);
+  margin-top: 2px;
+  min-width: 0;
+}
+.irsspl-assignments-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #E7D9D0;
+  border-radius: 20px;
+  background: var(--assign-white);
+  box-shadow: 0 8px 24px #1018200b;
+}
+.irsspl-assignments-card-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 79px;
+  padding: clamp(12px, 2vw, 20px);
+  border-bottom: 2px solid var(--assign-orange);
+  color: var(--assign-ink);
+  background: var(--assign-paper);
+}
+.irsspl-assignments-card-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 0 0 auto;
+  width: 40%;
+  background: repeating-linear-gradient(130deg, transparent 0 12px, #f4510b10 12px 18px);
+  mask-image: linear-gradient(90deg, transparent, #000);
+}
+.irsspl-assignments-card[data-kind="teams"] .irsspl-assignments-card-header {
+  background: linear-gradient(120deg, var(--assign-night), var(--assign-slate));
+  color: var(--assign-white);
+}
+.irsspl-assignments-card[data-kind="teams"] .irsspl-assignments-card-header::after {
+  background: repeating-linear-gradient(130deg, transparent 0 12px, #ffffff13 12px 18px);
+}
+.irsspl-assignments-card-header h3 {
+  margin: 0;
+  color: inherit;
+  font-family: Manrope, Inter, sans-serif;
+  font-size: clamp(1rem, 1.7vw, 1.22rem);
+  line-height: 1.2;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.irsspl-assignments-icon,
+.irsspl-assignments-count {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.irsspl-assignments-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--assign-ink);
+  background: var(--assign-peach);
+}
+.irsspl-assignments-card[data-kind="teams"] .irsspl-assignments-icon {
+  color: var(--assign-ink);
+  background: var(--assign-orange);
+}
+.irsspl-assignments-count {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: 999px;
+  color: #89320F;
+  background: var(--assign-peach);
+  font-size: .83rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.irsspl-assignments-empty {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 225px;
+  padding: 18px 14px 27px;
+  text-align: center;
+  background: linear-gradient(180deg, var(--assign-white) 45%, var(--assign-paper));
+}
+.irsspl-assignments-art {
+  display: block;
+  width: min(172px, 100%);
+  height: auto;
+  margin: 0 0 9px;
+}
+.irsspl-assignments-empty > strong {
+  color: var(--assign-ink);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.irsspl-assignments-empty p,
+.irsspl-assignments-item p {
+  margin: 6px 0 0;
+  color: #785747;
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.irsspl-assignments-list,
+.irsspl-assignments-roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.irsspl-assignments-list {
+  display: grid;
+  gap: 10px;
+  padding: clamp(12px, 1.5vw, 18px);
+}
+.irsspl-assignments-item {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #e7e6e2;
+  border-radius: 12px;
+  background: var(--assign-paper);
+}
+.irsspl-assignments-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.irsspl-assignments-item h4 {
+  margin: 0;
+  color: var(--assign-ink);
+  font-size: .95rem;
+  overflow-wrap: anywhere;
+}
+.irsspl-assignments-status {
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: #89320F;
+  background: var(--assign-peach);
+  font-size: .75rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.irsspl-assignments-roster { margin-top: 10px; }
+.irsspl-assignments-roster > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 0 1px;
+  border-top: 1px solid #E7D9D0;
+  color: var(--assign-ink);
+  font-size: .83rem;
+}
+.irsspl-assignments-roster > li > div { display: grid; gap: 3px; }
+.irsspl-assignments-roster > li span { color: #785747; overflow-wrap: anywhere; }
+.irsspl-assignments-confirm {
+  min-height: 44px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 13px;
+  background: var(--assign-orange);
+  color: var(--assign-ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.irsspl-assignments-confirm:hover { background: var(--assign-bright); }
+.irsspl-assignments-warning { margin: 0; padding: 0 14px 14px; color: #89320F; font-size: .8rem; }
+
+@media (max-width: 600px) {
+  .irsspl-portal-shell > main:has(.irsspl-assignment-page) { padding: 16px 12px 32px !important; }
+  .irsspl-card-clean:has(> .irsspl-assignment-page) { padding: 15px !important; }
+  .irsspl-assignments-card { border-radius: 15px; }
+  .irsspl-assignments-card-header { gap: 9px; min-height: 66px; }
+  .irsspl-assignments-icon { width: 34px; height: 34px; border-radius: 9px; }
+  .irsspl-assignments-empty { min-height: 184px; padding-bottom: 18px; }
+  .irsspl-assignments-art { width: min(138px, 100%); }
+}

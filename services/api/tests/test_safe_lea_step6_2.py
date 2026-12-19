@@ -12,7 +12,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
 from app.models.admin_ops import Batch, Competition
-from app.models.iam import Account, AccountSession, Person, Role
+from app.models.iam import Account, AccountPermission, AccountSession, Permission, Person, Role
 from app.models.org_mem import BatchEnrollment
 from app.models.safe_lea import MedicalProfile
 from app.models.student_portal import Membership
@@ -186,6 +186,9 @@ def test_step6_2_safety_medical_safeguarding_and_league_rosters() -> None:
                 "CO2": AccountSession(account_id=co_unrel_acc.account_id, mfa_verified=False, expires_at=exp),
             }
             db.add_all(sessions.values())
+            codes = ("safeguarding.review", "league.manage", "teams.manage", "teams.roster.approve")
+            grants = db.scalars(select(Permission).where(Permission.permission_code.in_(codes))).all()
+            db.add_all([AccountPermission(account_id=ad_acc.account_id, permission_id=p.permission_id) for p in grants])
             db.commit()
 
             acad_id = str(acad.academy_id)

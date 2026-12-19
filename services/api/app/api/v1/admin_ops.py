@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.deps import AuthContext, require_permission, require_roles
+from app.core.deps import AuthContext, require_any_permission, require_permission, require_roles
 from app.core.security import generate_opaque_token, hash_token, utcnow
 from app.db.session import get_db
 from app.models.admin_ops import Batch, Competition, CompetitionResult, Invoice
@@ -293,7 +293,7 @@ def update_guardian_link(
 
 @router.get("/academies")
 def list_active_academies(
-    _auth: AuthContext = Depends(require_permission("academy.ops")),
+    _auth: AuthContext = Depends(require_any_permission("academy.ops", "teams.manage", "league.manage")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     rows = db.scalars(select(Academy).where(Academy.status == "ACTIVE").order_by(Academy.name)).all()

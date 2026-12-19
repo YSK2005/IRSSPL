@@ -53,7 +53,7 @@ export default function PublicSponsorsPage() {
 
   return (
     <PublicRouteShell
-      eyebrow="FR-SPN · Official League & Academy Partners"
+      eyebrow="Official League & Academy Partners"
       title="Sponsorship & Advertising"
       subtitle="Child-safe, Super Admin-approved league and event sponsorships. Targeted advertising to minors and private athlete data sharing are strictly prohibited."
     >
@@ -61,7 +61,7 @@ export default function PublicSponsorsPage() {
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Active Official Sponsors</h2>
           {sponsors.length === 0 ? (
-            <p style={{ margin: 0, color: "#536060" }}>
+            <p style={{ margin: 0, color: "#785747" }}>
               No active public sponsor placements yet. Submit an enquiry below.
             </p>
           ) : (
@@ -69,12 +69,12 @@ export default function PublicSponsorsPage() {
               {sponsors.map((s) => (
                 <div
                   key={s.contract_code}
-                  style={{ padding: 14, borderRadius: 12, background: "#F3F0E8" }}
+                  style={{ padding: 14, borderRadius: 12, background: "#FCF8F5" }}
                 >
                   <strong>{s.organization_name}</strong> ({s.industry}) · {s.scope_type}:{" "}
                   {s.scope_ref}
                   {s.placements.length > 0 && (
-                    <div style={{ fontSize: "0.84rem", color: "#536060", marginTop: 4 }}>
+                    <div style={{ fontSize: "0.84rem", color: "#785747", marginTop: 4 }}>
                       Placements: {s.placements.map((p) => `${p.placement} (${p.title})`).join(", ")}
                     </div>
                   )}
@@ -86,12 +86,13 @@ export default function PublicSponsorsPage() {
 
         <div style={cardStyle}>
           <h2 style={{ marginTop: 0, fontSize: "1.2rem" }}>Sponsor Enquiry</h2>
-          {error && <p style={{ color: "#F4510B", fontWeight: 700 }}>{error}</p>}
+          {error && <p style={{ color: "#E66B35", fontWeight: 700 }}>{error}</p>}
           {notice && <p style={{ color: "#1E6B3A", fontWeight: 700 }}>{notice}</p>}
           <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12, maxWidth: 520 }}>
             <div>
-              <label style={labelStyle}>Organization Name</label>
+              <label htmlFor="sponsor-organization-name" style={labelStyle}>Organization Name</label>
               <input
+                id="sponsor-organization-name"
                 required
                 style={inputStyle}
                 value={form.organization_name}
@@ -99,8 +100,9 @@ export default function PublicSponsorsPage() {
               />
             </div>
             <div>
-              <label style={labelStyle}>Industry Category (for Exclusivity Review)</label>
+              <label htmlFor="sponsor-industry" style={labelStyle}>Industry Category (for Exclusivity Review)</label>
               <input
+                id="sponsor-industry"
                 required
                 placeholder="e.g. SKATE_GEAR, SPORTS_NUTRITION"
                 style={inputStyle}
@@ -109,8 +111,9 @@ export default function PublicSponsorsPage() {
               />
             </div>
             <div>
-              <label style={labelStyle}>Contact Name</label>
+              <label htmlFor="sponsor-contact-name" style={labelStyle}>Contact Name</label>
               <input
+                id="sponsor-contact-name"
                 required
                 style={inputStyle}
                 value={form.contact_name}
@@ -118,8 +121,9 @@ export default function PublicSponsorsPage() {
               />
             </div>
             <div>
-              <label style={labelStyle}>Contact Email</label>
+              <label htmlFor="sponsor-contact-email" style={labelStyle}>Contact Email</label>
               <input
+                id="sponsor-contact-email"
                 required
                 type="email"
                 style={inputStyle}
@@ -128,8 +132,11 @@ export default function PublicSponsorsPage() {
               />
             </div>
             <div>
-              <label style={labelStyle}>Phone (optional)</label>
+              <label htmlFor="sponsor-phone" style={labelStyle}>Phone (optional)</label>
               <input
+                id="sponsor-phone"
+                type="tel"
+                autoComplete="tel"
                 style={inputStyle}
                 value={form.contact_phone}
                 onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}

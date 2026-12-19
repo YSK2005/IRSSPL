@@ -20,7 +20,7 @@ function createTireTrackTexture() {
 
   const rows = 4;
   const rowH = 256 / rows;
-  ctx.fillStyle = "#F4510B";
+  ctx.fillStyle = "#5F1D00";
 
   for (let r = 0; r < rows; r += 1) {
     const y0 = r * rowH;
@@ -61,7 +61,7 @@ function createTireTrackTexture() {
     const x = isLeft ? 3 + rand() * 26 : 227 + rand() * 26;
     const y = rand() * 256;
     const r = 0.7 + rand() * 2.2;
-    ctx.fillStyle = rand() < 0.78 ? "rgba(92, 30, 46, 0.85)" : "rgba(232, 213, 188, 0.55)";
+    ctx.fillStyle = rand() < 0.78 ? "rgba(95, 29, 0, 0.85)" : "rgba(252, 248, 245, 0.55)";
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
@@ -314,4 +314,3 @@ export function createWheelTrails(paths, approachPaths, group) {
     },
   };
 }
-

@@ -1,10 +1,4 @@
-"use client";
-
-import dynamic from "next/dynamic";
-
-const LandingPage = dynamic(() => import("../landing/App.jsx"), {
-  ssr: false,
-});
+import LandingPage from "../landing/App.jsx";
 
 export default function PublicHomePage() {
   return <LandingPage />;

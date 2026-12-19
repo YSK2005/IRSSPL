@@ -1,49 +1,56 @@
-# IRSSPL — Athletic Performance Editorial UI Design System
+# IRSSPL — Warm Athletic Editorial UI Design System
 
-## 1. Scope & Landing Page Exclusion
+## 1. Scope
 
-- **Protected**: The landing page (`apps/public/src/app/page.tsx` and `apps/public/src/landing/**`) is strictly excluded and must remain visually and functionally unchanged.
-- **Included**: Every non-landing public page (`/about`, `/academies`, `/coaches`, `/events`, `/membership`, `/rulebook`, `/certificates`, `/sponsors`, `/spot-register`, `/contact`, `/support`, `/policies`, `/recover`, `/register/**`, `/login`, `/public/verify/[token]`) and all four portals (`/student`, `/coach`, `/admin`, `/superadmin`).
+Applies across the **entire IRSSPL platform**: Landing Page (including 3D roller skate materials), all public pages (`/about`, `/academies`, `/coaches`, `/events`, `/membership`, `/rulebook`, `/certificates`, `/sponsors`, `/spot-register`, `/contact`, `/support`, `/policies`, `/recover`, `/register/**`, `/login`, `/public/verify/[token]`), and all four portals (`/student`, `/coach`, `/admin`, `/superadmin`).
 
-## 2. Global Colour Tokens
-
-Defined in `apps/public/src/app/theme.css`:
+## 2. Permanent Brand Colour Palette
 
 | Token | Value | Purpose |
 |---|---|---|
-| `--brand-orange` | `#F4510B` | Primary brand identity |
-| `--orange-bright` | `#FF6D00` | Energetic highlights & gradient starts |
-| `--orange-dark` | `#D93600` | Gradient endings & hover states |
-| `--brand-slate` | `#303B3B` | Secondary brand identity |
-| `--coated-slate` | `#434E4E` | Supporting premium surfaces |
-| `--midnight-slate` | `#14282E` | Sidebar & cinematic dark cards |
-| `--white` | `#FFFFFF` | Main card surfaces |
-| `--ivory` | `#F3F0E8` | Supporting light surfaces & inputs |
-| `--background` | `#FAF9F7` | Dashboard & page canvas |
-| `--text-primary` | `#101820` | Primary headings & body text |
-| `--text-secondary` | `#526060` | Supporting metadata & captions |
-| `--surface-accent` | `#FFF0E1` | Soft peach contextual highlights |
-| `--border` | `#E2E5E7` | Neutral borders & table dividers |
+| `--brand-orange` | `#E66B35` | Primary brand identity, landing hero, feature surfaces, CTAs |
+| `--brand-chalk` | `#FCF8F5` | Light backgrounds, track curves, nav pills, chalk boot leather |
+| `--brand-chestnut` | `#5F1D00` | Headings, dark sidebars, skate side panels/soles, high contrast |
+| `--white` | `#FFFFFF` | Forms, tables, crisp content cards |
+| `--black` | `#000000` | Accessible dark text on orange buttons/surfaces |
+| `--orange-hover` | `#C65325` | Hover state for primary orange |
+| `--orange-light` | `#F4A27F` | Light orange gradient start |
+| `--orange-tint` | `#FCE8DD` | Soft highlight card backgrounds |
+| `--chestnut-dark` | `#421500` | Deep gradient ending |
+| `--chestnut-light` | `#82462D` | Secondary accents |
+| `--text-secondary` | `#785747` | Supporting metadata & captions |
+| `--border` | `#E7D9D0` | Neutral warm borders & dividers |
+| `--border-control` | `#947668` | Accessible form borders |
 
-## 3. Typography
+## 3. Landing Page Target Proportions
 
-- **Editorial & Promotional Headings**: `Barlow Condensed` (700–900)
-- **Dashboard & Section Headings**: `Manrope` (600–800)
-- **Body & Interface Text**: `Inter` (400–700)
-- **Sports Statistics & KPIs**: `Rajdhani` (600–700)
+- **Primary Orange (`#E66B35`)**: ~55% (dominant hero background with architectural grid)
+- **Classic Chalk (`#FCF8F5`)**: ~35% (flowing skating-track curves, curved ground plane, pill nav, Login button, `roll.`)
+- **Deep Chestnut (`#5F1D00`)**: ~10% (thin track outlines, logo backing, hero typography, active accents)
 
-## 4. Five Artistic Card Families
+## 4. 3D Roller Skate Materials
 
-1. **Signature Orange Card (`.irsspl-card-orange`)**: Diagonal racing stripes + orange gradient, circular white icon badge, high-contrast stats.
-2. **Cinematic Sports Card (`.irsspl-card-dark`)**: Midnight slate gradient + subtle orange skating-track SVG curve, white typography.
-3. **Clean White Card (`.irsspl-card-clean`)**: Pure white surface, `1px solid #E2E5E7`, `--shadow-card`, dark typography.
-4. **Soft Highlight Card (`.irsspl-card-highlight`)**: Soft peach (`#FFF0E1`) or warm ivory (`#F3F0E8`) for notices, rules, and eligibility boxes.
-5. **Premium Membership Card (`DigitalIdCardView`)**: Coated slate & orange branding with verified QR credentials.
+| Component | Colour |
+|---|---|
+| Main boot body (`leather`, `tongue`) | Classic Chalk `#FCF8F5` |
+| Side panels, trim, lining (`panel`, `trim`, `lining`) | Deep Chestnut `#5F1D00` |
+| Sole & welt (`welt`, `rubber`) | Deep Chestnut `#5F1D00` / `#421500` |
+| Laces & stitching (`lace`, `thread`, `seam`) | Primary Orange `#E66B35` |
+| Wheel tyres (`urethane`) | Classic Chalk `#FCF8F5` |
+| Wheel hubs & rings (`hub`, `wheelLine`) | Deep Chestnut `#5F1D00` with `#E66B35` accent |
+| Bearings & axles (`metal`, `polishedMetal`) | Realistic silver metal |
 
-## 5. Responsive & Accessibility Rules
+## 5. Four Artistic Card Families
 
-- Validated across `360px`, `390px`, `768px`, `1024px`, `1440px`, and `1920px`.
-- WCAG AA contrast across light, dark, and orange surfaces (`#FFFFFF` or `#101820` text as appropriate).
-- Visible `:focus-visible` outlines (`2px solid #B73700`).
-- `@media (prefers-reduced-motion: reduce)` disables transitions and transforms.
-- Machine-readable statuses formatted to human-readable labels (e.g., `PENDING_PAYMENT` → `Pending Payment`).
+1. **Signature Orange Card (`.irsspl-card-orange`)**: Primary Orange `#E66B35` gradient with subtle chalk racing curves.
+2. **Premium Chestnut Card (`.irsspl-card-dark`)**: Deep Chestnut `#5F1D00` gradient with chalk text and orange track curves.
+3. **Clean Chalk Card (`.irsspl-card-clean`)**: White/Chalk surface with `#E7D9D0` border and chestnut typography.
+4. **Soft Highlight Card (`.irsspl-card-highlight`)**: Light orange tint (`#FCE8DD`) for notices and contextual tips.
+
+## 6. Typography & Accessibility
+
+- **Headings**: `Barlow Condensed` (promotional), `Manrope` (dashboard/section)
+- **Body & UI**: `Inter`
+- **Stats**: `Rajdhani`
+- Accessible `#000000` or verified contrast on `#E66B35`, `#FCF8F5` on `#5F1D00`, and `#5F1D00` on `#FCF8F5`/`#FFFFFF`.
+- Visible `:focus-visible` outlines and `@media (prefers-reduced-motion: reduce)` support.

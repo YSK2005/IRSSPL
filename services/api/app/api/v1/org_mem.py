@@ -983,9 +983,21 @@ def list_memberships(
     auth: AuthContext = Depends(require_roles("STUDENT", "COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("membership.read", "membership.manage", "digital_id.manage")):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     if auth.role_code in ("ADMIN", "SUPER_ADMIN") and not target_user_code:
         rows = db.scalars(select(Membership).order_by(Membership.created_at.desc())).all()
-        return [build_credential_payload(db, membership=m, include_sensitive=True) for m in rows]
+        pending_invoice_ids = {m.invoice_id for m in rows if m.status == "PENDING_PAYMENT" and m.invoice_id}
+        paid_ids = set(db.scalars(
+            select(Invoice.invoice_id).where(Invoice.invoice_id.in_(pending_invoice_ids), Invoice.status == "PAID")
+        ).all()) if pending_invoice_ids else set()
+        return [
+            {
+                **build_credential_payload(db, membership=m, include_sensitive=True),
+                "activation_ready": m.status == "PENDING_PAYMENT" and m.invoice_id in paid_ids,
+            }
+            for m in rows
+        ]
 
     acc, _ = _resolve_scoped_account(db, auth, target_user_code, allow_coach_self=True)
     mem = db.scalar(select(Membership).where(Membership.user_code == acc.user_code))
@@ -1149,6 +1161,8 @@ def activate_membership_endpoint(
     auth: AuthContext = Depends(require_roles("STUDENT", "COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("membership.manage",)):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     mem = _find_membership_by_ref(db, membership_id)
     if mem is None:
         raise HTTPException(status_code=404, detail="Membership not found.")
@@ -1230,6 +1244,8 @@ def get_credential(
     auth: AuthContext = Depends(require_roles("STUDENT", "COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("membership.read", "membership.manage", "digital_id.manage")):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     mem = _find_membership_by_ref(db, credential_ref)
     if mem is None:
         raise HTTPException(status_code=404, detail="Digital credential not found.")
@@ -1244,6 +1260,8 @@ def export_credential(
     auth: AuthContext = Depends(require_roles("STUDENT", "COACH", "ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> Response:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("membership.read", "membership.manage", "digital_id.manage")):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     mem = _find_membership_by_ref(db, credential_ref)
     if mem is None:
         raise HTTPException(status_code=404, detail="Digital credential not found.")
@@ -1289,6 +1307,8 @@ def revoke_credential_endpoint(
     auth: AuthContext = Depends(require_roles("ADMIN", "SUPER_ADMIN")),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if auth.role_code == "ADMIN" and not any(code in auth.permissions for code in ("digital_id.manage",)):
+        raise HTTPException(status_code=403, detail="This action is outside your assigned Admin workspace.")
     mem = _find_membership_by_ref(db, credential_ref)
     if mem is None:
         raise HTTPException(status_code=404, detail="Digital credential not found.")
