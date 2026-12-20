@@ -258,6 +258,11 @@ function CoachWorkspace({
     status: "PRESENT" as "PRESENT" | "ABSENT" | "LATE",
     notes: "",
   });
+  const [attSchedDays, setAttSchedDays] = useState<string[]>(["Mon", "Wed", "Fri"]);
+  const [attSchedStart, setAttSchedStart] = useState("17:00");
+  const [attSchedEnd, setAttSchedEnd] = useState("18:30");
+  const [attCustomSchedule, setAttCustomSchedule] = useState(false);
+  const [attCustomScheduleText, setAttCustomScheduleText] = useState("");
 
   // Monotonic + crash-recoverable multi-athlete stopwatch state (FR-PER-01)
   const [running, setRunning] = useState(false);
@@ -520,9 +525,18 @@ function CoachWorkspace({
     setError(null);
     setNotice(null);
     try {
+      const orderedDays = (["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const).filter((d) =>
+        attSchedDays.includes(d)
+      );
+      const scheduleLabel = attCustomSchedule
+        ? attCustomScheduleText.trim()
+        : orderedDays.length && attSchedStart && attSchedEnd && attSchedStart < attSchedEnd
+          ? `${orderedDays.join("/")} ${attSchedStart}-${attSchedEnd}`
+          : "";
+      const noteParts = [scheduleLabel ? `Schedule: ${scheduleLabel}` : "", attForm.notes.trim()].filter(Boolean);
       await coachApi.markAttendance(token, {
         ...attForm,
-        notes: attForm.notes.trim() || undefined,
+        notes: noteParts.join(" · ") || undefined,
       });
       setNotice(`Attendance marked for ${attForm.user_code}.`);
       setAttForm((prev) => ({ ...prev, user_code: "", notes: "" }));
@@ -1237,6 +1251,79 @@ function CoachWorkspace({
               <input required type="date" value={attForm.session_date} disabled={savingAttendance}
                 onChange={(e) => setAttForm((prev) => ({ ...prev, session_date: e.target.value }))} />
             </label>
+            <fieldset className="coach-rollcall-schedule" disabled={savingAttendance}>
+              <legend>Schedule</legend>
+              <label className="admin-batch-custom">
+                <input
+                  type="checkbox"
+                  checked={attCustomSchedule}
+                  onChange={(e) => setAttCustomSchedule(e.target.checked)}
+                />{" "}
+                Use a custom schedule
+              </label>
+              {attCustomSchedule ? (
+                <label className="coach-rollcall-field">
+                  Schedule description
+                  <input
+                    type="text"
+                    value={attCustomScheduleText}
+                    placeholder="e.g. Alternate Sundays, 08:00-09:00"
+                    onChange={(e) => setAttCustomScheduleText(e.target.value)}
+                  />
+                </label>
+              ) : (
+                <>
+                  <div className="admin-batch-days" role="group" aria-label="Training days">
+                    {(
+                      [
+                        ["Mon", "Monday"],
+                        ["Tue", "Tuesday"],
+                        ["Wed", "Wednesday"],
+                        ["Thu", "Thursday"],
+                        ["Fri", "Friday"],
+                        ["Sat", "Saturday"],
+                        ["Sun", "Sunday"],
+                      ] as const
+                    ).map(([day, fullName]) => {
+                      const pressed = attSchedDays.includes(day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          aria-label={fullName}
+                          aria-pressed={pressed}
+                          onClick={() =>
+                            setAttSchedDays((prev) =>
+                              prev.includes(day) ? prev.filter((item) => item !== day) : [...prev, day]
+                            )
+                          }
+                        >
+                          {day}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="admin-batch-grid admin-batch-times">
+                    <label className="coach-rollcall-field">
+                      Start time
+                      <input
+                        type="time"
+                        value={attSchedStart}
+                        onChange={(e) => setAttSchedStart(e.target.value)}
+                      />
+                    </label>
+                    <label className="coach-rollcall-field">
+                      End time
+                      <input
+                        type="time"
+                        value={attSchedEnd}
+                        onChange={(e) => setAttSchedEnd(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+            </fieldset>
             {attendanceHint ? (
               <div className="coach-rollcall-empty" role="status"><strong>{attendanceHint.title}</strong><p>{attendanceHint.body}</p></div>
             ) : (

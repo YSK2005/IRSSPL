@@ -39,6 +39,13 @@ export default function Landing({ Link, HeroSkate3D, CraftCube3D }) {
     const mm = gsap.matchMedia();
 
     const ctx = gsap.context(() => {
+      mm.add("(min-height: 540px)", () => {
+      const updateHero = (self) => {
+        const p = reduced ? 1 : self.progress;
+        scrollProgressRef.current = p;
+        setAssembled(p >= 0.985);
+        setLogoDrawing(!reduced && p > 0.05 && p < 0.68);
+      };
       ScrollTrigger.create({
         id: "skate-assembly",
         refreshPriority: 4,
@@ -49,12 +56,15 @@ export default function Landing({ Link, HeroSkate3D, CraftCube3D }) {
         anticipatePin: 1,
         invalidateOnRefresh: true,
         scrub: true,
-        onUpdate: (self) => {
-          const p = reduced ? 1 : self.progress;
-          scrollProgressRef.current = p;
-          setAssembled(p >= 0.985);
-          setLogoDrawing(!reduced && p > 0.05 && p < 0.68);
-        },
+        onUpdate: updateHero,
+        onRefresh: updateHero,
+      });
+      });
+      // A pinned scene taller than a landscape phone traps controls below the screen.
+      mm.add("(max-height: 539px)", () => {
+        scrollProgressRef.current = 1;
+        setAssembled(true);
+        setLogoDrawing(false);
       });
 
       if (reduced) {
@@ -72,7 +82,7 @@ export default function Landing({ Link, HeroSkate3D, CraftCube3D }) {
         setCraftDone(p > 0.88);
       };
 
-      mm.add("(min-width: 900px) and (prefers-reduced-motion: no-preference)", () => {
+      mm.add("(min-width: 1025px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)", () => {
         const maxShowcaseIdx = Math.max(1, siteConfig.showcase.items.length - 1);
         if (showcaseRef.current) {
           showcaseScrollTriggerRef.current = ScrollTrigger.create({
@@ -112,7 +122,7 @@ export default function Landing({ Link, HeroSkate3D, CraftCube3D }) {
         };
       });
 
-      mm.add("(min-width: 1025px) and (prefers-reduced-motion: no-preference)", () => {
+      mm.add("(min-width: 1025px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)", () => {
         if (craftRef.current) {
           ScrollTrigger.create({
             id: "craft-cube",
@@ -129,7 +139,7 @@ export default function Landing({ Link, HeroSkate3D, CraftCube3D }) {
         }
       });
 
-      mm.add("(max-width: 1024px)", () => {
+      mm.add("(max-width: 1024px), (max-height: 699px)", () => {
         if (craftRef.current) {
           ScrollTrigger.create({
             trigger: craftRef.current,

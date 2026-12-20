@@ -162,7 +162,7 @@ body { margin:0; background:var(--brand-chalk); color:var(--brand-chestnut); fon
 .auth-foot a {text-decoration:none;color:var(--text-secondary);}
 .auth-divider + div {justify-items:stretch;}
 .auth-divider + div > button {min-height:48px;}
-@media(max-width:820px) {
+@media(max-width:1024px) {
   .league-auth {display:flex;flex-direction:column;}
   .auth-art {min-height:0; flex:none; padding:24px; height:128px;}
   .auth-art::after {top:102%; transform:rotate(-8deg);}
@@ -241,14 +241,14 @@ body { margin:0; background:var(--brand-chalk); color:var(--brand-chestnut); fon
 :is([data-portal="STUDENT"],[data-portal="COACH"],[data-portal="ADMIN"],[data-portal="SUPER_ADMIN"]) .portal-crumb > a:focus-visible {outline:2px solid var(--brand-chestnut);outline-offset:2px;}
 :is([data-portal="STUDENT"],[data-portal="COACH"],[data-portal="ADMIN"],[data-portal="SUPER_ADMIN"]) .portal-work :where(.irsspl-btn) {color:var(--black) !important;}
 :is([data-portal="STUDENT"],[data-portal="COACH"],[data-portal="ADMIN"],[data-portal="SUPER_ADMIN"]) .portal-work.irsspl-card-clean {background:var(--brand-chalk);}
-@media(min-width:821px) {
+@media(min-width:1025px) {
   .irsspl-portal-shell[data-collapsed=true] {grid-template-columns:82px minmax(0,1fr);}
   [data-collapsed=true] .irsspl-portal-sidebar :is(.portal-brand a, nav span,.portal-account div) {display:none;}
   [data-collapsed=true] .irsspl-portal-sidebar :is(.portal-brand,nav > *) {justify-content:center;}
   [data-collapsed=true] .portal-account {padding-inline:0;}
   [data-collapsed=true] .portal-account button {font-size:.76rem;}
 }
-@media(max-width:820px) {
+@media(max-width:1024px) {
   .irsspl-portal-shell {display:block;}
   .irsspl-portal-mobile-header {display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--brand-black);color:var(--brand-chalk); padding:10px 16px;z-index:61;}
   .irsspl-portal-mobile-header button {padding:0 14px;gap:7px;}
@@ -278,7 +278,11 @@ body { margin:0; background:var(--brand-chalk); color:var(--brand-chestnut); fon
 .coach-rollcall-field {display:grid;align-content:start;gap:5px;min-width:0;font-weight:700;color:var(--brand-chestnut);}
 .coach-rollcall-field small {font-size:.8rem;font-weight:500;color:var(--text-secondary);overflow-wrap:anywhere;}
 .coach-rollcall-field :is(select,input) {box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid var(--border-control);border-radius:10px;padding:8px 10px;background:var(--brand-chalk);color:var(--brand-black);font:500 1rem var(--league-body);}
-.coach-rollcall-empty,.coach-rollcall-actions {grid-column:1/-1;}
+.coach-rollcall-empty,.coach-rollcall-actions,.coach-rollcall-schedule {grid-column:1/-1;}
+.coach-rollcall-schedule {border:0;padding:4px 0 0;margin:0;display:grid;gap:10px;min-width:0;}
+.coach-rollcall-schedule legend {padding:0;margin-bottom:2px;font-weight:800;font-size:.98rem;color:var(--brand-chestnut);}
+.coach-rollcall-schedule .admin-batch-custom {display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-weight:700;font-size:.9rem;color:var(--brand-chestnut);}
+.coach-rollcall-schedule .admin-batch-custom input {margin:0;width:1.05rem;height:1.05rem;accent-color:var(--brand-orange);}
 .coach-rollcall-empty {padding:13px 16px;border:1px dashed var(--border-control);border-radius:12px;background:var(--brand-chalk);}
 .coach-rollcall-empty strong,.coach-rollcall-history h3 {color:var(--brand-chestnut);}
 .coach-rollcall-actions {display:flex;justify-content:flex-end;}

@@ -290,13 +290,6 @@ export function PortalShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if ("serviceWorker" in window.navigator) {
-      window.navigator.serviceWorker.register("/sw.js").catch(() => { });
-    }
-  }, []);
-
   const portalLinks: Array<{ href: string; label: string; scope?: UserRole }> = [
     { href: getPortalUrl("public") || "/", label: "Public Home" },
     { href: `${getPortalUrl("public")}/events`, label: "Events & Results" },

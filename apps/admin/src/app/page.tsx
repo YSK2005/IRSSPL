@@ -67,6 +67,7 @@ function cityMatches(personCity: string | null | undefined, targetCityOrBatch: s
 type TabKey =
   | "overview"
   | "create_batch"
+  | "summary"
   | "tasks"
   | "registrations"
   | "guardians"
@@ -109,6 +110,7 @@ function hasMembershipPaymentReview(user: AuthUser) {
 const TABS: { key: TabKey; label: string; permissions?: readonly string[] }[] = [
   { key: "overview", label: "Dashboard" },
   { key: "create_batch", label: "Create Batch", permissions: ADMIN_SCOPE.academy },
+  { key: "summary", label: "Summary", permissions: ADMIN_SCOPE.academy },
   { key: "tasks", label: "My Tasks & Queue", permissions: ADMIN_SCOPE.tasks },
   { key: "registrations", label: "Registration & Verification", permissions: ADMIN_SCOPE.registrations },
   { key: "guardians", label: "Guardian Links", permissions: ADMIN_SCOPE.guardians },
@@ -1412,16 +1414,10 @@ function AdminWorkspace({
     }
   }
 
-  const batchCityCoaches = batchCity
-    ? (assignmentOverview?.coaches ?? []).filter((coach) => cityMatches(coach.city, batchCity))
-    : [];
-  const batchSchedule = customBatchSchedule ? batchForm.schedule_summary.trim() : buildBatchSchedule(schedDays, schedStart, schedEnd);
   const batchIssue = !batchCity ? "Choose a city." : !batchForm.name.trim() ? "Enter a batch name."
     : !batchForm.category.trim() ? "Enter a category."
-    : !batchSchedule ? (customBatchSchedule ? "Enter the custom schedule." : "Choose at least one day and an end time after the start time.")
-    : !batchForm.academy_id && !academies.length ? "No academy is available for this batch."
-    : batchForm.coach_user_code && !batchCityCoaches.some((coach) => coach.user_code === batchForm.coach_user_code)
-      ? "Choose a coach from the selected city, or leave the batch unassigned." : "";
+    : !Number.isFinite(batchForm.capacity) || batchForm.capacity < 1 ? "Enter a valid capacity (at least 1)."
+    : !batchForm.academy_id && !academies.length ? "No academy is available for this batch." : "";
 
   async function handleCreateBatch(e: React.FormEvent) {
     e.preventDefault();
@@ -1448,7 +1444,7 @@ function AdminWorkspace({
         academy_id: targetAcademyId,
         name: fullBatchName,
         category: batchForm.category.trim(),
-        schedule_summary: batchSchedule,
+        schedule_summary: "To be set by coach",
         coach_user_code: batchForm.coach_user_code.trim() || undefined,
       });
       setNotice(`Batch "${created.name}" created.`);
@@ -1687,7 +1683,7 @@ function AdminWorkspace({
       {tab === "create_batch" && (
         <section className="admin-batch-setup" aria-labelledby="admin-batch-title">
           <div className="admin-batch-workflow">
-            <header><h2 id="admin-batch-title">Create training batch</h2><p>Set the location, weekly schedule, and optional coach.</p></header>
+            <header><h2 id="admin-batch-title">Create training batch</h2><p>Set the city, name, category, and batch capacity. The coach adjusts the training schedule.</p></header>
             <form onSubmit={handleCreateBatch} aria-busy={savingBatch}>
               <fieldset disabled={savingBatch}>
                 <legend>1. Batch details</legend>
@@ -1709,44 +1705,26 @@ function AdminWorkspace({
                     <input required value={batchForm.category} placeholder="e.g. Inline Junior"
                       onChange={(e) => setBatchForm((prev) => ({ ...prev, category: e.target.value }))} />
                   </label>
-                  <label>Coach (optional)
-                    <select aria-describedby="admin-batch-coach-note" value={batchForm.coach_user_code} disabled={!batchCity || !batchCityCoaches.length}
-                      onChange={(e) => setBatchForm((prev) => ({ ...prev, coach_user_code: e.target.value }))}>
-                      <option value="">Leave unassigned</option>
-                      {batchCityCoaches.map((coach) => <option key={coach.user_code} value={coach.user_code}>{coach.full_name} ({coach.user_code})</option>)}
-                    </select>
-                    <small id="admin-batch-coach-note">{!batchCity ? "Choose a city to see eligible coaches."
-                      : !assignmentOverview ? "Coach list unavailable. Refresh to try again, or leave the batch unassigned."
-                      : !batchCityCoaches.length ? "No registered coaches in " + batchCity + ". You can assign one later."
-                      : "Only coaches registered in " + batchCity + " are shown."}</small>
+                  <label>Capacity
+                    <input
+                      required
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={batchForm.capacity}
+                      onChange={(e) =>
+                        setBatchForm((prev) => ({
+                          ...prev,
+                          capacity: Math.max(1, Number.parseInt(e.target.value || "0", 10) || 1),
+                        }))
+                      }
+                    />
                   </label>
                 </div>
               </fieldset>
-              <fieldset disabled={savingBatch}>
-                <legend>2. Schedule</legend>
-                <label className="admin-batch-custom">
-                  <input type="checkbox" checked={customBatchSchedule}
-                    onChange={(e) => setCustomBatchSchedule(e.target.checked)} /> Use a custom schedule
-                </label>
-                {customBatchSchedule ? <label>Schedule description
-                  <input required value={batchForm.schedule_summary} placeholder="e.g. Alternate Sundays, 08:00-09:00"
-                    onChange={(e) => setBatchForm((prev) => ({ ...prev, schedule_summary: e.target.value }))} />
-                </label> : <>
-                  <div className="admin-batch-days" role="group" aria-label="Training days">
-                    {BATCH_DAYS.map(([day, fullName]) => <button key={day} type="button" aria-label={fullName} aria-pressed={schedDays.includes(day)}
-                      onClick={() => updateScheduleFromBuilder(schedDays.includes(day) ? schedDays.filter((item) => item !== day) : [...schedDays, day], schedStart, schedEnd)}>{day}</button>)}
-                  </div>
-                  <div className="admin-batch-grid admin-batch-times">
-                    <label>Start time<input required type="time" value={schedStart}
-                      onChange={(e) => updateScheduleFromBuilder(schedDays, e.target.value, schedEnd)} /></label>
-                    <label>End time<input required type="time" value={schedEnd}
-                      onChange={(e) => updateScheduleFromBuilder(schedDays, schedStart, e.target.value)} /></label>
-                  </div>
-                </>}
-              </fieldset>
               <footer className="admin-batch-preview">
-                <div><span>Schedule preview</span><strong>{batchSchedule || "No complete schedule yet"}</strong>
-                  <small>Capacity: {batchForm.capacity}{batchIssue ? " | " + batchIssue : ""}</small></div>
+                <div><span>Batch summary</span><strong>{batchForm.name.trim() || "New training batch"}</strong>
+                  <small>Capacity: {batchForm.capacity} · Schedule set by coach{batchIssue ? " | " + batchIssue : ""}</small></div>
                 <button type="submit" disabled={savingBatch || Boolean(batchIssue)}>{savingBatch ? "Creating..." : "Create batch"}</button>
               </footer>
             </form>
@@ -1761,6 +1739,70 @@ function AdminWorkspace({
           </section>
         </section>
       )}
+
+      {tab === "summary" && (() => {
+        const assignedBatches = batches.filter((b) => Boolean(b.coach_user_code)).length;
+        const unassignedBatches = batches.length - assignedBatches;
+        const totalStudents = assignmentOverview?.students?.length ?? 0;
+        const awaitingStudents = (assignmentOverview?.students ?? []).filter((s) => s.awaiting_assignment).length;
+        const totalCapacity = batches.reduce((sum, b) => sum + (Number(b.capacity) || 0), 0);
+        return (
+          <section className="admin-batch-setup" aria-labelledby="admin-summary-title">
+            <div className="admin-batch-workflow">
+              <header>
+                <h2 id="admin-summary-title">Summary Report</h2>
+                <p>Overview of created batches, coach assignments, capacities, and coach-managed schedules.</p>
+              </header>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 12, marginTop: 14 }}>
+                <div style={{ background: "#FFFFFF", border: "1px solid var(--border)", borderRadius: 14, padding: 16 }}>
+                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", fontWeight: 700 }}>Total Batches</div>
+                  <div style={{ fontSize: "1.9rem", fontWeight: 800, color: "#5F1D00", marginTop: 4 }}>{batches.length}</div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>Capacity: {totalCapacity}</div>
+                </div>
+                <div style={{ background: "#E66B35", borderRadius: 14, padding: 16, color: "#FFFFFF" }}>
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.92 }}>Coach Assigned</div>
+                  <div style={{ fontSize: "1.9rem", fontWeight: 800, marginTop: 4 }}>{assignedBatches}</div>
+                  <div style={{ fontSize: "0.78rem", opacity: 0.92 }}>Active coaches: {assignmentOverview?.coaches?.length ?? 0}</div>
+                </div>
+                <div style={{ background: "#FFFFFF", border: "1px solid var(--border)", borderRadius: 14, padding: 16 }}>
+                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", fontWeight: 700 }}>Unassigned Batches</div>
+                  <div style={{ fontSize: "1.9rem", fontWeight: 800, color: "#5F1D00", marginTop: 4 }}>{unassignedBatches}</div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>Pending coach</div>
+                </div>
+                <div style={{ background: "#5F1D00", borderRadius: 14, padding: 16, color: "#FCF8F5" }}>
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.9 }}>Students</div>
+                  <div style={{ fontSize: "1.9rem", fontWeight: 800, marginTop: 4 }}>{totalStudents}</div>
+                  <div style={{ fontSize: "0.78rem", opacity: 0.85 }}>Awaiting batch: {awaitingStudents}</div>
+                </div>
+              </div>
+            </div>
+            <section className="admin-batch-list" aria-labelledby="admin-summary-batches-title">
+              <header><h3 id="admin-summary-batches-title">Batch &amp; Coach Schedule Summary</h3><span>{batches.length}</span></header>
+              {batches.length ? (
+                <ul>
+                  {batches.map((batch) => (
+                    <li key={batch.batch_id}>
+                      <div>
+                        <strong>{batch.name}</strong>
+                        <small>{batch.category}</small>
+                      </div>
+                      <div>
+                        <strong>{batch.schedule_summary || "To be set by coach"}</strong>
+                        <small>Capacity: {batch.capacity}</small>
+                      </div>
+                      <span className="admin-batch-coach">
+                        {batch.coach_user_code ? "Coach: " + batch.coach_user_code : "Coach unassigned"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{loading ? "Loading summary..." : "No batches created yet."}</p>
+              )}
+            </section>
+          </section>
+        );
+      })()}
 
       {tab === "tasks" && (() => {
         const canManageAssignments =

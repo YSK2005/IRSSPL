@@ -1,2 +1,4 @@
 @import "../packages/ui/src/league.css";
 @import "../apps/public/src/landing/index.css";
+
+@import "../packages/ui/src/responsive.css";

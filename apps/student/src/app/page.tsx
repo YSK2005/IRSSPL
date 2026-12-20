@@ -1525,7 +1525,7 @@ function StudentWorkspace({
                 value={profileForm.mobile}
               />
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 10 }}>
+            <div className="league-address-grid">
               <div>
                 <div style={{ fontSize: "0.8rem", fontWeight: 600, marginBottom: 4 }}>Address</div>
                 <input
